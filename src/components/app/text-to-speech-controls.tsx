@@ -80,7 +80,9 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
     return (
       <div className={cn("fixed bottom-6 right-6 z-50", className)}>
         <div className="flex flex-col items-end space-y-2">
-          {tts.progress.progress > 0 && (
+          <p className="text-center text-xs text-muted-foreground">Фрагмент {speechSegments.length ? segmentIndex + 1 : 0} из {speechSegments.length}</p>
+
+        {tts.progress.progress > 0 && (
             <div className="bg-background/90 backdrop-blur-sm rounded-full p-2 shadow-lg border">
               <div className="w-16 h-1 bg-muted rounded-full overflow-hidden">
                 <div className="h-full bg-primary transition-all duration-300" style={{ width: `${tts.progress.progress}%` }} />
@@ -119,7 +121,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
         </div>
 
         <div className="flex items-center justify-center space-x-2">
-          <Button size="sm" variant="outline" onClick={() => { setSegmentIndex(0); tts.stop(); void tts.speak(speechSegments[0] ?? text, currentLanguage); }} aria-label="Начать сначала"><SkipBack className="h-4 w-4" /></Button>
+          <Button size="sm" variant="outline" onClick={handlePreviousSegment} disabled={segmentIndex === 0} aria-label="Предыдущий фрагмент"><SkipBack className="h-4 w-4" /></Button>
           <Button size="sm" variant="outline" onClick={tts.stop} aria-label="Остановить"><Square className="h-4 w-4" /></Button>
           <Button size="lg" onClick={handlePlayPause} className={cn(speechState === "speaking" && "bg-orange-500 hover:bg-orange-600", speechState === "paused" && "bg-yellow-500 hover:bg-yellow-600")}>
             {speechState === "speaking" ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
