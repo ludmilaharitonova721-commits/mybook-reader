@@ -12,6 +12,7 @@ import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooks, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 
 interface BookData {
   id: string;
@@ -24,6 +25,7 @@ interface BookData {
   dateAdded: Date;
   content?: string;
   totalPages?: number;
+  chapters?: EpubChapter[];
 }
 
 interface AddedBookData {
@@ -154,6 +156,7 @@ export default function HomePage() {
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
       totalPages: book.totalPages,
+      chapters: book.chapters,
     }));
     void saveStoredBooks(records).then(() => {
       setStorageMessage("Библиотека сохранена на этом устройстве.");
@@ -187,20 +190,26 @@ export default function HomePage() {
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
-    const bookContent = data.bookFile ? await data.bookFile.text() : undefined;
-    if (data.bookFile && !bookContent?.trim()) {
+    const isEpub = data.bookFile?.name.toLowerCase().endsWith(".epub") ?? false;
+    const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
+    const bookContent = data.bookFile && !isEpub ? await data.bookFile.text() : undefined;
+    if (data.bookFile && !isEpub && !bookContent?.trim()) {
       throw new Error("TXT-файл пустой или не содержит читаемого текста.");
     }
-    const bookPages = bookContent ? paginateText(bookContent) : [];
+    const chapters = parsedEpub?.chapters;
+    const bookPages = chapters
+      ? chapters.flatMap((chapter) => paginateText(chapter.content))
+      : bookContent ? paginateText(bookContent) : [];
     const book: BookData = {
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
-      title: data.title,
-      author: data.author,
+      title: parsedEpub?.title || data.title,
+      author: parsedEpub?.author || data.author,
       genre: data.genre || "Без жанра",
       progress: 0,
       coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
       coverBlob: data.coverImage,
       content: bookContent,
+      chapters,
       totalPages: bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -220,13 +229,16 @@ export default function HomePage() {
 
   const renderContent = () => {
     if (currentBook) {
-      const pages = currentBook.content ? paginateText(currentBook.content) : [];
+      const pages = currentBook.chapters
+        ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
+        : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
       return (
         <ReadingInterface
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
-          content={currentBook.content ? pages[currentPage - 1] ?? "" : undefined}
+          content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          chapterTitle={pages[currentPage - 1]?.chapterTitle}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
           initialSettings={readingSettings}
