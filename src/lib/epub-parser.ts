@@ -254,8 +254,15 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
     const markup = decodeText(bytes);
     const documentNode = new DOMParser().parseFromString(markup, "text/html");
     const heading = documentNode.querySelector("h1,h2,h3")?.textContent?.replace(/\s+/g, " ").trim();
+    const chapterTitle = tocTitles.get(item.href) || heading || `Глава ${chapters.length + 1}`;
     const content = extractReadableText(markup);
-    if (content) chapters.push({ title: tocTitles.get(item.href) || heading || `Глава ${chapters.length + 1}`, content });
+    const contentBlocks = content.split(/\n\n/);
+    const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+    if (contentBlocks.length && normalize(contentBlocks[0]) === normalize(chapterTitle)) {
+      contentBlocks.shift();
+    }
+    const chapterContent = contentBlocks.join("\n\n").trim();
+    if (chapterContent) chapters.push({ title: chapterTitle, content: chapterContent });
   }
 
   if (!chapters.length) throw new Error("Не удалось извлечь текст глав. Возможно, EPUB защищён или использует неподдерживаемую структуру.");
