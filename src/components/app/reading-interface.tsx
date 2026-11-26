@@ -143,8 +143,23 @@ export default function ReadingInterface({
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => currentPage > 1 && onPageChange?.(currentPage - 1)} disabled={currentPage <= 1} aria-label="Предыдущая страница"><ChevronLeft className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1">
-            <div className="mb-2 flex items-center justify-between text-[11px] opacity-65"><span>Прогресс чтения</span><span>{currentPage} / {totalPages} · {Math.round(progress)}%</span></div>
-            <div className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><motion.div className="h-full rounded-full bg-[#9a7858]" animate={{ width: `${progress}%` }} transition={{ duration: 0.35 }} /></div>
+            <div className="mb-2 flex items-center justify-between gap-2 text-[11px] opacity-65">
+              <label htmlFor="reader-page-slider">Страница</label>
+              <span className="shrink-0 tabular-nums">{currentPage} / {totalPages} · {Math.round(progress)}%</span>
+            </div>
+            <input
+              id="reader-page-slider"
+              type="range"
+              min={1}
+              max={Math.max(1, totalPages)}
+              step={1}
+              value={Math.min(Math.max(1, currentPage), Math.max(1, totalPages))}
+              onChange={(event) => onPageChange?.(Number(event.target.value))}
+              disabled={totalPages <= 1}
+              aria-label="Перейти к странице"
+              className="h-2 w-full cursor-pointer accent-[#9a7858] disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            <div className="mt-1 flex justify-between text-[10px] opacity-45"><span>Начало</span><span>Конец</span></div>
           </div>
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => currentPage < totalPages && onPageChange?.(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Следующая страница"><ChevronRight className="h-5 w-5" /></Button>
         </div>
