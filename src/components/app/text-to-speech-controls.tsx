@@ -36,8 +36,6 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const [segmentIndex, setSegmentIndex] = useState(0);
   const speechSegments = useMemo(() => (text.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) ?? []).map((part) => part.trim()).filter(Boolean), [text]);
 
-  useEffect(() => {
-    setSegmentIndex(0);
   const tts = useTextToSpeech({
     defaultLanguage: currentLanguage,
     onWordBoundary: (charIndex, word) => onWordHighlight?.(word, charIndex),
