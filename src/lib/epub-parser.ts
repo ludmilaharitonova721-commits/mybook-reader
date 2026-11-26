@@ -149,8 +149,8 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
     .filter((item): item is { href: string; properties: string; mediaType: string } => Boolean(item))
     .filter((item) => item.mediaType.includes("html") || /\.(xhtml|html?)$/i.test(item.href));
 
-  const navItem = Array.from(manifest.values()).find((item) => item.properties.split(/\s+/).includes("nav"));
   const tocTitles = new Map<string, string>();
+  const navItem = Array.from(manifest.values()).find((item) => item.properties.split(/\s+/).includes("nav"));
   if (navItem) {
     const navBytes = files.get(navItem.href);
     if (navBytes) {
@@ -159,6 +159,19 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
         const href = resolveArchivePath(navItem.href, anchor.getAttribute("href") ?? "");
         const label = anchor.textContent?.replace(/\s+/g, " ").trim();
         if (label) tocTitles.set(href, label);
+      });
+    }
+  } else {
+    const ncxItem = Array.from(manifest.values()).find((item) =>
+      item.mediaType.includes("ncx") || /\.ncx$/i.test(item.href),
+    );
+    const ncxBytes = ncxItem ? files.get(ncxItem.href) : undefined;
+    if (ncxItem && ncxBytes) {
+      const ncxDocument = new DOMParser().parseFromString(decodeText(ncxBytes), "application/xml");
+      ncxDocument.querySelectorAll("navPoint").forEach((point) => {
+        const source = point.querySelector("content")?.getAttribute("src");
+        const label = point.querySelector("navLabel text")?.textContent?.replace(/\s+/g, " ").trim();
+        if (source && label) tocTitles.set(resolveArchivePath(ncxItem.href, source), label);
       });
     }
   }
