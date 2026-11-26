@@ -11,6 +11,7 @@ import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
+import { getStoredBooks, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 
 interface BookData {
   id: string;
@@ -19,6 +20,7 @@ interface BookData {
   genre: string;
   progress: number;
   coverUrl?: string;
+  coverBlob?: Blob;
   dateAdded: Date;
   content?: string;
   totalPages?: number;
@@ -97,6 +99,8 @@ export default function HomePage() {
   const [currentBook, setCurrentBook] = useState<BookData | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageMessage, setStorageMessage] = useState("");
 
   useEffect(() => {
     try {
@@ -107,6 +111,56 @@ export default function HomePage() {
       // Browser storage is optional.
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreLibrary = async () => {
+      try {
+        const storedBooks = await getStoredBooks();
+        if (cancelled) return;
+        if (storedBooks.length > 0) {
+          const restored = storedBooks.map((book) => ({
+            ...book,
+            dateAdded: new Date(book.dateAdded),
+            coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
+          }));
+          setBooks(restored);
+        }
+        setStorageMessage("Библиотека сохраняется на этом устройстве.");
+      } catch (error) {
+        if (!cancelled) {
+          setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть локальное хранилище.");
+        }
+      } finally {
+        if (!cancelled) setStorageReady(true);
+      }
+    };
+
+    void restoreLibrary();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    const records: StoredBook[] = books.map((book) => ({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      genre: book.genre,
+      progress: book.progress,
+      coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
+      coverBlob: book.coverBlob,
+      dateAdded: book.dateAdded.toISOString(),
+      content: book.content,
+      totalPages: book.totalPages,
+    }));
+    void saveStoredBooks(records).then(() => {
+      setStorageMessage("Библиотека сохранена на этом устройстве.");
+    }).catch((error: unknown) => {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить библиотеку.");
+    });
+  }, [books, storageReady]);
 
   const handleThemeToggle = () => {
     const next = !isDarkMode;
@@ -129,7 +183,7 @@ export default function HomePage() {
     const book = books.find((item) => item.id === id);
     if (!book) return;
     setCurrentBook(book);
-    setCurrentPage(1);
+    setCurrentPage(Math.max(1, Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
@@ -145,6 +199,7 @@ export default function HomePage() {
       genre: data.genre || "Без жанра",
       progress: 0,
       coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
+      coverBlob: data.coverImage,
       content: bookContent,
       totalPages: bookPages.length || 1,
       dateAdded: new Date(),
@@ -178,6 +233,9 @@ export default function HomePage() {
           onBack={() => setCurrentBook(null)}
           onPageChange={(page) => {
             setCurrentPage(page);
+            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress } : previous);
           }}
         />
       );
@@ -277,6 +335,7 @@ export default function HomePage() {
             </div>
           </section>
 
+          <p className="mb-4 text-xs text-muted-foreground" role="status">{storageMessage || "Подготовка локальной библиотеки…"}</p>
           <div className="mb-5 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Ваша полка</h2>
