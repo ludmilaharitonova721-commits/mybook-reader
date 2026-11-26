@@ -172,6 +172,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
       }, 1500);
     } catch (error) {
       console.error("Failed to add book:", error);
+      setFileError(error instanceof Error ? error.message : "Не удалось добавить книгу. Проверьте файл и попробуйте снова.");
     } finally {
       setIsLoading(false);
     }
@@ -225,7 +226,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\\.txt$/i, ""));
+                  form.setValue("title", selected.name.replace(/\.txt$/i, ""));
                 }
                 form.setValue("format", "txt");
               }}
