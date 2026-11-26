@@ -69,6 +69,24 @@ const initialCollections: CollectionData[] = libraryData.collections.map((collec
 
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
 
+const paginateText = (source: string, maxLength = 2400): string[] => {
+  const normalized = source.replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return [];
+  const pages: string[] = [];
+  let remaining = normalized;
+  while (remaining.length > maxLength) {
+    let splitAt = remaining.lastIndexOf("\n\n", maxLength);
+    if (splitAt < maxLength * 0.5) splitAt = remaining.lastIndexOf(" ", maxLength);
+    if (splitAt < maxLength * 0.5) splitAt = maxLength;
+    pages.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) pages.push(remaining);
+  return pages;
+};
+
+
+
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -115,6 +133,11 @@ export default function HomePage() {
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
+    const bookContent = data.bookFile ? await data.bookFile.text() : undefined;
+    if (data.bookFile && !bookContent?.trim()) {
+      throw new Error("TXT-файл пустой или не содержит читаемого текста.");
+    }
+    const bookPages = bookContent ? paginateText(bookContent) : [];
     const book: BookData = {
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
       title: data.title,
@@ -122,8 +145,8 @@ export default function HomePage() {
       genre: data.genre || "Без жанра",
       progress: 0,
       coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
-      content: data.bookFile ? await data.bookFile.text() : undefined,
-      totalPages: data.bookFile ? Math.max(1, Math.ceil((await data.bookFile.text()).length / 2400)) : 1,
+      content: bookContent,
+      totalPages: bookPages.length || 1,
       dateAdded: new Date(),
     };
     setBooks((previous) => [book, ...previous]);
@@ -142,18 +165,13 @@ export default function HomePage() {
 
   const renderContent = () => {
     if (currentBook) {
+      const pages = currentBook.content ? paginateText(currentBook.content) : [];
       return (
         <ReadingInterface
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
-          content={currentBook.content ? currentBook.content.split(/\n\s*\n/).reduce((pages, paragraph) => {
-            const current = pages[pages.length - 1] ?? "";
-            const next = current ? current + "\n\n" + paragraph : paragraph;
-            if (next.length > 2400 && current) pages.push(paragraph);
-            else pages[pages.length - 1] = next;
-            return pages;
-          }, ["" as string])[currentPage - 1] ?? "" : undefined}
+          content={currentBook.content ? pages[currentPage - 1] ?? "" : undefined}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
           initialSettings={readingSettings}
