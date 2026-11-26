@@ -20,6 +20,8 @@ interface BookData {
   progress: number;
   coverUrl?: string;
   dateAdded: Date;
+  content?: string;
+  totalPages?: number;
 }
 
 interface AddedBookData {
@@ -27,6 +29,7 @@ interface AddedBookData {
   author: string;
   genre?: string;
   coverImage?: File;
+  bookFile?: File;
 }
 
 interface CollectionData {
@@ -119,6 +122,8 @@ export default function HomePage() {
       genre: data.genre || "Без жанра",
       progress: 0,
       coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
+      content: data.bookFile ? await data.bookFile.text() : undefined,
+      totalPages: data.bookFile ? Math.max(1, Math.ceil((await data.bookFile.text()).length / 2400)) : 1,
       dateAdded: new Date(),
     };
     setBooks((previous) => [book, ...previous]);
@@ -142,13 +147,19 @@ export default function HomePage() {
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
+          content={currentBook.content ? currentBook.content.split(/\n\s*\n/).reduce((pages, paragraph) => {
+            const current = pages[pages.length - 1] ?? "";
+            const next = current ? current + "\n\n" + paragraph : paragraph;
+            if (next.length > 2400 && current) pages.push(paragraph);
+            else pages[pages.length - 1] = next;
+            return pages;
+          }, ["" as string])[currentPage - 1] ?? "" : undefined}
           currentPage={currentPage}
-          totalPages={1}
+          totalPages={currentBook.totalPages ?? 1}
           initialSettings={readingSettings}
           onBack={() => setCurrentBook(null)}
           onPageChange={(page) => {
             setCurrentPage(page);
-            // Page count stays at one until a real book file is imported and parsed.
           }}
         />
       );
