@@ -56,7 +56,7 @@ const unzipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array
       if (typeof DecompressionStream === "undefined") {
         throw new Error("Этот браузер не поддерживает распаковку EPUB. Обновите браузер.");
       }
-      const stream = new Blob([compressed]).stream().pipeThrough(
+      const stream = new Blob([compressed.slice().buffer as ArrayBuffer]).stream().pipeThrough(
         new DecompressionStream("deflate-raw" as CompressionFormat),
       );
       data = new Uint8Array(await new Response(stream).arrayBuffer());
