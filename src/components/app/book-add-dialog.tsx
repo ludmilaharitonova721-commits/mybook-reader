@@ -35,7 +35,7 @@ interface Collection {
 interface BookAddDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onBookAdded: (book: BookFormData & { coverImage?: File }) => Promise<void>;
+  onBookAdded: (book: BookFormData & { coverImage?: File; bookFile?: File }) => Promise<void>;
   collections: Collection[];
 }
 
@@ -52,6 +52,8 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [bookFile, setBookFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [tagInput, setTagInput] = useState("");
@@ -154,7 +156,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
   const onSubmit = async (data: BookFormData) => {
     setIsLoading(true);
     try {
-      await onBookAdded({ ...data, coverImage: coverImage || undefined });
+      await onBookAdded({ ...data, coverImage: coverImage || undefined, bookFile: bookFile || undefined });
       setIsSuccess(true);
       
       // Reset form and state after short delay to show success
@@ -162,6 +164,8 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
         form.reset();
         setCoverImage(null);
         setCoverPreview(null);
+        setBookFile(null);
+        setFileError("");
         setTagInput("");
         setIsSuccess(false);
         onClose();
@@ -178,6 +182,8 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
       form.reset();
       setCoverImage(null);
       setCoverPreview(null);
+      setBookFile(null);
+      setFileError("");
       setTagInput("");
       setIsSuccess(false);
       onClose();
@@ -193,6 +199,42 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
             Add New Book
           </DialogTitle>
         </DialogHeader>
+
+        {!isSuccess && (
+          <section className="space-y-2 rounded-xl border p-4">
+            <FormLabel htmlFor="book-file">Файл книги (пока поддерживается TXT)</FormLabel>
+            <Input
+              id="book-file"
+              type="file"
+              accept=".txt,text/plain"
+              onChange={(event) => {
+                const selected = event.target.files?.[0] ?? null;
+                if (!selected) return;
+                if (!selected.name.toLowerCase().endsWith(".txt") && selected.type !== "text/plain") {
+                  setFileError("На этом этапе можно загрузить только TXT-файл.");
+                  setBookFile(null);
+                  event.target.value = "";
+                  return;
+                }
+                if (selected.size > 5 * 1024 * 1024) {
+                  setFileError("Размер TXT-файла не должен превышать 5 МБ.");
+                  setBookFile(null);
+                  event.target.value = "";
+                  return;
+                }
+                setFileError("");
+                setBookFile(selected);
+                if (!form.getValues("title")) {
+                  form.setValue("title", selected.name.replace(/\\.txt$/i, ""));
+                }
+                form.setValue("format", "txt");
+              }}
+            />
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ. Остальные форматы подключим после добавления отдельных парсеров.</p>
+            {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
+            {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
+          </section>
+        )}
 
         {isSuccess ? (
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
