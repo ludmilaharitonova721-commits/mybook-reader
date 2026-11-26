@@ -28,7 +28,7 @@ interface ReadingInterfaceProps {
   initialSettings?: ReadingSettings;
 }
 
-const sampleContent = `Глава I\n\n— Eh bien, mon prince, Gênes et Lucques ne sont plus que des apanages, des поместья, de la famille Buonaparte. Non, je vous préviens, que si vous ne me dites pas que nous avons la guerre, si vous vous permettez encore de pallier toutes les infamies, toutes les atrocités de cet Antichrist (ma parole, j'y crois) — je ne vous connais plus, vous n'êtes plus mon ami, vous n'êtes plus мой верный раб, comme vous dites.\n\nТак говорила в июле 1805 года известная Анна Павловна Шерер, фрейлина и приближённая императрицы Марии Фёдоровны, встречая важного и чиновного князя Василия, первого приехавшего на её вечер.\n\nАнна Павловна кашляла несколько дней, у неё был грипп, как она говорила (грипп был тогда новое слово и употреблялся лишь редкими). В записках, разосланных утром с красным лакеем, было написано без различия во всех: «Si vous n'avez rien de mieux à faire, Monsieur le comte (или mon prince), et si la perspective de passer la soirée chez une pauvre malade ne vous effraie pas trop, je serai charmée de vous voir chez moi entre 7 et 10 heures. Annette Scherer».\n\n— Боже, какая резкая встреча! — сказал, не входя в комнату, князь, в придворном, шитом мундире, в чулках, башмаках и звёздах, с светлым выражением плоского лица. Он говорил на том изысканном французском языке, на котором не только говорили, но и думали наши деды.\n\nАнна Павловна встретила князя улыбкой, которая относилась к её лицу так же, как поднятая шаль к цветам. Она приветствовала его и произнесла: «Какое чудное время года для войны».`;
+const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
 
 const themeClasses: Record<string, string> = {
   light: "bg-[#f8f6f0] text-[#29271f]",
@@ -43,7 +43,7 @@ export default function ReadingInterface({
   bookCover,
   content = sampleContent,
   currentPage = 1,
-  totalPages = 245,
+  totalPages = 1,
   onBack,
   onPageChange,
   onSettingsChange,
@@ -127,7 +127,7 @@ export default function ReadingInterface({
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
             <span className="mx-auto block h-px w-12 bg-current opacity-25" />
-            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">Глава первая</h1>
+            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">Предпросмотр книги</h1>
           </div>
           {paragraphs.map((paragraph, index) => (
             <p key={`${currentPage}-${index}`} className="mb-6 text-pretty leading-[inherit] first-letter:text-[1.08em]">
