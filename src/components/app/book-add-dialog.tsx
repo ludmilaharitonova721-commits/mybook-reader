@@ -188,7 +188,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
                 const isTxt = selected.name.toLowerCase().endsWith(".txt") || selected.type === "text/plain";
-                const isEpub = selected.name.toLowerCase().endsWith(".epub") || selected.type === "application/epub+zip";
+                const isEpub = selected.name.toLowerCase().endsWith(".epub");
                 if (!isTxt && !isEpub) {
                   setFileError("Поддерживаются только файлы TXT и EPUB.");
                   setBookFile(null);
