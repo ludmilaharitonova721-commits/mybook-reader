@@ -21,6 +21,8 @@ interface ReadingInterfaceProps {
   bookCover?: string;
   content?: string;
   chapterTitle?: string;
+  chapters?: Array<{ title: string; page: number }>;
+  onChapterSelect?: (page: number) => void;
   currentPage?: number;
   totalPages?: number;
   onBack?: () => void;
@@ -44,6 +46,8 @@ export default function ReadingInterface({
   bookCover,
   content = sampleContent,
   chapterTitle,
+  chapters = [],
+  onChapterSelect,
   currentPage = 1,
   totalPages = 1,
   onBack,
@@ -142,6 +146,23 @@ export default function ReadingInterface({
       </main>
 
       <footer className="relative z-10 border-t border-black/10 bg-white/55 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-8">
+        {chapters.length > 0 && (
+          <div className="mx-auto mb-3 max-w-3xl">
+            <Select
+              value={String(chapters.filter((chapter) => chapter.page <= currentPage).at(-1)?.page ?? chapters[0].page)}
+              onValueChange={(value) => onChapterSelect?.(Number(value))}
+            >
+              <SelectTrigger aria-label="Оглавление книги" className="h-9 rounded-xl text-xs">
+                <SelectValue placeholder="Оглавление" />
+              </SelectTrigger>
+              <SelectContent>
+                {chapters.map((chapter) => (
+                  <SelectItem key={chapter.page} value={String(chapter.page)}>{chapter.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => currentPage > 1 && onPageChange?.(currentPage - 1)} disabled={currentPage <= 1} aria-label="Предыдущая страница"><ChevronLeft className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1">
