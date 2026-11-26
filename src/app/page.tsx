@@ -108,7 +108,7 @@ export default function HomePage() {
     const book = books.find((item) => item.id === id);
     if (!book) return;
     setCurrentBook(book);
-    setCurrentPage(Math.max(1, Math.floor((book.progress / 100) * 245) + 1));
+    setCurrentPage(1);
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
@@ -143,12 +143,12 @@ export default function HomePage() {
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
           currentPage={currentPage}
-          totalPages={245}
+          totalPages={1}
           initialSettings={readingSettings}
           onBack={() => setCurrentBook(null)}
           onPageChange={(page) => {
             setCurrentPage(page);
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress: Math.min(100, Math.round((page / 245) * 100)) } : book));
+            // Page count stays at one until a real book file is imported and parsed.
           }}
         />
       );
