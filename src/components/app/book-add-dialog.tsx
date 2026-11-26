@@ -207,6 +207,9 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 if (!form.getValues("title")) {
                   form.setValue("title", selected.name.replace(/\.(txt|epub)$/i, ""));
                 }
+                if (isEpub && !form.getValues("author")) {
+                  form.setValue("author", "Автор не указан");
+                }
                 form.setValue("format", isEpub ? "epub" : "txt");
               }}
             />
