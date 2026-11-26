@@ -458,3 +458,41 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 <FormLabel>Tags</FormLabel>
                 <div className="flex gap-2">
                   <Input
+                  <Input
+                    value={tagInput}
+                    onChange={(event) => setTagInput(event.target.value)}
+                    onKeyDown={handleTagInputKeyPress}
+                    placeholder="Add a tag"
+                    aria-label="Add a tag"
+                  />
+                  <Button type="button" variant="outline" onClick={addTag}>Add</Button>
+                </div>
+                {form.watch("tags").length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {form.watch("tags").map((tag) => (
+                      <Badge key={tag} variant="secondary" className="gap-1">
+                        {tag}
+                        <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove ${tag}`}>
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={handleClose} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Adding…</> : "Add Book"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
