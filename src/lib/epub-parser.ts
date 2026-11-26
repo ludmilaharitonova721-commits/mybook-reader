@@ -14,7 +14,10 @@ const decodeText = (bytes: Uint8Array): string => new TextDecoder("utf-8").decod
 const findEndOfCentralDirectory = (bytes: DataView): number => {
   const min = Math.max(0, bytes.byteLength - 65557);
   for (let offset = bytes.byteLength - 22; offset >= min; offset -= 1) {
-    if (bytes.getUint32(offset, true) === 0x06054b50) return offset;
+    if (bytes.getUint32(offset, true) === 0x06054b50) {
+      const commentLength = bytes.getUint16(offset + 20, true);
+      if (offset + 22 + commentLength === bytes.byteLength) return offset;
+    }
   }
   throw new Error("Не удалось прочитать структуру EPUB-архива.");
 };
@@ -64,10 +67,12 @@ const unzipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array
   const entryCount = view.getUint16(end + 10, true);
   const centralDirectorySize = view.getUint32(end + 12, true);
   let cursor = view.getUint32(end + 16, true);
+  const centralDirectoryStart = cursor;
+  const centralDirectoryEnd = cursor + centralDirectorySize;
   if (entryCount === 0xffff || cursor === 0xffffffff || centralDirectorySize === 0xffffffff) {
     throw new Error("ZIP64 EPUB пока не поддерживается.");
   }
-  if (entryCount > MAX_ARCHIVE_ENTRIES || cursor + centralDirectorySize > end) {
+  if (entryCount > MAX_ARCHIVE_ENTRIES || centralDirectoryEnd > end) {
     throw new Error("Структура EPUB-архива некорректна или содержит слишком много файлов.");
   }
 
@@ -108,8 +113,12 @@ const unzipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array
     }
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
-    const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
-    if (dataOffset + compressedSize > view.byteLength) {
+    const localHeaderEnd = localOffset + 30 + localNameLength + localExtraLength;
+    if (localHeaderEnd > view.byteLength || decodeText(new Uint8Array(buffer, localOffset + 30, localNameLength)) !== name) {
+      throw new Error("Имя файла в ZIP-заголовках EPUB не совпадает.");
+    }
+    const dataOffset = localHeaderEnd;
+    if (dataOffset + compressedSize > centralDirectoryStart) {
       throw new Error("Данные файла выходят за границы EPUB-архива.");
     }
     if (uncompressedSize > MAX_EXPANDED_BYTES - expandedBytes) {
@@ -129,6 +138,9 @@ const unzipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array
     }
     expandedBytes += data.byteLength;
     files.set(name.replace(/^\.\//, ""), data);
+  }
+  if (cursor !== centralDirectoryEnd) {
+    throw new Error("Длина каталога EPUB не совпадает с числом записей.");
   }
   return files;
 };
