@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { useLanguage, type Language } from '@/contexts/language-context';
 
 interface MobileHeaderProps {
   currentPageTitle: string;
@@ -15,6 +15,8 @@ interface MobileHeaderProps {
   onSearch?: () => void;
   onAddBook?: () => void;
   onToggleTheme?: () => void;
+  onLibrary?: () => void;
+  onSettings?: () => void;
   isDarkMode?: boolean;
   userProfile?: {
     name: string;
@@ -29,11 +31,13 @@ export const MobileHeader = ({
   onSearch,
   onAddBook,
   onToggleTheme,
+  onLibrary,
+  onSettings,
   isDarkMode = false,
   userProfile = { name: 'User' }
 }: MobileHeaderProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { currentLanguage, setLanguage, t } = useLanguage();
+  const { language, changeLanguage, t } = useLanguage();
   const [scrollY, setScrollY] = useState(0);
 
   useEffect(() => {
@@ -42,18 +46,16 @@ export const MobileHeader = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const languages = [
+  const languages: ReadonlyArray<{ code: Language; name: string }> = [
     { code: 'en', name: 'English' },
     { code: 'ru', name: 'Русский' },
-    { code: 'es', name: 'Español' },
-    { code: 'fr', name: 'Français' }
   ];
 
   const menuItems = [
-    { icon: Search, label: t('search'), action: onSearch },
-    { icon: Plus, label: t('addBook'), action: onAddBook },
-    { icon: BookOpen, label: t('library') },
-    { icon: Settings, label: t('settings') }
+    { icon: Search, label: t('navigation.search'), action: onSearch },
+    { icon: Plus, label: t('library.addBook'), action: onAddBook },
+    { icon: BookOpen, label: t('navigation.library'), action: onLibrary },
+    { icon: Settings, label: t('navigation.settings'), action: onSettings }
   ];
 
   return (
@@ -96,7 +98,7 @@ export const MobileHeader = ({
                       {userProfile.name}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      {t('welcomeBack')}
+                      {t('navigation.profile')}
                     </p>
                   </div>
                 </div>
@@ -126,7 +128,7 @@ export const MobileHeader = ({
                   {/* Theme Toggle */}
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">
-                      {t('theme')}
+                      {t('settings.theme')}
                     </span>
                     <Button
                       variant="outline"
@@ -146,20 +148,20 @@ export const MobileHeader = ({
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2 text-sm font-medium text-foreground">
                       <Globe className="h-4 w-4" />
-                      <span>{t('language')}</span>
+                      <span>{t('settings.language')}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {languages.map((lang) => (
                         <Button
                           key={lang.code}
-                          variant={currentLanguage === lang.code ? "default" : "outline"}
+                          variant={language === lang.code ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
-                            setLanguage(lang.code);
+                            changeLanguage(lang.code);
                             setIsOpen(false);
                           }}
                           className={`h-9 text-xs transition-all duration-200 ${
-                            currentLanguage === lang.code
+                            language === lang.code
                               ? 'bg-primary text-primary-foreground shadow-sm'
                               : 'hover:bg-sidebar-accent/30 border-border/40'
                           }`}
