@@ -39,7 +39,7 @@ interface BookAddDialogProps {
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [{ value: "txt", label: "TXT" }];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -179,22 +179,25 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
 
         {!isSuccess && (
           <section className="space-y-2 rounded-xl border p-4">
-            <FormLabel htmlFor="book-file">Файл книги (пока поддерживается TXT)</FormLabel>
+            <FormLabel htmlFor="book-file">Файл книги (TXT или EPUB)</FormLabel>
             <Input
               id="book-file"
               type="file"
-              accept=".txt,text/plain"
+              accept=".txt,.epub,text/plain,application/epub+zip"
               onChange={(event) => {
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
-                if (!selected.name.toLowerCase().endsWith(".txt") && selected.type !== "text/plain") {
-                  setFileError("На этом этапе можно загрузить только TXT-файл.");
+                const isTxt = selected.name.toLowerCase().endsWith(".txt") || selected.type === "text/plain";
+                const isEpub = selected.name.toLowerCase().endsWith(".epub") || selected.type === "application/epub+zip";
+                if (!isTxt && !isEpub) {
+                  setFileError("Поддерживаются только файлы TXT и EPUB.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
                 }
-                if (selected.size > 5 * 1024 * 1024) {
-                  setFileError("Размер TXT-файла не должен превышать 5 МБ.");
+                const sizeLimit = isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+                if (selected.size > sizeLimit) {
+                  setFileError(isEpub ? "Размер EPUB-файла не должен превышать 20 МБ." : "Размер TXT-файла не должен превышать 5 МБ.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
@@ -202,12 +205,12 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\.txt$/i, ""));
+                  form.setValue("title", selected.name.replace(/\.(txt|epub)$/i, ""));
                 }
-                form.setValue("format", "txt");
+                form.setValue("format", isEpub ? "epub" : "txt");
               }}
             />
-            <p className="text-xs text-muted-foreground">TXT до 5 МБ. Остальные форматы подключим после добавления отдельных парсеров.</p>
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ или EPUB до 20 МБ. EPUB импортируется с оглавлением и главами.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
             {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           </section>
