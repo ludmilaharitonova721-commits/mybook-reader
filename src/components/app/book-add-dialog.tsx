@@ -458,7 +458,6 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 <FormLabel>Tags</FormLabel>
                 <div className="flex gap-2">
                   <Input
-                  <Input
                     value={tagInput}
                     onChange={(event) => setTagInput(event.target.value)}
                     onKeyDown={handleTagInputKeyPress}
