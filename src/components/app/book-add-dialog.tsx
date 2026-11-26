@@ -22,7 +22,7 @@ const bookFormSchema = z.object({
   collection: z.string().optional(),
   format: z.string(),
   isbn: z.string().optional(),
-  tags: z.array(z.string()).default([]),
+  tags: z.array(z.string()),
 });
 
 type BookFormData = z.infer<typeof bookFormSchema>;
