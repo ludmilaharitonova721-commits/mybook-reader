@@ -19,58 +19,117 @@ const findEndOfCentralDirectory = (bytes: DataView): number => {
   throw new Error("Не удалось прочитать структуру EPUB-архива.");
 };
 
+const MAX_EXPANDED_BYTES = 100 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 5000;
+
+const inflateRaw = async (compressed: Uint8Array, remainingBytes: number): Promise<Uint8Array> => {
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("Этот браузер не поддерживает распаковку EPUB. Обновите браузер.");
+  }
+  const stream = new Blob([compressed.slice().buffer as ArrayBuffer])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate-raw" as CompressionFormat));
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > remainingBytes) {
+        await reader.cancel();
+        throw new Error("Распакованный EPUB превышает безопасный предел 100 МБ.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+};
+
 const unzipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> => {
   const view = new DataView(buffer);
   const end = findEndOfCentralDirectory(view);
+  if (view.getUint16(end + 4, true) !== 0 || view.getUint16(end + 6, true) !== 0) {
+    throw new Error("Многочастные ZIP-архивы EPUB не поддерживаются.");
+  }
   const entryCount = view.getUint16(end + 10, true);
+  const centralDirectorySize = view.getUint32(end + 12, true);
   let cursor = view.getUint32(end + 16, true);
+  if (entryCount === 0xffff || cursor === 0xffffffff || centralDirectorySize === 0xffffffff) {
+    throw new Error("ZIP64 EPUB пока не поддерживается.");
+  }
+  if (entryCount > MAX_ARCHIVE_ENTRIES || cursor + centralDirectorySize > end) {
+    throw new Error("Структура EPUB-архива некорректна или содержит слишком много файлов.");
+  }
+
   const files = new Map<string, Uint8Array>();
   let expandedBytes = 0;
 
   for (let index = 0; index < entryCount; index += 1) {
-    if (view.getUint32(cursor, true) !== 0x02014b50) {
+    if (cursor + 46 > view.byteLength || view.getUint32(cursor, true) !== 0x02014b50) {
       throw new Error("Повреждён каталог EPUB-архива.");
     }
+    const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
     const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
     const nameLength = view.getUint16(cursor + 28, true);
     const extraLength = view.getUint16(cursor + 30, true);
     const commentLength = view.getUint16(cursor + 32, true);
     const localOffset = view.getUint32(cursor + 42, true);
+    const recordEnd = cursor + 46 + nameLength + extraLength + commentLength;
+    if (recordEnd > view.byteLength || recordEnd > end) {
+      throw new Error("Каталог EPUB содержит некорректные смещения.");
+    }
     const name = decodeText(new Uint8Array(buffer, cursor + 46, nameLength));
-    cursor += 46 + nameLength + extraLength + commentLength;
+    cursor = recordEnd;
 
     if (name.endsWith("/")) continue;
-    if (view.getUint32(localOffset, true) !== 0x04034b50) {
+    if (flags & 0x0001) throw new Error("EPUB с зашифрованными ZIP-записями не поддерживается.");
+    if (uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localOffset === 0xffffffff) {
+      throw new Error("ZIP64 EPUB пока не поддерживается.");
+    }
+    if (localOffset + 30 > view.byteLength || view.getUint32(localOffset, true) !== 0x04034b50) {
       throw new Error("Повреждён файл внутри EPUB-архива.");
+    }
+    const localFlags = view.getUint16(localOffset + 6, true);
+    const localMethod = view.getUint16(localOffset + 8, true);
+    if ((localFlags & 0x0001) || localMethod !== method) {
+      throw new Error("Параметры ZIP-записи EPUB не совпадают.");
     }
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
+    if (dataOffset + compressedSize > view.byteLength) {
+      throw new Error("Данные файла выходят за границы EPUB-архива.");
+    }
+    if (uncompressedSize > MAX_EXPANDED_BYTES - expandedBytes) {
+      throw new Error("Распакованный EPUB превышает безопасный предел 100 МБ.");
+    }
     const compressed = new Uint8Array(buffer, dataOffset, compressedSize);
     let data: Uint8Array;
-
     if (method === 0) {
       data = new Uint8Array(compressed);
     } else if (method === 8) {
-      if (typeof DecompressionStream === "undefined") {
-        throw new Error("Этот браузер не поддерживает распаковку EPUB. Обновите браузер.");
-      }
-      const stream = new Blob([compressed.slice().buffer as ArrayBuffer]).stream().pipeThrough(
-        new DecompressionStream("deflate-raw" as CompressionFormat),
-      );
-      data = new Uint8Array(await new Response(stream).arrayBuffer());
+      data = await inflateRaw(compressed, MAX_EXPANDED_BYTES - expandedBytes);
     } else {
       throw new Error(`EPUB использует неподдерживаемый метод сжатия: ${method}.`);
     }
-
-    expandedBytes += data.byteLength;
-    if (expandedBytes > 100 * 1024 * 1024) {
-      throw new Error("Распакованный EPUB превышает безопасный предел 100 МБ.");
+    if (data.byteLength !== uncompressedSize) {
+      throw new Error("Размер распакованного файла EPUB не совпадает с каталогом архива.");
     }
+    expandedBytes += data.byteLength;
     files.set(name.replace(/^\.\//, ""), data);
   }
-
   return files;
 };
 
