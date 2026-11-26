@@ -20,6 +20,7 @@ interface ReadingInterfaceProps {
   bookAuthor?: string;
   bookCover?: string;
   content?: string;
+  chapterTitle?: string;
   currentPage?: number;
   totalPages?: number;
   onBack?: () => void;
@@ -42,6 +43,7 @@ export default function ReadingInterface({
   bookAuthor = "Лев Толстой",
   bookCover,
   content = sampleContent,
+  chapterTitle,
   currentPage = 1,
   totalPages = 1,
   onBack,
@@ -127,7 +129,7 @@ export default function ReadingInterface({
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
             <span className="mx-auto block h-px w-12 bg-current opacity-25" />
-            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">Предпросмотр книги</h1>
+            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">{chapterTitle || "Предпросмотр книги"}</h1>
           </div>
           {paragraphs.map((paragraph, index) => (
             <p key={`${currentPage}-${index}`} className="mb-6 text-pretty leading-[inherit] first-letter:text-[1.08em]">
