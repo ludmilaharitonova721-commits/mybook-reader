@@ -9,6 +9,7 @@ export interface StoredBook {
   dateAdded: string;
   content?: string;
   totalPages?: number;
+  chapters?: Array<{ title: string; content: string }>;
 }
 
 const DATABASE_NAME = "my-book-reader";
