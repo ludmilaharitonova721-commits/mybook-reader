@@ -149,7 +149,7 @@ export default function ReadingInterface({
         {chapters.length > 0 && (
           <div className="mx-auto mb-3 max-w-3xl">
             <Select
-              value={String(chapters.filter((chapter) => chapter.page <= currentPage).at(-1)?.page ?? chapters[0].page)}
+              value={String(chapters.filter((chapter) => chapter.page <= currentPage).slice(-1)[0]?.page ?? chapters[0].page)}
               onValueChange={(value) => onChapterSelect?.(Number(value))}
             >
               <SelectTrigger aria-label="Оглавление книги" className="h-9 rounded-xl text-xs">
