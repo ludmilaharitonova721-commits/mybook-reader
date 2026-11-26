@@ -39,14 +39,7 @@ interface BookAddDialogProps {
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [
-  { value: "epub", label: "EPUB" },
-  { value: "pdf", label: "PDF" },
-  { value: "txt", label: "TXT" },
-  { value: "mobi", label: "MOBI" },
-  { value: "azw", label: "AZW" },
-  { value: "fb2", label: "FB2" },
-];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -68,7 +61,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
       genre: "",
       description: "",
       collection: "",
-      format: "epub",
+      format: "txt",
       isbn: "",
       tags: [],
     },
@@ -133,24 +126,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
   };
 
   const lookupISBN = async () => {
-    const isbn = form.getValues("isbn");
-    if (!isbn) return;
-
-    setIsLookingUpISBN(true);
-    try {
-      // Simulate ISBN lookup - replace with actual API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Mock data - replace with actual API response
-      form.setValue("title", "Sample Book Title");
-      form.setValue("author", "Sample Author");
-      form.setValue("genre", "Fiction");
-      form.setValue("description", "A sample book description from ISBN lookup.");
-    } catch (error) {
-      console.error("ISBN lookup failed:", error);
-    } finally {
-      setIsLookingUpISBN(false);
-    }
+    setFileError("Автопоиск по ISBN пока не подключён. Укажите название и автора вручную.");
   };
 
   const onSubmit = async (data: BookFormData) => {
