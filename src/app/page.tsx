@@ -232,6 +232,12 @@ export default function HomePage() {
       const pages = currentBook.chapters
         ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
         : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+      let nextChapterPage = 1;
+      const chapterNavigation = (currentBook.chapters ?? []).map((chapter) => {
+        const item = { title: chapter.title, page: nextChapterPage };
+        nextChapterPage += Math.max(1, paginateText(chapter.content).length);
+        return item;
+      });
       return (
         <ReadingInterface
           bookTitle={currentBook.title}
@@ -239,6 +245,13 @@ export default function HomePage() {
           bookCover={currentBook.coverUrl}
           content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
+          chapters={chapterNavigation}
+          onChapterSelect={(page) => {
+            setCurrentPage(page);
+            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress } : previous);
+          }}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
           initialSettings={readingSettings}
