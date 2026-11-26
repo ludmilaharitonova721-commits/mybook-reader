@@ -226,10 +226,14 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
     const navBytes = files.get(navItem.href);
     if (navBytes) {
       const navDocument = new DOMParser().parseFromString(decodeText(navBytes), "text/html");
-      navDocument.querySelectorAll("nav a[href]").forEach((anchor) => {
+      const navElements = Array.from(navDocument.querySelectorAll("nav"));
+      const tocNav = navElements.find((nav) =>
+        (nav.getAttribute("epub:type") ?? nav.getAttribute("type") ?? "").split(/\s+/).includes("toc"),
+      ) ?? navElements[0];
+      tocNav?.querySelectorAll("a[href]").forEach((anchor) => {
         const href = resolveArchivePath(navItem.href, anchor.getAttribute("href") ?? "");
         const label = anchor.textContent?.replace(/\s+/g, " ").trim();
-        if (label) tocTitles.set(href, label);
+        if (label && !tocTitles.has(href)) tocTitles.set(href, label);
       });
     }
   } else {
