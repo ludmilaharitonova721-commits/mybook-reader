@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
@@ -33,12 +33,21 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const [isExpanded, setIsExpanded] = useState(false);
   const [isFloating, setIsFloating] = useState(true);
   const [currentLanguage] = useState("ru-RU");
+  const [segmentIndex, setSegmentIndex] = useState(0);
+  const speechSegments = useMemo(() => (text.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) ?? []).map((part) => part.trim()).filter(Boolean), [text]);
 
+  useEffect(() => {
+    setSegmentIndex(0);
   const tts = useTextToSpeech({
     defaultLanguage: currentLanguage,
     onWordBoundary: (charIndex, word) => onWordHighlight?.(word, charIndex),
   });
   const languageVoices = tts.getVoicesForLanguage(currentLanguage);
+
+  useEffect(() => {
+    setSegmentIndex(0);
+    tts.stop();
+  }, [text, tts.stop]);
 
   if (!tts.isSupported) {
     return <div className="text-center p-4 text-muted-foreground">Синтез речи не поддерживается в этом браузере.</div>;
@@ -47,10 +56,25 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const handlePlayPause = () => {
     if (tts.state.speaking) tts.pause();
     else if (tts.state.paused) tts.resume();
-    else void tts.speak(text, currentLanguage);
+    else void tts.speak(speechSegments[segmentIndex] ?? text, currentLanguage);
   };
 
   const speechState = tts.state.speaking ? "speaking" : tts.state.paused ? "paused" : "stopped";
+
+  const handleNextSegment = () => {
+    if (segmentIndex >= speechSegments.length - 1) return;
+    const nextIndex = segmentIndex + 1;
+    setSegmentIndex(nextIndex);
+    tts.stop();
+    void tts.speak(speechSegments[nextIndex], currentLanguage);
+  };
+
+  const handlePreviousSegment = () => {
+    const previousIndex = Math.max(0, segmentIndex - 1);
+    setSegmentIndex(previousIndex);
+    tts.stop();
+    void tts.speak(speechSegments[previousIndex] ?? text, currentLanguage);
+  };
 
   if (isFloating && !isExpanded) {
     return (
@@ -95,13 +119,13 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
         </div>
 
         <div className="flex items-center justify-center space-x-2">
-          <Button size="sm" variant="outline" onClick={() => { tts.stop(); void tts.speak(text, currentLanguage); }} aria-label="Начать сначала"><SkipBack className="h-4 w-4" /></Button>
+          <Button size="sm" variant="outline" onClick={() => { setSegmentIndex(0); tts.stop(); void tts.speak(speechSegments[0] ?? text, currentLanguage); }} aria-label="Начать сначала"><SkipBack className="h-4 w-4" /></Button>
           <Button size="sm" variant="outline" onClick={tts.stop} aria-label="Остановить"><Square className="h-4 w-4" /></Button>
           <Button size="lg" onClick={handlePlayPause} className={cn(speechState === "speaking" && "bg-orange-500 hover:bg-orange-600", speechState === "paused" && "bg-yellow-500 hover:bg-yellow-600")}>
             {speechState === "speaking" ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => { tts.stop(); void tts.speak(text, currentLanguage); }} aria-label="Повторить"><RotateCcw className="h-4 w-4" /></Button>
-          <Button size="sm" variant="outline" onClick={() => undefined} aria-label="Следующий фрагмент"><SkipForward className="h-4 w-4" /></Button>
+          <Button size="sm" variant="outline" onClick={() => { tts.stop(); void tts.speak(speechSegments[segmentIndex] ?? text, currentLanguage); }} aria-label="Повторить фрагмент"><RotateCcw className="h-4 w-4" /></Button>
+          <Button size="sm" variant="outline" onClick={handleNextSegment} disabled={segmentIndex >= speechSegments.length - 1} aria-label="Следующий фрагмент"><SkipForward className="h-4 w-4" /></Button>
         </div>
 
         {tts.progress.progress > 0 && (
