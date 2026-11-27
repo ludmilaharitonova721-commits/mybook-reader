@@ -251,6 +251,23 @@ export default function HomePage() {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
     const isPdf = extension === "pdf";
+
+    // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
+    if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
+      try {
+        const { usage, quota } = await navigator.storage.estimate();
+        const requiredBytes = data.bookFile.size + (data.coverImage?.size ?? 0);
+        if (typeof usage === "number" && typeof quota === "number" && quota - usage < requiredBytes * 1.1) {
+          throw new Error("Недостаточно свободного места в хранилище браузера для этой книги. Освободите место или выберите файл меньшего размера.");
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("Недостаточно свободного места")) {
+          throw error;
+        }
+        // Continue when the browser does not provide a reliable quota estimate.
+      }
+    }
+
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
     const bookContent = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
     if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
