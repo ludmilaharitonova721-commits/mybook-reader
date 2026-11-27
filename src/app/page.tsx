@@ -484,7 +484,17 @@ export default function HomePage() {
                 {isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"}
               </button>
             </section>
-            <section className="rounded-2xl border bg-card p-6 shadow-sm">
+                        <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
+              <h2 className="mb-2 text-lg font-semibold">Резервная копия библиотеки</h2>
+              <p className="mb-4 text-sm text-muted-foreground">Сохраните книги, обложки и прогресс в один файл или восстановите копию на другом устройстве. Размер копии может быть большим — храните её отдельно и безопасно.</p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={backupBusy} onClick={handleBackupExport} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"><Download className="h-4 w-4" /> {backupBusy ? "Подготовка…" : "Скачать копию"}</button>
+                <button type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"><Upload className="h-4 w-4" /> Восстановить из файла</button>
+                <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void handleBackupImport(event.target.files?.[0])} />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Импорт объединяет библиотеку по ID: записи с совпадающими ID заменяются. Автоматической облачной синхронизации пока нет.</p>
+            </section>
+<section className="rounded-2xl border bg-card p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-semibold">Язык</h2>
               <p className="mb-4 text-sm text-muted-foreground">Выберите язык интерфейса.</p>
               <LanguageSwitcher />
