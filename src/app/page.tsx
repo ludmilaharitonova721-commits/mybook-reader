@@ -20,6 +20,7 @@ interface BookData {
   author: string;
   genre: string;
   progress: number;
+  currentPage?: number;
   coverUrl?: string;
   coverBlob?: Blob;
   dateAdded: Date;
@@ -124,6 +125,7 @@ export default function HomePage() {
         if (storedBooks.length > 0) {
           const restored = storedBooks.map((book) => ({
             ...book,
+            currentPage: book.currentPage,
             dateAdded: new Date(book.dateAdded),
             coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
           }));
@@ -151,6 +153,7 @@ export default function HomePage() {
       author: book.author,
       genre: book.genre,
       progress: book.progress,
+      currentPage: book.currentPage,
       coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
       coverBlob: book.coverBlob,
       dateAdded: book.dateAdded.toISOString(),
@@ -186,7 +189,7 @@ export default function HomePage() {
     const book = books.find((item) => item.id === id);
     if (!book) return;
     setCurrentBook(book);
-    setCurrentPage(Math.max(1, Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+    setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
@@ -206,6 +209,7 @@ export default function HomePage() {
       author: parsedEpub?.author || data.author,
       genre: data.genre || "Без жанра",
       progress: 0,
+      currentPage: 1,
       coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
       coverBlob: data.coverImage,
       content: bookContent,
@@ -249,8 +253,8 @@ export default function HomePage() {
           onChapterSelect={(page) => {
             setCurrentPage(page);
             const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress } : previous);
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
           }}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
