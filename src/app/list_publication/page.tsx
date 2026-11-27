@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 
 type Publication = {
@@ -66,6 +66,10 @@ export default function PublicationsPage() {
   const [coverUrl, setCoverUrl] = useState("");
   const [author, setAuthor] = useState("Автор");
   const [notice, setNotice] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [fontFamily, setFontFamily] = useState("Georgia");
+  const [fontSize, setFontSize] = useState("3");
+  const [textColor, setTextColor] = useState("#332f28");
 
   useEffect(() => {
     try {
@@ -105,13 +109,47 @@ export default function PublicationsPage() {
   const openEdit = (item: Publication) => {
     setEditingId(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content); setCategory(item.category); setCoverUrl(item.coverUrl); setAuthor(item.author); setEditorOpen(true);
   };
+
+  const formatText = (command: string, value?: string) => {
+    editorRef.current?.focus();
+    document.execCommand(command, false, value);
+    if (editorRef.current) setContent(editorRef.current.innerHTML);
+  };
+  const addLink = () => {
+    const url = window.prompt("Адрес ссылки (https://…)"); if (!url) return;
+    if (!/^https?:\/\//i.test(url)) { setNotice("Укажите полный адрес ссылки с https://"); return; }
+    formatText("createLink", url);
+  };
+  const addImage = () => {
+    const url = window.prompt("Прямая ссылка на изображение"); if (!url) return;
+    if (!/^https?:\/\//i.test(url)) { setNotice("Укажите ссылку на изображение с https://"); return; }
+    editorRef.current?.focus();
+    document.execCommand("insertHTML", false, '<figure><img src="' + url.replace(/"/g, "&quot;") + '" alt="" style="max-width:100%;height:auto;border-radius:12px"><figcaption>Подпись к изображению</figcaption></figure><p><br></p>');
+    if (editorRef.current) setContent(editorRef.current.innerHTML);
+  };
+  const addVideo = () => {
+    const url = window.prompt("Ссылка на видео YouTube или Vimeo"); if (!url) return;
+    const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([A-Za-z0-9_-]{6,})/);
+    const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    const embed = yt ? "https://www.youtube.com/embed/" + yt[1] : vm ? "https://player.vimeo.com/video/" + vm[1] : "";
+    if (!embed) { setNotice("Поддерживаются ссылки YouTube и Vimeo."); return; }
+    editorRef.current?.focus();
+    document.execCommand("insertHTML", false, '<figure><iframe src="' + embed + '" title="Видео" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px"></iframe><figcaption>Подпись к видео</figcaption></figure><p><br></p>');
+    if (editorRef.current) setContent(editorRef.current.innerHTML);
+  };
+  const addCaption = () => {
+    editorRef.current?.focus();
+    document.execCommand("insertHTML", false, '<figure><figcaption>Подпись автора</figcaption></figure><p><br></p>');
+    if (editorRef.current) setContent(editorRef.current.innerHTML);
+  };
+
   const savePublication = (publish: boolean) => {
     if (!title.trim() || !content.trim()) { setNotice("Добавьте заголовок и текст публикации."); return; }
     const now = new Date().toISOString();
     const existing = items.find((item) => item.id === editingId);
     const next: Publication = {
       id: existing?.id ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())),
-      title: title.trim(), excerpt: excerpt.trim() || content.trim().slice(0, 180), content: content.trim(),
+      title: title.trim(), excerpt: excerpt.trim() || content.trim().slice(0, 180), content: (editorRef.current?.innerHTML || content).trim(),
       category, coverUrl: coverUrl.trim(), author: author.trim() || "Автор",
       createdAt: existing?.createdAt ?? now, updatedAt: now, published: publish || existing?.published === true, views: existing?.views ?? 0,
     };
@@ -150,7 +188,7 @@ export default function PublicationsPage() {
               <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{selected.title}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#766e61]"><span>{selected.author}</span><span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
               {selected.excerpt && <p className="mt-8 border-l-2 border-[#83927a] pl-4 text-lg leading-8 text-[#625b50]">{selected.excerpt}</p>}
-              <div className="prose prose-stone mt-8 max-w-none whitespace-pre-wrap text-base leading-8">{selected.content}</div>
+              <div className="prose prose-stone mt-8 max-w-none whitespace-pre-wrap text-base leading-8" dangerouslySetInnerHTML={{ __html: selected.content.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+="[^"]*"/gi, "").replace(/javascript:/gi, "") }} />
               <div className="mt-10 flex flex-wrap gap-2 border-t border-[#d7cbb9] pt-5">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><Share2 className="h-4 w-4" /> Поделиться</button>
                 <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button>
@@ -205,7 +243,30 @@ export default function PublicationsPage() {
               <label className="block text-sm font-medium text-[#4d493f]">Краткое описание<textarea value={excerpt} onChange={(event) => setExcerpt(event.target.value)} rows={2} maxLength={320} placeholder="О чём эта публикация?" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label>
               <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium text-[#4d493f]">Раздел<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3">{categories.slice(1).map((value) => <option key={value}>{value}</option>)}</select></label><label className="block text-sm font-medium text-[#4d493f]">Автор<input value={author} onChange={(event) => setAuthor(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3" /></label></div>
               <label className="block text-sm font-medium text-[#4d493f]">Ссылка на изображение обложки (необязательно)<input value={coverUrl} onChange={(event) => setCoverUrl(event.target.value)} placeholder="https://…" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label>
-              <label className="block text-sm font-medium text-[#4d493f]">Текст публикации<textarea value={content} onChange={(event) => setContent(event.target.value)} rows={10} placeholder="Начните писать здесь…" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 leading-7 outline-none focus:border-[#71816a]" /></label>
+              
+              <div className="text-sm font-medium text-[#4d493f]">Текст и оформление статьи
+                <div className="mt-2 rounded-xl border border-[#d7cbb9] bg-[#eee9df] p-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select aria-label="Шрифт" value={fontFamily} onChange={(e) => { setFontFamily(e.target.value); formatText("fontName", e.target.value); }} className="max-w-[145px] rounded-lg border border-[#d7cbb9] bg-white px-2 py-2 text-xs"><option>Georgia</option><option>Arial</option><option>Verdana</option><option>Tahoma</option><option>Times New Roman</option><option>Courier New</option></select>
+                    <select aria-label="Размер текста" value={fontSize} onChange={(e) => { setFontSize(e.target.value); formatText("fontSize", e.target.value); }} className="rounded-lg border border-[#d7cbb9] bg-white px-2 py-2 text-xs"><option value="1">Мелкий</option><option value="2">Меньше</option><option value="3">Обычный</option><option value="4">Крупный</option><option value="5">Очень крупный</option><option value="6">Заголовок</option><option value="7">Максимальный</option></select>
+                    <label className="flex items-center gap-1 rounded-lg border border-[#d7cbb9] bg-white px-2 py-1.5 text-xs">Цвет<input aria-label="Цвет текста" type="color" value={textColor} onChange={(e) => { setTextColor(e.target.value); formatText("foreColor", e.target.value); }} className="h-6 w-7" /></label>
+                    <button type="button" onClick={() => formatText("bold")} className="rounded-lg border bg-white px-3 py-2 font-bold">B</button>
+                    <button type="button" onClick={() => formatText("italic")} className="rounded-lg border bg-white px-3 py-2 italic">I</button>
+                    <button type="button" onClick={() => formatText("underline")} className="rounded-lg border bg-white px-3 py-2 underline">U</button>
+                    <button type="button" onClick={() => formatText("justifyLeft")} className="rounded-lg border bg-white px-3 py-2">☰</button>
+                    <button type="button" onClick={() => formatText("justifyCenter")} className="rounded-lg border bg-white px-3 py-2">≡</button>
+                    <button type="button" onClick={() => formatText("insertUnorderedList")} className="rounded-lg border bg-white px-3 py-2 text-xs">• Список</button>
+                    <button type="button" onClick={() => formatText("formatBlock", "H2")} className="rounded-lg border bg-white px-3 py-2 text-xs">Заголовок</button>
+                    <button type="button" onClick={addLink} className="rounded-lg border bg-white px-3 py-2 text-xs">↗ Ссылка</button>
+                    <button type="button" onClick={addImage} className="rounded-lg border bg-white px-3 py-2 text-xs">▧ Фото</button>
+                    <button type="button" onClick={addVideo} className="rounded-lg border bg-white px-3 py-2 text-xs">▶ Видео</button>
+                    <button type="button" onClick={addCaption} className="rounded-lg border bg-white px-3 py-2 text-xs">Подпись</button>
+                    <button type="button" onClick={() => formatText("removeFormat")} className="rounded-lg border bg-white px-3 py-2 text-xs">Очистить стиль</button>
+                  </div>
+                  <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Содержимое публикации" onInput={(e) => setContent(e.currentTarget.innerHTML)} className="mt-2 min-h-[280px] rounded-lg border border-[#d7cbb9] bg-white px-4 py-4 text-base font-normal leading-8 outline-none focus:border-[#71816a] [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" />
+                  <p className="mt-2 px-1 text-xs font-normal text-[#766e61]">Выделите фрагмент и примените форматирование. Фото и видео вставляются по ссылке; подпись редактируется прямо в статье.</p>
+                </div>
+              </div>
             </div>
             <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-[#d7cbb9] pt-4"><button onClick={() => setEditorOpen(false)} className="rounded-xl border border-[#d7cbb9] px-4 py-2.5 text-sm text-[#5e594f]">Отмена</button><button onClick={() => savePublication(false)} className="rounded-xl border border-[#71816a] px-4 py-2.5 text-sm font-semibold text-[#435b4b]">Сохранить черновик</button><button onClick={() => savePublication(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white"><Check className="h-4 w-4" /> Опубликовать</button></div>
           </section>
