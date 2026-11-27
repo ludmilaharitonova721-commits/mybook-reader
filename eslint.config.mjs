@@ -6,6 +6,9 @@ const compat = new FlatCompat({
 })
  
 const eslintConfig = [
+  {
+    ignores: ['cloudflare/publications-api/**'],
+  },
   ...compat.config({
     extends: ['next'],
     plugins: ['import'],
