@@ -64,9 +64,38 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        const data = await file.arrayBuffer();
         if (cancelled) return;
-        loadingTask = pdfjs.getDocument({ data }) as unknown as PdfLoadingTask;
+
+        // Read only the byte ranges requested by PDF.js instead of copying the
+        // complete Blob into memory. This keeps large local PDFs usable on mobile.
+        const rangeTransport = new pdfjs.PDFDataRangeTransport(file.size, null);
+        let rangeAborted = false;
+        rangeTransport.requestDataRange = (begin: number, end: number) => {
+          if (rangeAborted || cancelled) return;
+          void file.slice(begin, end).arrayBuffer().then((buffer) => {
+            if (!rangeAborted && !cancelled) {
+              rangeTransport.onDataRange(begin, new Uint8Array(buffer));
+            }
+          }).catch((rangeError: unknown) => {
+            if (!rangeAborted && !cancelled) {
+              setError(rangeError instanceof Error ? rangeError.message : "Не удалось прочитать часть PDF-файла.");
+              setLoading(false);
+              // Deliver an empty range so PDF.js can fail the document load
+              // rather than waiting forever for a range that will never arrive.
+              rangeTransport.onDataRange(begin, new Uint8Array(0));
+            }
+          });
+        };
+        rangeTransport.abort = () => {
+          rangeAborted = true;
+        };
+        loadingTask = pdfjs.getDocument({
+          range: rangeTransport,
+          length: file.size,
+          rangeChunkSize: 256 * 1024,
+          disableStream: true,
+          disableAutoFetch: true,
+        }) as unknown as PdfLoadingTask;
         const document = await loadingTask.promise;
         if (cancelled) {
           await document.destroy().catch(() => undefined);
