@@ -335,7 +335,7 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME], "readwrite");
+      const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME, SEARCH_STORE_NAME], "readwrite");
       const store = transaction.objectStore(STORE_NAME);
       const fileStore = transaction.objectStore(FILE_STORE_NAME);
       const searchStore = transaction.objectStore(SEARCH_STORE_NAME);
@@ -349,11 +349,12 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
           if (cursor) {
             cursor.delete();
             cursor.continue();
+            return;
           }
+          getSearchTrigrams(book).forEach((token) => {
+            searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
+          });
         };
-        getSearchTrigrams(book).forEach((token) => {
-          searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
-        });
         if (fileBlob) {
           const fileRequest = fileStore.get(book.id);
           fileRequest.onsuccess = () => {
