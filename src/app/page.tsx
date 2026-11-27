@@ -410,11 +410,7 @@ export default function HomePage() {
               title: book.title,
               author: book.author,
               genre: book.genre,
-              description: `Произведение ${book.author} из жанра «${book.genre}»`,
               cover: book.coverUrl || "",
-              format: "ebook" as const,
-              status: book.progress === 100 ? "completed" as const : book.progress > 0 ? "reading" as const : "unread" as const,
-              rating: 5,
               progress: book.progress,
             }))}
             onBookClick={(book) => handleBookRead(book.id)}
@@ -426,6 +422,11 @@ export default function HomePage() {
             currentPage={catalogPage}
             totalBooks={catalogTotal}
             onPageChange={setCatalogPage}
+            sortBy={sortBy}
+            onSortChange={(nextSort) => {
+              setSortBy(nextSort);
+              setCatalogPage(1);
+            }}
           />
         </main>
       );
