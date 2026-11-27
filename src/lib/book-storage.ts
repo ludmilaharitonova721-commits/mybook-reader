@@ -70,6 +70,52 @@ export const getStoredBooks = async (): Promise<StoredBook[]> => {
   }
 };
 
+export interface StoredBookPage {
+  books: StoredBook[];
+  total: number;
+}
+
+export const getStoredBooksPage = async (page = 1, pageSize = 24): Promise<StoredBookPage> => {
+  const safePage = Math.max(1, Math.floor(page));
+  const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
+  const offset = (safePage - 1) * safePageSize;
+  const database = await openDatabase();
+
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, "readonly");
+      const store = transaction.objectStore(STORE_NAME);
+      const countRequest = store.count();
+      const cursorRequest = store.index("dateAdded").openCursor(null, "prev");
+      const books: StoredBook[] = [];
+      let total = 0;
+      let skipped = 0;
+
+      countRequest.onsuccess = () => { total = countRequest.result; };
+      countRequest.onerror = () => reject(countRequest.error ?? new Error("Не удалось определить размер библиотеки."));
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        if (skipped < offset) {
+          skipped += 1;
+          cursor.continue();
+          return;
+        }
+        if (books.length < safePageSize) {
+          books.push(cursor.value as StoredBook);
+          cursor.continue();
+        }
+      };
+      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("Не удалось загрузить страницу библиотеки."));
+      transaction.oncomplete = () => resolve({ books, total });
+      transaction.onerror = () => reject(transaction.error ?? new Error("Загрузка страницы библиотеки завершилась ошибкой."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Загрузка страницы библиотеки прервана."));
+    });
+  } finally {
+    database.close();
+  }
+};
+
 export const getStoredBookFile = async (bookId: string): Promise<Blob | undefined> => {
   const database = await openDatabase();
   try {
