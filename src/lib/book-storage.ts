@@ -15,9 +15,15 @@ export interface StoredBook {
   chapters?: Array<{ title: string; content: string }>;
 }
 
+interface StoredBookFile {
+  id: string;
+  blob: Blob;
+}
+
 const DATABASE_NAME = "my-book-reader";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const STORE_NAME = "books";
+const FILE_STORE_NAME = "bookFiles";
 
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
@@ -29,14 +35,18 @@ const openDatabase = (): Promise<IDBDatabase> =>
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
+      const transaction = request.transaction;
       const store = database.objectStoreNames.contains(STORE_NAME)
-        ? request.transaction?.objectStore(STORE_NAME)
+        ? transaction?.objectStore(STORE_NAME)
         : database.createObjectStore(STORE_NAME, { keyPath: "id" });
       if (store) {
         if (!store.indexNames.contains("title")) store.createIndex("title", "title", { unique: false });
         if (!store.indexNames.contains("author")) store.createIndex("author", "author", { unique: false });
         if (!store.indexNames.contains("genre")) store.createIndex("genre", "genre", { unique: false });
         if (!store.indexNames.contains("dateAdded")) store.createIndex("dateAdded", "dateAdded", { unique: false });
+      }
+      if (!database.objectStoreNames.contains(FILE_STORE_NAME)) {
+        database.createObjectStore(FILE_STORE_NAME, { keyPath: "id" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -48,12 +58,19 @@ export const getStoredBooks = async (): Promise<StoredBook[]> => {
   const database = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = database.transaction(STORE_NAME, "readonly");
-      const request = transaction.objectStore(STORE_NAME).getAll();
+      const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME], "readonly");
+      const bookRequest = transaction.objectStore(STORE_NAME).getAll();
+      const fileRequest = transaction.objectStore(FILE_STORE_NAME).getAll();
       let records: StoredBook[] = [];
-      request.onsuccess = () => { records = request.result as StoredBook[]; };
-      request.onerror = () => reject(request.error ?? new Error("Не удалось прочитать библиотеку."));
-      transaction.oncomplete = () => resolve(records);
+      let files: StoredBookFile[] = [];
+      bookRequest.onsuccess = () => { records = bookRequest.result as StoredBook[]; };
+      fileRequest.onsuccess = () => { files = fileRequest.result as StoredBookFile[]; };
+      bookRequest.onerror = () => reject(bookRequest.error ?? new Error("Не удалось прочитать библиотеку."));
+      fileRequest.onerror = () => reject(fileRequest.error ?? new Error("Не удалось прочитать файлы книг."));
+      transaction.oncomplete = () => {
+        const filesById = new Map(files.map((entry) => [entry.id, entry.blob]));
+        resolve(records.map((book) => ({ ...book, fileBlob: filesById.get(book.id) })));
+      };
       transaction.onerror = () => reject(transaction.error ?? new Error("Чтение библиотеки завершилось ошибкой."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Чтение библиотеки прервано."));
     });
@@ -66,9 +83,22 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(STORE_NAME, "readwrite");
+      const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME], "readwrite");
       const store = transaction.objectStore(STORE_NAME);
-      books.forEach((book) => store.put(book));
+      const fileStore = transaction.objectStore(FILE_STORE_NAME);
+      books.forEach((book) => {
+        const { fileBlob, ...metadata } = book;
+        store.put(metadata);
+        if (fileBlob) {
+          const fileRequest = fileStore.get(book.id);
+          fileRequest.onsuccess = () => {
+            const existing = fileRequest.result as StoredBookFile | undefined;
+            if (!existing || existing.blob.size !== fileBlob.size || existing.blob.type !== fileBlob.type) {
+              fileStore.put({ id: book.id, blob: fileBlob } satisfies StoredBookFile);
+            }
+          };
+        }
+      });
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error ?? new Error("Не удалось сохранить библиотеку."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Сохранение библиотеки прервано."));
