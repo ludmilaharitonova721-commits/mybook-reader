@@ -20,6 +20,9 @@ interface ReadingInterfaceProps {
   bookAuthor?: string;
   bookCover?: string;
   content?: string;
+  chapterTitle?: string;
+  chapters?: Array<{ title: string; page: number }>;
+  onChapterSelect?: (page: number) => void;
   currentPage?: number;
   totalPages?: number;
   onBack?: () => void;
@@ -28,7 +31,7 @@ interface ReadingInterfaceProps {
   initialSettings?: ReadingSettings;
 }
 
-const sampleContent = `Глава I\n\n— Eh bien, mon prince, Gênes et Lucques ne sont plus que des apanages, des поместья, de la famille Buonaparte. Non, je vous préviens, que si vous ne me dites pas que nous avons la guerre, si vous vous permettez encore de pallier toutes les infamies, toutes les atrocités de cet Antichrist (ma parole, j'y crois) — je ne vous connais plus, vous n'êtes plus mon ami, vous n'êtes plus мой верный раб, comme vous dites.\n\nТак говорила в июле 1805 года известная Анна Павловна Шерер, фрейлина и приближённая императрицы Марии Фёдоровны, встречая важного и чиновного князя Василия, первого приехавшего на её вечер.\n\nАнна Павловна кашляла несколько дней, у неё был грипп, как она говорила (грипп был тогда новое слово и употреблялся лишь редкими). В записках, разосланных утром с красным лакеем, было написано без различия во всех: «Si vous n'avez rien de mieux à faire, Monsieur le comte (или mon prince), et si la perspective de passer la soirée chez une pauvre malade ne vous effraie pas trop, je serai charmée de vous voir chez moi entre 7 et 10 heures. Annette Scherer».\n\n— Боже, какая резкая встреча! — сказал, не входя в комнату, князь, в придворном, шитом мундире, в чулках, башмаках и звёздах, с светлым выражением плоского лица. Он говорил на том изысканном французском языке, на котором не только говорили, но и думали наши деды.\n\nАнна Павловна встретила князя улыбкой, которая относилась к её лицу так же, как поднятая шаль к цветам. Она приветствовала его и произнесла: «Какое чудное время года для войны».`;
+const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
 
 const themeClasses: Record<string, string> = {
   light: "bg-[#f8f6f0] text-[#29271f]",
@@ -42,8 +45,11 @@ export default function ReadingInterface({
   bookAuthor = "Лев Толстой",
   bookCover,
   content = sampleContent,
+  chapterTitle,
+  chapters = [],
+  onChapterSelect,
   currentPage = 1,
-  totalPages = 245,
+  totalPages = 1,
   onBack,
   onPageChange,
   onSettingsChange,
@@ -127,7 +133,7 @@ export default function ReadingInterface({
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
             <span className="mx-auto block h-px w-12 bg-current opacity-25" />
-            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">Глава первая</h1>
+            <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">{chapterTitle || "Предпросмотр книги"}</h1>
           </div>
           {paragraphs.map((paragraph, index) => (
             <p key={`${currentPage}-${index}`} className="mb-6 text-pretty leading-[inherit] first-letter:text-[1.08em]">
@@ -140,11 +146,43 @@ export default function ReadingInterface({
       </main>
 
       <footer className="relative z-10 border-t border-black/10 bg-white/55 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-8">
+        {chapters.length > 0 && (
+          <div className="mx-auto mb-3 max-w-3xl">
+            <Select
+              value={String(chapters.filter((chapter) => chapter.page <= currentPage).slice(-1)[0]?.page ?? chapters[0].page)}
+              onValueChange={(value) => onChapterSelect?.(Number(value))}
+            >
+              <SelectTrigger aria-label="Оглавление книги" className="h-9 rounded-xl text-xs">
+                <SelectValue placeholder="Оглавление" />
+              </SelectTrigger>
+              <SelectContent>
+                {chapters.map((chapter) => (
+                  <SelectItem key={chapter.page} value={String(chapter.page)}>{chapter.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => currentPage > 1 && onPageChange?.(currentPage - 1)} disabled={currentPage <= 1} aria-label="Предыдущая страница"><ChevronLeft className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1">
-            <div className="mb-2 flex items-center justify-between text-[11px] opacity-65"><span>Прогресс чтения</span><span>{currentPage} / {totalPages} · {Math.round(progress)}%</span></div>
-            <div className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10"><motion.div className="h-full rounded-full bg-[#9a7858]" animate={{ width: `${progress}%` }} transition={{ duration: 0.35 }} /></div>
+            <div className="mb-2 flex items-center justify-between gap-2 text-[11px] opacity-65">
+              <label htmlFor="reader-page-slider">Страница</label>
+              <span className="shrink-0 tabular-nums">{currentPage} / {totalPages} · {Math.round(progress)}%</span>
+            </div>
+            <input
+              id="reader-page-slider"
+              type="range"
+              min={1}
+              max={Math.max(1, totalPages)}
+              step={1}
+              value={Math.min(Math.max(1, currentPage), Math.max(1, totalPages))}
+              onChange={(event) => onPageChange?.(Number(event.target.value))}
+              disabled={totalPages <= 1}
+              aria-label="Перейти к странице"
+              className="h-2 w-full cursor-pointer accent-[#9a7858] disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            <div className="mt-1 flex justify-between text-[10px] opacity-45"><span>Начало</span><span>Конец</span></div>
           </div>
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => currentPage < totalPages && onPageChange?.(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Следующая страница"><ChevronRight className="h-5 w-5" /></Button>
         </div>

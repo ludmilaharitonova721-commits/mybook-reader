@@ -1,1 +1,556 @@
-<changeset>add book detail props into ReadingInterface from currently selected library book: at JSX around `bookTitle={currentBook.title}`, add `bookAuthor={currentBook.author}` and `bookCover={currentBook.coverUrl}` so reader header displays the book author and thumbnail.</changeset>
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { BookOpen, Moon, Plus, Search, Sun } from "lucide-react";
+import SidebarNavigation from "@/components/app/sidebar-navigation";
+import { BookGrid } from "@/components/app/book-library-grid";
+import ReadingInterface from "@/components/app/reading-interface";
+import PdfReader from "@/components/app/pdf-reader";
+import { AdvancedBookSearch } from "@/components/app/search-interface";
+import { BookCollectionManager } from "@/components/app/collections-manager";
+import { BookAddDialog } from "@/components/app/book-add-dialog";
+import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
+import { LanguageSwitcher } from "@/contexts/language-context";
+import libraryData from "@/data/library.json";
+import { getStoredBooksPage, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
+
+interface BookData {
+  id: string;
+  title: string;
+  author: string;
+  genre: string;
+  progress: number;
+  currentPage?: number;
+  coverUrl?: string;
+  coverBlob?: Blob;
+  fileBlob?: Blob;
+  fileFormat?: "txt" | "epub" | "pdf";
+  dateAdded: Date;
+  content?: string;
+  totalPages?: number;
+  chapters?: EpubChapter[];
+}
+
+interface AddedBookData {
+  title: string;
+  author: string;
+  genre?: string;
+  coverImage?: File;
+  bookFile?: File;
+}
+
+interface CollectionData {
+  id: string;
+  name: string;
+  description?: string;
+  books: Array<{ id: string; title: string; author: string; cover?: string; status?: "want-to-read" | "currently-reading" | "read" }>;
+  bookIds?: string[];
+  isDefault?: boolean;
+  createdAt: Date;
+}
+
+const initialBooks: BookData[] = libraryData.books.map((book) => ({
+  ...book,
+  dateAdded: new Date(book.dateAdded),
+}));
+
+const initialCollections: CollectionData[] = libraryData.collections.map((collection) => ({
+  id: collection.id,
+  name: collection.name,
+  description: collection.description,
+  isDefault: collection.isDefault,
+  createdAt: new Date(),
+  bookIds: collection.bookIds,
+  books: (collection.bookIds ?? []).flatMap((bookId) => {
+    const book = libraryData.books.find((item) => item.id === bookId);
+    if (!book) return [];
+    return [{
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      cover: book.coverUrl,
+      status: collection.id === "currently-reading" ? "currently-reading" : collection.id === "read" ? "read" : "want-to-read",
+    }];
+  }),
+}));
+
+const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
+
+const paginateText = (source: string, maxLength = 2400): string[] => {
+  const normalized = source.replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return [];
+  const pages: string[] = [];
+  let remaining = normalized;
+  while (remaining.length > maxLength) {
+    let splitAt = remaining.lastIndexOf("\n\n", maxLength);
+    if (splitAt < maxLength * 0.5) splitAt = remaining.lastIndexOf(" ", maxLength);
+    if (splitAt < maxLength * 0.5) splitAt = maxLength;
+    pages.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) pages.push(remaining);
+  return pages;
+};
+
+
+
+export default function HomePage() {
+  const [activeSection, setActiveSection] = useState("library");
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [books, setBooks] = useState<BookData[]>(initialBooks);
+  const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"dateAdded" | "title" | "author" | "progress">("dateAdded");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogRefresh, setCatalogRefresh] = useState(0);
+  const [catalogTotal, setCatalogTotal] = useState(initialBooks.length);
+  const [currentBook, setCurrentBook] = useState<BookData | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageMessage, setStorageMessage] = useState("");
+
+  useEffect(() => {
+    try {
+      const dark = window.localStorage.getItem("theme") === "dark";
+      setIsDarkMode(dark);
+      document.documentElement.classList.toggle("dark", dark);
+    } catch {
+      // Browser storage is optional.
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const createdObjectUrls: string[] = [];
+    const restoreBook = (book: StoredBook): BookData => {
+      const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
+      if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
+      return { ...book, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
+    };
+
+    const restoreLibrary = async () => {
+      try {
+        if (activeSection === "search") {
+          const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
+          if (cancelled) return;
+          const restored = result.books.map(restoreBook);
+          if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+            setBooks(initialBooks);
+            setCatalogTotal(initialBooks.length);
+          } else {
+            setBooks(restored);
+            setCatalogTotal(result.total);
+          }
+        } else if (activeSection === "library" || activeSection === "reading" || activeSection === "favorites") {
+          const progressOptions = activeSection === "reading"
+            ? { minProgress: 1, maxProgressExclusive: 100 }
+            : activeSection === "favorites"
+              ? { minProgress: 51 }
+              : {};
+          const result = await getStoredBooksPage(catalogPage, 24, {
+            query: searchQuery,
+            sortBy,
+            ...progressOptions,
+          });
+          if (cancelled) return;
+          const restored = result.books.map(restoreBook);
+          if (activeSection === "library" && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+            setBooks(initialBooks);
+            setCatalogTotal(initialBooks.length);
+          } else {
+            setBooks(restored);
+            setCatalogTotal(result.total);
+          }
+        }
+        setStorageMessage("Полка загружается из локального хранилища порциями.");
+      } catch (error) {
+        if (!cancelled) {
+          setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть локальное хранилище.");
+        }
+      } finally {
+        if (!cancelled) setStorageReady(true);
+      }
+    };
+
+    void restoreLibrary();
+    return () => {
+      cancelled = true;
+      createdObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [activeSection, catalogPage, catalogRefresh, searchQuery, sortBy]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    const records: StoredBook[] = books.map((book) => ({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      genre: book.genre,
+      progress: book.progress,
+      currentPage: book.currentPage,
+      coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
+      coverBlob: book.coverBlob,
+      fileBlob: book.fileBlob,
+      fileFormat: book.fileFormat,
+      dateAdded: book.dateAdded.toISOString(),
+      content: book.content,
+      totalPages: book.totalPages,
+      chapters: book.chapters,
+    }));
+    void saveStoredBooks(records).then(() => {
+      setStorageMessage("Библиотека сохранена на этом устройстве.");
+    }).catch((error: unknown) => {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить библиотеку.");
+    });
+  }, [books, storageReady]);
+
+  const handleThemeToggle = () => {
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      window.localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {
+      // The theme remains active for the current session.
+    }
+  };
+
+  const changeSection = (section: string) => {
+    setCurrentBook(null);
+    setCatalogPage(1);
+    setActiveSection(section);
+  };
+
+  const handleBookRead = async (bookOrId: { id: string } | string) => {
+    const id = typeof bookOrId === "string" ? bookOrId : bookOrId.id;
+    const book = books.find((item) => item.id === id);
+    if (!book) return;
+
+    let bookToOpen = book;
+    if (book.fileFormat === "pdf" && !book.fileBlob) {
+      try {
+        const fileBlob = await getStoredBookFile(book.id);
+        if (!fileBlob) {
+          setStorageMessage("Файл PDF не найден в локальном хранилище. Возможно, его нужно добавить заново.");
+          return;
+        }
+        bookToOpen = { ...book, fileBlob };
+      } catch (error) {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть файл книги.");
+        return;
+      }
+    }
+
+    setCurrentBook(bookToOpen);
+    setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+  };
+
+  const handleBookAdded = async (data: AddedBookData) => {
+    const extension = data.bookFile?.name.toLowerCase().split(".").pop();
+    const isEpub = extension === "epub";
+    const isPdf = extension === "pdf";
+
+    // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
+    if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
+      try {
+        const { usage, quota } = await navigator.storage.estimate();
+        const requiredBytes = data.bookFile.size + (data.coverImage?.size ?? 0);
+        if (typeof usage === "number" && typeof quota === "number" && quota - usage < requiredBytes * 1.1) {
+          throw new Error("Недостаточно свободного места в хранилище браузера для этой книги. Освободите место или выберите файл меньшего размера.");
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("Недостаточно свободного места")) {
+          throw error;
+        }
+        // Continue when the browser does not provide a reliable quota estimate.
+      }
+    }
+
+    const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
+    const bookContent = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
+      throw new Error("TXT-файл пустой или не содержит читаемого текста.");
+    }
+    const chapters = parsedEpub?.chapters;
+    const bookPages = chapters
+      ? chapters.flatMap((chapter) => paginateText(chapter.content))
+      : bookContent ? paginateText(bookContent) : [];
+    const book: BookData = {
+      id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
+      title: parsedEpub?.title || data.title,
+      author: parsedEpub?.author || data.author,
+      genre: data.genre || "Без жанра",
+      progress: 0,
+      currentPage: 1,
+      coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
+      coverBlob: data.coverImage,
+      content: bookContent,
+      chapters,
+      fileBlob: isPdf ? data.bookFile : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : "txt") : undefined,
+      totalPages: isPdf ? 1 : bookPages.length || 1,
+      dateAdded: new Date(),
+    };
+    await saveStoredBooks([{
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      genre: book.genre,
+      progress: book.progress,
+      currentPage: book.currentPage,
+      coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
+      coverBlob: book.coverBlob,
+      fileBlob: book.fileBlob,
+      fileFormat: book.fileFormat,
+      dateAdded: book.dateAdded.toISOString(),
+      content: book.content,
+      totalPages: book.totalPages,
+      chapters: book.chapters,
+    }]);
+    setCatalogPage(1);
+    setCatalogRefresh((value) => value + 1);
+    setActiveSection("library");
+    setIsBookAddDialogOpen(false);
+  };
+
+  const visibleBooks = books;
+
+  const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
+  const pageDescription = activeSection === "reading" ? "Продолжите чтение с того места, где остановились" : activeSection === "favorites" ? "Книги, к которым хочется возвращаться" : "Ваша личная коллекция историй и идей";
+
+  const renderContent = () => {
+    if (currentBook) {
+      if (currentBook.fileFormat === "pdf" && currentBook.fileBlob) {
+        return (
+          <PdfReader
+            file={currentBook.fileBlob}
+            title={currentBook.title}
+            author={currentBook.author}
+            currentPage={currentPage}
+            onBack={() => setCurrentBook(null)}
+            onPageChange={(page) => {
+              setCurrentPage(page);
+              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+              setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
+            }}
+            onPageCount={(count) => {
+              setCurrentPage((page) => Math.min(Math.max(1, page), count));
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, totalPages: count, currentPage: Math.min(Math.max(1, book.currentPage ?? 1), count) } : book));
+              setCurrentBook((previous) => previous ? { ...previous, totalPages: count, currentPage: Math.min(Math.max(1, previous.currentPage ?? 1), count) } : previous);
+            }}
+          />
+        );
+      }
+      const pages = currentBook.chapters
+        ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
+        : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+      let nextChapterPage = 1;
+      const chapterNavigation = (currentBook.chapters ?? []).map((chapter) => {
+        const item = { title: chapter.title, page: nextChapterPage };
+        nextChapterPage += Math.max(1, paginateText(chapter.content).length);
+        return item;
+      });
+      return (
+        <ReadingInterface
+          bookTitle={currentBook.title}
+          bookAuthor={currentBook.author}
+          bookCover={currentBook.coverUrl}
+          content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          chapterTitle={pages[currentPage - 1]?.chapterTitle}
+          chapters={chapterNavigation}
+          onChapterSelect={(page) => {
+            setCurrentPage(page);
+            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
+          }}
+          currentPage={currentPage}
+          totalPages={currentBook.totalPages ?? 1}
+          initialSettings={readingSettings}
+          onBack={() => setCurrentBook(null)}
+          onPageChange={(page) => {
+            setCurrentPage(page);
+            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
+          }}
+        />
+      );
+    }
+
+    if (activeSection === "settings") {
+      return (
+        <main className="min-w-0 flex-1 overflow-y-auto p-5 pb-24 md:p-10 md:pb-10">
+          <div className="mx-auto max-w-3xl">
+            <h1 className="mb-2 text-3xl font-bold">Настройки</h1>
+            <p className="mb-8 text-muted-foreground">Настройте приложение под себя.</p>
+            <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
+              <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
+              <p className="mb-4 text-sm text-muted-foreground">Выберите удобную тему оформления.</p>
+              <button onClick={handleThemeToggle} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted" type="button">
+                {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"}
+              </button>
+            </section>
+            <section className="rounded-2xl border bg-card p-6 shadow-sm">
+              <h2 className="mb-2 text-lg font-semibold">Язык</h2>
+              <p className="mb-4 text-sm text-muted-foreground">Выберите язык интерфейса.</p>
+              <LanguageSwitcher />
+            </section>
+          </div>
+        </main>
+      );
+    }
+
+    if (activeSection === "collections") {
+      return (
+        <main className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-0">
+          <BookCollectionManager
+            initialCollections={collections}
+            onCollectionCreate={(collection) => setCollections((previous) => [...previous, collection])}
+            onCollectionSelect={() => setActiveSection("library")}
+            onBookAdd={() => setIsBookAddDialogOpen(true)}
+          />
+        </main>
+      );
+    }
+
+    if (activeSection === "search") {
+      return (
+        <main className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-0">
+          <AdvancedBookSearch
+            books={books.map((book) => ({
+              id: book.id,
+              title: book.title,
+              author: book.author,
+              genre: book.genre,
+              cover: book.coverUrl || "",
+              progress: book.progress,
+            }))}
+            onBookClick={(book) => handleBookRead(book.id)}
+            searchQuery={searchQuery}
+            onSearchQueryChange={(query) => {
+              setSearchQuery(query);
+              setCatalogPage(1);
+            }}
+            currentPage={catalogPage}
+            totalBooks={catalogTotal}
+            onPageChange={setCatalogPage}
+            sortBy={sortBy}
+            onSortChange={(nextSort) => {
+              setSortBy(nextSort);
+              setCatalogPage(1);
+            }}
+          />
+        </main>
+      );
+    }
+
+    return (
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+        <div className="mx-auto max-w-7xl">
+          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-violet-400/20 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-amber-300/10 blur-2xl" />
+            <div className="relative z-10 max-w-2xl">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-violet-100 backdrop-blur">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
+              </div>
+              <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
+              <p className="max-w-lg text-sm leading-6 text-slate-200 sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextBook = books.find((book) => book.progress > 0 && book.progress < 100) ?? books[0];
+                    if (nextBook) handleBookRead(nextBook.id);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50"
+                >
+                  <BookOpen className="h-4 w-4" /> Продолжить чтение
+                </button>
+                <button onClick={() => setIsBookAddDialogOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white backdrop-blur transition hover:bg-white/15" type="button">
+                  <Plus className="h-4 w-4" /> Добавить книгу
+                </button>
+              </div>
+            </div>
+            <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
+              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-slate-300">книг в библиотеке</p></div>
+              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
+              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
+            </div>
+          </section>
+
+          <p className="mb-4 text-xs text-muted-foreground" role="status">{storageMessage || "Подготовка локальной библиотеки…"}</p>
+          <div className="mb-5 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Ваша полка</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу, чтобы вернуться к чтению</p>
+            </div>
+            <button onClick={() => changeSection("search")} className="hidden items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground sm:inline-flex" type="button">
+              <Search className="h-4 w-4" /> Найти книгу
+            </button>
+          </div>
+
+          <BookGrid
+            books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
+            onBookRead={handleBookRead}
+            onBookDetails={handleBookRead}
+            onBookAdd={() => setIsBookAddDialogOpen(true)}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            {...(["library", "reading", "favorites"].includes(activeSection) ? { currentPage: catalogPage, totalBooks: catalogTotal, onPageChange: setCatalogPage } : {})}
+          />
+        </div>
+      </main>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="flex h-[100dvh] overflow-hidden">
+        {!currentBook && (
+          <div className="hidden h-full shrink-0 md:block">
+            <SidebarNavigation
+              activeSection={activeSection}
+              onSectionChange={changeSection}
+              isDarkMode={isDarkMode}
+              onThemeToggle={handleThemeToggle}
+              onBookAdd={() => setIsBookAddDialogOpen(true)}
+            />
+          </div>
+        )}
+
+        {!currentBook && (
+          <header className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-xl md:hidden">
+            <div className="flex items-center gap-2 font-semibold">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <BookOpen className="h-4 w-4" />
+              </span>
+              My Book
+            </div>
+            <button onClick={() => setIsBookAddDialogOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground" aria-label="Добавить книгу" type="button">
+              <Plus className="h-4 w-4" />
+            </button>
+          </header>
+        )}
+
+        {renderContent()}
+
+        {!currentBook && <MobileBottomNavigation activeSection={activeSection} onSectionChange={changeSection} />}
+      </div>
+
+      <BookAddDialog
+        isOpen={isBookAddDialogOpen}
+        onClose={() => setIsBookAddDialogOpen(false)}
+        onBookAdded={handleBookAdded}
+        collections={[{ id: "main", name: "Основная библиотека" }, ...collections.map(({ id, name }) => ({ id, name }))]}
+      />
+    </div>
+  );
+}

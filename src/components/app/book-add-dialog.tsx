@@ -22,7 +22,7 @@ const bookFormSchema = z.object({
   collection: z.string().optional(),
   format: z.string(),
   isbn: z.string().optional(),
-  tags: z.array(z.string()).default([]),
+  tags: z.array(z.string()),
 });
 
 type BookFormData = z.infer<typeof bookFormSchema>;
@@ -35,23 +35,18 @@ interface Collection {
 interface BookAddDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onBookAdded: (book: BookFormData & { coverImage?: File }) => Promise<void>;
+  onBookAdded: (book: BookFormData & { coverImage?: File; bookFile?: File }) => Promise<void>;
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [
-  { value: "epub", label: "EPUB" },
-  { value: "pdf", label: "PDF" },
-  { value: "txt", label: "TXT" },
-  { value: "mobi", label: "MOBI" },
-  { value: "azw", label: "AZW" },
-  { value: "fb2", label: "FB2" },
-];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [bookFile, setBookFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [tagInput, setTagInput] = useState("");
@@ -66,21 +61,42 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
       genre: "",
       description: "",
       collection: "",
-      format: "epub",
+      format: "txt",
       isbn: "",
       tags: [],
     },
   });
 
   const handleFileUpload = (file: File) => {
-    if (file && file.type.startsWith("image/")) {
-      setCoverImage(file);
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setCoverPreview(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file || !file.type.startsWith("image/")) {
+      setFileError("Для обложки выберите изображение PNG, JPG или другого поддерживаемого браузером формата.");
+      return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      setFileError("Размер изображения обложки не должен превышать 10 МБ.");
+      setCoverImage(null);
+      setCoverPreview(null);
+      return;
+    }
+
+    setFileError("");
+    setCoverImage(file);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (typeof event.target?.result === "string") {
+        setCoverPreview(event.target.result);
+      } else {
+        setFileError("Не удалось прочитать изображение обложки.");
+        setCoverImage(null);
+        setCoverPreview(null);
+      }
+    };
+    reader.onerror = () => {
+      setFileError("Не удалось прочитать изображение обложки.");
+      setCoverImage(null);
+      setCoverPreview(null);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -131,30 +147,13 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
   };
 
   const lookupISBN = async () => {
-    const isbn = form.getValues("isbn");
-    if (!isbn) return;
-
-    setIsLookingUpISBN(true);
-    try {
-      // Simulate ISBN lookup - replace with actual API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Mock data - replace with actual API response
-      form.setValue("title", "Sample Book Title");
-      form.setValue("author", "Sample Author");
-      form.setValue("genre", "Fiction");
-      form.setValue("description", "A sample book description from ISBN lookup.");
-    } catch (error) {
-      console.error("ISBN lookup failed:", error);
-    } finally {
-      setIsLookingUpISBN(false);
-    }
+    setFileError("Автопоиск по ISBN пока не подключён. Укажите название и автора вручную.");
   };
 
   const onSubmit = async (data: BookFormData) => {
     setIsLoading(true);
     try {
-      await onBookAdded({ ...data, coverImage: coverImage || undefined });
+      await onBookAdded({ ...data, coverImage: coverImage || undefined, bookFile: bookFile || undefined });
       setIsSuccess(true);
       
       // Reset form and state after short delay to show success
@@ -162,12 +161,15 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
         form.reset();
         setCoverImage(null);
         setCoverPreview(null);
+        setBookFile(null);
+        setFileError("");
         setTagInput("");
         setIsSuccess(false);
         onClose();
       }, 1500);
     } catch (error) {
       console.error("Failed to add book:", error);
+      setFileError(error instanceof Error ? error.message : "Не удалось добавить книгу. Проверьте файл и попробуйте снова.");
     } finally {
       setIsLoading(false);
     }
@@ -178,6 +180,8 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
       form.reset();
       setCoverImage(null);
       setCoverPreview(null);
+      setBookFile(null);
+      setFileError("");
       setTagInput("");
       setIsSuccess(false);
       onClose();
@@ -193,6 +197,49 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
             Add New Book
           </DialogTitle>
         </DialogHeader>
+
+        {!isSuccess && (
+          <section className="space-y-2 rounded-xl border p-4">
+            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB или PDF)</FormLabel>
+            <Input
+              id="book-file"
+              type="file"
+              accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+              onChange={(event) => {
+                const selected = event.target.files?.[0] ?? null;
+                if (!selected) return;
+                const isTxt = selected.name.toLowerCase().endsWith(".txt") || selected.type === "text/plain";
+                const isEpub = selected.name.toLowerCase().endsWith(".epub");
+                const isPdf = selected.name.toLowerCase().endsWith(".pdf") || selected.type === "application/pdf";
+                if (!isTxt && !isEpub && !isPdf) {
+                  setFileError("Поддерживаются только файлы TXT, EPUB и PDF.");
+                  setBookFile(null);
+                  event.target.value = "";
+                  return;
+                }
+                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+                if (selected.size > sizeLimit) {
+                  setFileError(isPdf ? "Размер PDF-файла на первом этапе не должен превышать 50 МБ." : isEpub ? "Размер EPUB-файла не должен превышать 20 МБ." : "Размер TXT-файла не должен превышать 5 МБ.");
+                  setBookFile(null);
+                  event.target.value = "";
+                  return;
+                }
+                setFileError("");
+                setBookFile(selected);
+                if (!form.getValues("title")) {
+                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf)$/i, ""));
+                }
+                if ((isEpub || isPdf) && !form.getValues("author")) {
+                  form.setValue("author", "Автор не указан");
+                }
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : "txt");
+              }}
+            />
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ. PDF сохраняется целиком и открывается постранично; OCR пока не включён.</p>
+            {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
+            {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
+          </section>
+        )}
 
         {isSuccess ? (
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
@@ -433,3 +480,40 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 <FormLabel>Tags</FormLabel>
                 <div className="flex gap-2">
                   <Input
+                    value={tagInput}
+                    onChange={(event) => setTagInput(event.target.value)}
+                    onKeyDown={handleTagInputKeyPress}
+                    placeholder="Add a tag"
+                    aria-label="Add a tag"
+                  />
+                  <Button type="button" variant="outline" onClick={addTag}>Add</Button>
+                </div>
+                {form.watch("tags").length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {form.watch("tags").map((tag) => (
+                      <Badge key={tag} variant="secondary" className="gap-1">
+                        {tag}
+                        <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove ${tag}`}>
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={handleClose} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Adding…</> : "Add Book"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

@@ -52,12 +52,37 @@
   color-scheme: dark;
 }
 
+* {
+  box-sizing: border-box;
+}
+
 html {
+  min-height: 100%;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  background-color: var(--color-background);
   background-image: radial-gradient(ellipse at 82% 0%, rgb(191 166 130 / 10%), transparent 34rem);
+  color: var(--color-foreground);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+img {
+  height: auto;
 }
 
 ::selection {
@@ -65,7 +90,26 @@ body {
   background: #75563c;
 }
 
+:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
 main {
+  min-width: 0;
   animation: page-arrive 420ms cubic-bezier(.2,.7,.2,1) both;
 }
 
@@ -86,18 +130,30 @@ main > section {
   box-shadow: 0 18px 40px rgb(42 35 25 / 12%);
 }
 
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
-
 @keyframes page-arrive {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+@media (max-width: 767px) {
+  body {
+    background-image: radial-gradient(ellipse at 80% 0%, rgb(191 166 130 / 8%), transparent 22rem);
+  }
+
+  main {
+    animation-duration: 260ms;
+  }
+
+  .group.overflow-hidden:hover {
+    transform: none;
+    box-shadow: 0 2px 8px rgb(42 35 25 / 4%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
