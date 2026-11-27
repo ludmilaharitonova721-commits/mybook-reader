@@ -50,9 +50,10 @@ const starterPublications: Publication[] = [
 ];
 
 const sanitizeArticle = (html: string) => {
-  if (typeof window === "undefined") return html.replace(/<script[\\s\\S]*?<\\/script>/gi, "");
+  if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
   const allowed = ["P","BR","H2","H3","BLOCKQUOTE","UL","OL","LI","STRONG","B","EM","I","U","A","IMG","FIGURE","FIGCAPTION","IFRAME","HR","SPAN"];
+  const safeUrl = (value: string) => value.startsWith("https://") || value.startsWith("http://");
   const visit = (parent: HTMLElement) => {
     [...parent.children].forEach((el) => {
       if (!allowed.includes(el.tagName)) { el.replaceWith(...el.childNodes); return; }
@@ -60,12 +61,14 @@ const sanitizeArticle = (html: string) => {
         const ok = (el.tagName === "A" && attr.name === "href")
           || (el.tagName === "IMG" && ["src","alt","style"].includes(attr.name))
           || (el.tagName === "IFRAME" && ["src","title","allow","allowfullscreen","style"].includes(attr.name))
-          || (["P","H2","H3","SPAN"].includes(el.tagName) && attr.name === "style")
-          || (el.tagName === "FIGURE" && attr.name === "class");
-        if (!ok || (["href","src"].includes(attr.name) && !/^https:\\/\\//i.test(attr.value))) el.removeAttribute(attr.name);
+          || (["P","H2","H3","SPAN"].includes(el.tagName) && attr.name === "style");
+        if (!ok || (["href","src"].includes(attr.name) && !safeUrl(attr.value))) el.removeAttribute(attr.name);
       });
       if (el.tagName === "A") { el.setAttribute("rel","noopener noreferrer"); el.setAttribute("target","_blank"); }
-      if (el.tagName === "IFRAME" && !/^https:\\/\\/(www\\.)?(youtube\\.com\\/embed\\/|player\\.vimeo\\.com\\/video\\/)/i.test(el.getAttribute("src") || "")) { el.remove(); return; }
+      if (el.tagName === "IFRAME") {
+        const src = el.getAttribute("src") || "";
+        if (!(src.startsWith("https://www.youtube.com/embed/") || src.startsWith("https://player.vimeo.com/video/"))) { el.remove(); return; }
+      }
       visit(el as HTMLElement);
     });
   };
@@ -110,6 +113,13 @@ export default function PublicationsPage() {
       setReady(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (!editorOpen || !editorRef.current) return;
+    const item = items.find((entry) => entry.id === editingId);
+    const value = item?.content || "";
+    editorRef.current.innerHTML = value.includes("<") ? sanitizeArticle(value) : value ? "<p>" + value.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\\n\\n").join("</p><p>") + "</p>" : "";
+  }, [editorOpen, editingId]);
 
   useEffect(() => {
     if (!ready) return;
@@ -212,7 +222,7 @@ export default function PublicationsPage() {
               <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{selected.title}</h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#766e61]"><span>{selected.author}</span><span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
               {selected.excerpt && <p className="mt-8 border-l-2 border-[#83927a] pl-4 text-lg leading-8 text-[#625b50]">{selected.excerpt}</p>}
-              <div className="prose prose-stone mt-8 max-w-none whitespace-pre-wrap text-base leading-8" dangerouslySetInnerHTML={{ __html: selected.content.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+="[^"]*"/gi, "").replace(/javascript:/gi, "") }} />
+              <div className="prose prose-stone mt-8 max-w-none text-base leading-8 [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-7 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content.includes("<") ? selected.content : "<p>" + selected.content.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\\n\\n").join("</p><p>") + "</p>") }} />
               <div className="mt-10 flex flex-wrap gap-2 border-t border-[#d7cbb9] pt-5">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><Share2 className="h-4 w-4" /> Поделиться</button>
                 <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button>
