@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Moon, Plus, Search, Sun } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Moon, Plus, Search, Sun, Download, Upload } from "lucide-react";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
@@ -75,7 +75,24 @@ const initialCollections: CollectionData[] = libraryData.collections.map((collec
   }),
 }));
 
-const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
+
+const blobToBase64 = async (blob: Blob): Promise<string> => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+};
+const base64ToBlob = (value: string, type = "application/octet-stream"): Blob => {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type });
+};
+type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; fileBlobBase64?: string; fileBlobType?: string };
+\nconst readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
   const normalized = source.replace(/\r\n?/g, "\n").trim();
@@ -109,7 +126,7 @@ export default function HomePage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
-  const [storageMessage, setStorageMessage] = useState("");
+  const [storageMessage, setStorageMessage] = useState("");\n  const [backupBusy, setBackupBusy] = useState(false);\n  const backupInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -205,6 +222,78 @@ export default function HomePage() {
       setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить библиотеку.");
     });
   }, [books, storageReady]);
+
+
+  const handleBackupExport = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const all: StoredBook[] = [];
+      let page = 1;
+      while (true) {
+        const result = await getStoredBooksPage(page, 100, { sortBy: "dateAdded" });
+        all.push(...result.books);
+        if (all.length >= result.total || result.books.length === 0) break;
+        page += 1;
+      }
+      const packaged: LibraryBackupBook[] = [];
+      for (const book of all) {
+        const fileBlob = book.fileBlob ?? await getStoredBookFile(book.id);
+        packaged.push({
+          ...book,
+          coverBlobBase64: book.coverBlob ? await blobToBase64(book.coverBlob) : undefined,
+          fileBlobBase64: fileBlob ? await blobToBase64(fileBlob) : undefined,
+          fileBlobType: fileBlob?.type,
+          coverBlob: undefined,
+          fileBlob: undefined,
+        });
+      }
+      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `my-book-reader-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStorageMessage(`Резервная копия создана: ${packaged.length} книг. Сохраните файл отдельно.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось создать резервную копию.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleBackupImport = async (file?: File) => {
+    if (!file || backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[] };
+      if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books)) {
+        throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
+      }
+      const restored: StoredBook[] = parsed.books.map((book) => {
+        if (!book.id || !book.title || !book.author || typeof book.progress !== "number" || !book.dateAdded) {
+          throw new Error("В резервной копии обнаружена запись книги с некорректными данными.");
+        }
+        const { coverBlobBase64, fileBlobBase64, fileBlobType, ...metadata } = book;
+        return {
+          ...metadata,
+          coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, "image/*") : undefined,
+          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
+        };
+      });
+      await saveStoredBooks(restored);
+      setCatalogPage(1);
+      setCatalogRefresh((value) => value + 1);
+      setActiveSection("library");
+      setStorageMessage(`Импорт завершён: ${restored.length} книг добавлено или обновлено. Совпадающие ID будут заменены.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось восстановить резервную копию.");
+    } finally {
+      setBackupBusy(false);
+      if (backupInputRef.current) backupInputRef.current.value = "";
+    }
+  };
 
   const handleThemeToggle = () => {
     const next = !isDarkMode;
