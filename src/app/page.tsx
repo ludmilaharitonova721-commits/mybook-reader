@@ -364,8 +364,10 @@ export default function HomePage() {
       genre: data.genre || "Без жанра",
       progress: 0,
       currentPage: 1,
-      coverUrl: data.coverImage ? URL.createObjectURL(data.coverImage) : undefined,
-      coverBlob: data.coverImage,
+      coverUrl: data.coverImage || parsedEpub?.coverBlob
+        ? URL.createObjectURL(data.coverImage ?? parsedEpub!.coverBlob!)
+        : undefined,
+      coverBlob: data.coverImage ?? parsedEpub?.coverBlob,
       content: bookContent,
       chapters,
       fileBlob: isPdf ? data.bookFile : undefined,
@@ -395,31 +397,39 @@ export default function HomePage() {
     setIsBookAddDialogOpen(false);
   };
 
-  const handleDeviceBookSelect = async (file?: File) => {
-    if (!file) return;
-    const name = file.name.toLowerCase();
-    const isTxt = name.endsWith(".txt") || file.type === "text/plain";
-    const isEpub = name.endsWith(".epub");
-    const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
-    if (!isTxt && !isEpub && !isPdf) {
-      setStorageMessage("Выберите книгу в формате TXT, EPUB или PDF.");
-      return;
+  const handleDeviceBookSelect = async (selection?: FileList | File[]) => {
+    const files = Array.from(selection ?? []).slice(0, 40);
+    if (!files.length) return;
+    let added = 0;
+    const failures: string[] = [];
+    setStorageMessage(`Подготавливаем книги: 0 из ${files.length}…`);
+    for (const file of files) {
+      const name = file.name.toLowerCase();
+      const isTxt = name.endsWith(".txt") || file.type === "text/plain";
+      const isEpub = name.endsWith(".epub") || file.type === "application/epub+zip";
+      const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
+      if (!isTxt && !isEpub && !isPdf) {
+        failures.push(`${file.name}: формат не поддерживается`);
+        continue;
+      }
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      if (!file.size || file.size > maxSize) {
+        failures.push(`${file.name}: превышен лимит размера или файл пуст`);
+        continue;
+      }
+      const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
+      try {
+        await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
+        added += 1;
+      } catch (error) {
+        failures.push(`${file.name}: ${error instanceof Error ? error.message : "ошибка импорта"}`);
+      }
+      setStorageMessage(`Добавление книг: ${added} из ${files.length}…`);
     }
-    const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setStorageMessage(isPdf ? "PDF не должен превышать 50 МБ." : isEpub ? "EPUB не должен превышать 20 МБ." : "TXT не должен превышать 5 МБ.");
-      return;
-    }
-    const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
-    setStorageMessage("Добавляем книгу с устройства…");
-    try {
-      await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
-      setStorageMessage(`«${title}» добавлена в библиотеку. Выберите её на полке, чтобы читать.`);
-    } catch (error) {
-      setStorageMessage(error instanceof Error ? error.message : "Не удалось импортировать книгу.");
-    } finally {
-      if (deviceBookInputRef.current) deviceBookInputRef.current.value = "";
-    }
+    setStorageMessage(failures.length
+      ? `Добавлено книг: ${added} из ${files.length}. Не удалось: ${failures.join("; ")}`
+      : `Готово! В библиотеку добавлено книг: ${added}.`);
+    if (deviceBookInputRef.current) deviceBookInputRef.current.value = "";
   };
 
   const visibleBooks = books;
@@ -454,6 +464,9 @@ export default function HomePage() {
       const pages = currentBook.chapters
         ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
         : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+      const completeSpeechText = currentBook.chapters
+        ? currentBook.chapters.map((chapter) => `${chapter.title}.\n\n${chapter.content}`).join("\n\n")
+        : currentBook.content ?? "";
       let nextChapterPage = 1;
       const chapterNavigation = (currentBook.chapters ?? []).map((chapter) => {
         const item = { title: chapter.title, page: nextChapterPage };
@@ -466,6 +479,7 @@ export default function HomePage() {
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
           content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          speechText={completeSpeechText}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
           onChapterSelect={(page) => {
@@ -611,11 +625,12 @@ export default function HomePage() {
                 ref={deviceBookInputRef}
                 type="file"
                 accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+                multiple
                 className="hidden"
-                onChange={(event) => void handleDeviceBookSelect(event.target.files?.[0])}
+                onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)}
               />
               <button onClick={() => deviceBookInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90" type="button">
-                <Upload className="h-4 w-4" /> Открыть с устройства
+                <Upload className="h-4 w-4" /> Добавить книги
               </button>
               <button onClick={() => changeSection("search")} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground" type="button">
                 <Search className="h-4 w-4" /> Найти книгу

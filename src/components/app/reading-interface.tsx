@@ -20,6 +20,7 @@ interface ReadingInterfaceProps {
   bookAuthor?: string;
   bookCover?: string;
   content?: string;
+  speechText?: string;
   chapterTitle?: string;
   chapters?: Array<{ title: string; page: number }>;
   onChapterSelect?: (page: number) => void;
@@ -45,6 +46,7 @@ export default function ReadingInterface({
   bookAuthor = "Лев Толстой",
   bookCover,
   content = sampleContent,
+  speechText,
   chapterTitle,
   chapters = [],
   onChapterSelect,
@@ -188,7 +190,7 @@ export default function ReadingInterface({
         </div>
       </footer>
 
-      <TextToSpeechControls text={content} onWordHighlight={(word) => setHighlightedWord(word)} />
+      <TextToSpeechControls text={speechText?.trim() ? speechText : content} onWordHighlight={(word) => setHighlightedWord(word)} />
 
       <AnimatePresence>
         {settingsOpen && (
