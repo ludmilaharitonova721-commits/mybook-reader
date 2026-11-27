@@ -61,7 +61,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
         const document = await task.promise as unknown as PdfDocument;
         if (cancelled) {
-          await document.destroy();
+          await document.destroy().catch(() => undefined);
           return;
         }
         loadedDocument = document;
@@ -81,7 +81,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     return () => {
       cancelled = true;
       documentRef.current = null;
-      if (loadedDocument) void loadedDocument.destroy();
+      if (loadedDocument) void loadedDocument.destroy().catch(() => undefined);
     };
   }, [file]);
 
@@ -100,7 +100,9 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         const fitScale = Math.max(0.2, Math.min((containerWidth - 32) / baseViewport.width, 1.6));
         const scale = fitScale * zoom;
         const viewport = page.getViewport({ scale });
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        const requestedPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        const maxCanvasPixels = 24_000_000;
+        const pixelRatio = Math.min(requestedPixelRatio, Math.sqrt(maxCanvasPixels / Math.max(1, viewport.width * viewport.height)));
         canvas.width = Math.floor(viewport.width * pixelRatio);
         canvas.height = Math.floor(viewport.height * pixelRatio);
         canvas.style.width = `${viewport.width}px`;
