@@ -25,6 +25,8 @@ interface SidebarNavigationProps {
   }
 }
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+
 const navigationItems: NavigationItem[] = [
   {
     id: 'library',
@@ -124,7 +126,7 @@ export default function SidebarNavigation({
                 "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
               )}
-              onClick={() => item.id === 'publications' ? window.location.assign(item.href) : onSectionChange(item.id)}
+              onClick={() => item.id === 'publications' ? window.location.assign(`${APP_BASE_PATH}${item.href}`) : onSectionChange(item.id)}
             >
               <Icon className="w-4 h-4 mr-3" />
               {item.labelKey}
