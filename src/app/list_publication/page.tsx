@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, CalendarDays, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 
 type Publication = {
   id: string;
