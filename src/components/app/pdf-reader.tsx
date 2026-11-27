@@ -80,9 +80,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
             if (!rangeAborted && !cancelled) {
               setError(rangeError instanceof Error ? rangeError.message : "Не удалось прочитать часть PDF-файла.");
               setLoading(false);
-              // Deliver an empty range so PDF.js can fail the document load
-              // rather than waiting forever for a range that will never arrive.
-              rangeTransport.onDataRange(begin, new Uint8Array(0));
+              rangeAborted = true;
+              void loadingTask?.destroy().catch(() => undefined);
             }
           });
         };
