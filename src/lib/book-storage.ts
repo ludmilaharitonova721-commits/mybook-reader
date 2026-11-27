@@ -342,18 +342,31 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
       const searchBookIndex = searchStore.index("bookId");
       books.forEach((book) => {
         const { fileBlob, ...metadata } = book;
-        store.put(metadata);
-        const oldSearchEntries = searchBookIndex.openCursor(IDBKeyRange.only(book.id));
-        oldSearchEntries.onsuccess = () => {
-          const cursor = oldSearchEntries.result;
-          if (cursor) {
-            cursor.delete();
-            cursor.continue();
-            return;
+        const existingBookRequest = store.get(book.id);
+        existingBookRequest.onsuccess = () => {
+          const existingBook = existingBookRequest.result as StoredBook | undefined;
+          const searchFieldsChanged = !existingBook ||
+            existingBook.title !== book.title ||
+            existingBook.author !== book.author ||
+            existingBook.genre !== book.genre;
+
+          store.put(metadata);
+
+          // Reading progress and other metadata updates must not rebuild the search index.
+          if (searchFieldsChanged) {
+            const oldSearchEntries = searchBookIndex.openCursor(IDBKeyRange.only(book.id));
+            oldSearchEntries.onsuccess = () => {
+              const cursor = oldSearchEntries.result;
+              if (cursor) {
+                cursor.delete();
+                cursor.continue();
+                return;
+              }
+              getSearchTrigrams(book).forEach((token) => {
+                searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
+              });
+            };
           }
-          getSearchTrigrams(book).forEach((token) => {
-            searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
-          });
         };
         if (fileBlob) {
           const fileRequest = fileStore.get(book.id);
