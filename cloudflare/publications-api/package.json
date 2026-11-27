@@ -1,0 +1,23 @@
+{
+  "name": "my-book-reader-publications-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create my-book-reader-publications",
+    "db:migrate:local": "wrangler d1 migrations apply my-book-reader-publications --local",
+    "db:migrate:remote": "wrangler d1 migrations apply my-book-reader-publications --remote",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.17.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250405.0",
+    "@types/sanitize-html": "^2.16.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.50.0"
+  }
+}
