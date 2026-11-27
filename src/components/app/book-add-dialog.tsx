@@ -68,14 +68,35 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
   });
 
   const handleFileUpload = (file: File) => {
-    if (file && file.type.startsWith("image/")) {
-      setCoverImage(file);
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setCoverPreview(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file || !file.type.startsWith("image/")) {
+      setFileError("Для обложки выберите изображение PNG, JPG или другого поддерживаемого браузером формата.");
+      return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      setFileError("Размер изображения обложки не должен превышать 10 МБ.");
+      setCoverImage(null);
+      setCoverPreview(null);
+      return;
+    }
+
+    setFileError("");
+    setCoverImage(file);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (typeof event.target?.result === "string") {
+        setCoverPreview(event.target.result);
+      } else {
+        setFileError("Не удалось прочитать изображение обложки.");
+        setCoverImage(null);
+        setCoverPreview(null);
+      }
+    };
+    reader.onerror = () => {
+      setFileError("Не удалось прочитать изображение обложки.");
+      setCoverImage(null);
+      setCoverPreview(null);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
