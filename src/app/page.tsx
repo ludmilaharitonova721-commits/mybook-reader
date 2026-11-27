@@ -12,7 +12,7 @@ import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
-import { getStoredBooks, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 
 interface BookData {
@@ -189,11 +189,27 @@ export default function HomePage() {
     setActiveSection(section);
   };
 
-  const handleBookRead = (bookOrId: { id: string } | string) => {
+  const handleBookRead = async (bookOrId: { id: string } | string) => {
     const id = typeof bookOrId === "string" ? bookOrId : bookOrId.id;
     const book = books.find((item) => item.id === id);
     if (!book) return;
-    setCurrentBook(book);
+
+    let bookToOpen = book;
+    if (book.fileFormat === "pdf" && !book.fileBlob) {
+      try {
+        const fileBlob = await getStoredBookFile(book.id);
+        if (!fileBlob) {
+          setStorageMessage("Файл PDF не найден в локальном хранилище. Возможно, его нужно добавить заново.");
+          return;
+        }
+        bookToOpen = { ...book, fileBlob };
+      } catch (error) {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть файл книги.");
+        return;
+      }
+    }
+
+    setCurrentBook(bookToOpen);
     setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
