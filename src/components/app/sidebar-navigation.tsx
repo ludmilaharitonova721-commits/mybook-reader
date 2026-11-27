@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react'
-import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus } from 'lucide-react'
+import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus, Newspaper } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -55,6 +55,12 @@ const navigationItems: NavigationItem[] = [
     labelKey: 'Поиск',
     icon: Search,
     href: '/search'
+  },
+  {
+    id: 'publications',
+    labelKey: 'Публикации',
+    icon: Newspaper,
+    href: '/list_publication'
   },
   {
     id: 'settings',
@@ -118,7 +124,7 @@ export default function SidebarNavigation({
                 "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
               )}
-              onClick={() => onSectionChange(item.id)}
+              onClick={() => item.id === 'publications' ? window.location.assign(item.href) : onSectionChange(item.id)}
             >
               <Icon className="w-4 h-4 mr-3" />
               {item.labelKey}

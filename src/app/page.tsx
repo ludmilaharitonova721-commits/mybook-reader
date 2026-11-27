@@ -116,6 +116,10 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
   const isDarkMode = false;
+  const handleThemeToggle = () => {
+    document.documentElement.classList.remove("dark");
+    try { window.localStorage.setItem("theme", "light"); } catch { /* ignore */ }
+  };
   const [books, setBooks] = useState<BookData[]>(initialBooks);
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
   const [searchQuery, setSearchQuery] = useState("");
@@ -238,13 +242,12 @@ export default function HomePage() {
       const packaged: LibraryBackupBook[] = [];
       for (const book of all) {
         const fileBlob = book.fileBlob ?? await getStoredBookFile(book.id);
+        const { coverBlob, fileBlob: storedFileBlob, ...bookMetadata } = book;
         packaged.push({
-          ...book,
-          coverBlobBase64: book.coverBlob ? await blobToBase64(book.coverBlob) : undefined,
-          fileBlobBase64: fileBlob ? await blobToBase64(fileBlob) : undefined,
-          fileBlobType: fileBlob?.type,
-          coverBlob: undefined,
-          fileBlob: undefined,
+          ...bookMetadata,
+          coverBlobBase64: coverBlob ? await blobToBase64(coverBlob) : undefined,
+          fileBlobBase64: fileBlob ? await blobToBase64(fileBlob) : storedFileBlob ? await blobToBase64(storedFileBlob) : undefined,
+          fileBlobType: fileBlob?.type ?? storedFileBlob?.type,
         });
       }
       const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged };

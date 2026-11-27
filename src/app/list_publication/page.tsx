@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, BookOpen, CalendarDays, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
+
+type Publication = {
+  id: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  coverUrl: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  published: boolean;
+  views: number;
+};
+
+const STORAGE_KEY = "my-book-reader-publications-v1";
+const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература"];
+
+const starterPublications: Publication[] = [
+  {
+    id: "welcome-to-publications",
+    title: "Добро пожаловать в пространство публикаций",
+    excerpt: "Место для авторских текстов, заметок, обзоров книг и материалов, которыми хочется поделиться.",
+    content: "Здесь будут жить ваши публикации: большие статьи, небольшие заметки, книжные обзоры и тематические подборки. Создавайте материал, добавляйте обложку, выбирайте раздел и сохраняйте его как черновик или публикацию.\n\nЭто отдельная редакционная часть My Book Reader, оформленная в общей природной палитре библиотеки.",
+    category: "Статьи",
+    coverUrl: "",
+    author: "Автор",
+    createdAt: new Date("2026-11-27T09:00:00.000Z").toISOString(),
+    updatedAt: new Date("2026-11-27T09:00:00.000Z").toISOString(),
+    published: true,
+    views: 0,
+  },
+  {
+    id: "reading-notes",
+    title: "Чтение как личное пространство",
+    excerpt: "Небольшая заметка о том, почему иногда важно замедлиться и дать книге время.",
+    content: "Книга не всегда требует спешки. Иногда достаточно нескольких страниц, одной мысли или короткой заметки на полях.\n\nВ этом разделе можно собирать именно такие тексты и возвращаться к ним позже.",
+    category: "Заметки",
+    coverUrl: "",
+    author: "Редакция",
+    createdAt: new Date("2026-11-26T09:00:00.000Z").toISOString(),
+    updatedAt: new Date("2026-11-26T09:00:00.000Z").toISOString(),
+    published: true,
+    views: 0,
+  },
+];
+
+const dateLabel = (value: string) => new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
+
+export default function PublicationsPage() {
+  const [items, setItems] = useState<Publication[]>(starterPublications);
+  const [ready, setReady] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("Все материалы");
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [content, setContent] = useState("");
+  const [category, setCategory] = useState("Статьи");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [author, setAuthor] = useState("Автор");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Publication[];
+        if (Array.isArray(parsed)) setItems(parsed);
+      }
+      const articleId = new URLSearchParams(window.location.search).get("article");
+      if (articleId) setSelectedId(articleId);
+    } catch {
+      setNotice("Не удалось прочитать сохранённые материалы на этом устройстве.");
+    } finally {
+      setReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+    catch { setNotice("Хранилище устройства заполнено. Экспортируйте важные тексты и освободите место."); }
+  }, [items, ready]);
+
+  const published = useMemo(() => items.filter((item) => item.published), [items]);
+  const visible = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase("ru");
+    return published.filter((item) => (activeCategory === "Все материалы" || item.category === activeCategory)
+      && (!normalized || (item.title + " " + item.excerpt + " " + item.content).toLocaleLowerCase("ru").includes(normalized)));
+  }, [published, activeCategory, query]);
+  const selected = items.find((item) => item.id === selectedId) ?? null;
+  const featured = visible[0];
+  const otherItems = visible.filter((item) => item.id !== featured?.id);
+
+  const openNew = () => {
+    setEditingId(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Статьи"); setCoverUrl(""); setAuthor("Автор"); setEditorOpen(true);
+  };
+  const openEdit = (item: Publication) => {
+    setEditingId(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content); setCategory(item.category); setCoverUrl(item.coverUrl); setAuthor(item.author); setEditorOpen(true);
+  };
+  const savePublication = (publish: boolean) => {
+    if (!title.trim() || !content.trim()) { setNotice("Добавьте заголовок и текст публикации."); return; }
+    const now = new Date().toISOString();
+    const existing = items.find((item) => item.id === editingId);
+    const next: Publication = {
+      id: existing?.id ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())),
+      title: title.trim(), excerpt: excerpt.trim() || content.trim().slice(0, 180), content: content.trim(),
+      category, coverUrl: coverUrl.trim(), author: author.trim() || "Автор",
+      createdAt: existing?.createdAt ?? now, updatedAt: now, published: publish || existing?.published === true, views: existing?.views ?? 0,
+    };
+    setItems((previous) => existing ? previous.map((item) => item.id === existing.id ? next : item) : [next, ...previous]);
+    setEditorOpen(false); setSelectedId(next.id);
+    setNotice(publish ? "Материал отмечен как опубликованный на этом устройстве." : "Черновик сохранён на этом устройстве.");
+  };
+  const removePublication = (id: string) => {
+    setItems((previous) => previous.filter((item) => item.id !== id));
+    if (selectedId === id) setSelectedId(null);
+    setNotice("Материал удалён с этого устройства.");
+  };
+  const sharePublication = async (item: Publication) => {
+    const url = new URL("/list_publication?article=" + encodeURIComponent(item.id), window.location.origin).toString();
+    try {
+      if (navigator.share) await navigator.share({ title: item.title, text: item.excerpt, url });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(url); setNotice("Ссылка скопирована."); }
+      else setNotice(url);
+    } catch { /* sharing was cancelled */ }
+  };
+
+  return (
+    <main className="min-h-screen bg-[#eee9df] px-4 pb-16 pt-5 text-[#332f28] sm:px-7 sm:pt-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
+          <a href="/" className="inline-flex items-center gap-2 rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm font-medium text-[#435b4b] hover:bg-white"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
+          <button onClick={openNew} className="inline-flex items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#33463a]"><Plus className="h-4 w-4" /> Новая публикация</button>
+        </header>
+
+        {selected ? (
+          <article className="mx-auto max-w-4xl">
+            <button onClick={() => { setSelectedId(null); window.history.replaceState({}, "", "/list_publication"); }} className="mb-5 inline-flex items-center gap-2 text-sm text-[#52634f] hover:underline"><ArrowLeft className="h-4 w-4" /> Все публикации</button>
+            {selected.coverUrl && <img src={selected.coverUrl} alt="" className="mb-7 max-h-[420px] w-full rounded-[2rem] object-cover" />}
+            <div className="rounded-[2rem] border border-[#d7cbb9] bg-[#f8f4ec] p-6 shadow-sm sm:p-10">
+              <span className="rounded-full bg-[#e5ded2] px-3 py-1 text-xs font-semibold text-[#52634f]">{selected.category}</span>
+              <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{selected.title}</h1>
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#766e61]"><span>{selected.author}</span><span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
+              {selected.excerpt && <p className="mt-8 border-l-2 border-[#83927a] pl-4 text-lg leading-8 text-[#625b50]">{selected.excerpt}</p>}
+              <div className="prose prose-stone mt-8 max-w-none whitespace-pre-wrap text-base leading-8">{selected.content}</div>
+              <div className="mt-10 flex flex-wrap gap-2 border-t border-[#d7cbb9] pt-5">
+                <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><Share2 className="h-4 w-4" /> Поделиться</button>
+                <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button>
+                <button onClick={() => removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Удалить</button>
+              </div>
+            </div>
+          </article>
+        ) : (
+          <>
+            <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#33463a] via-[#52634f] to-[#796047] px-6 py-9 text-white shadow-lg sm:px-10 sm:py-12">
+              <div className="absolute -right-10 -top-16 h-64 w-64 rounded-full bg-[#d7cbb9]/20 blur-3xl" />
+              <div className="relative max-w-3xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs tracking-wide text-[#e6eadf]"><Sparkles className="h-3.5 w-3.5" /> MY BOOK READER · АВТОРСКОЕ ПРОСТРАНСТВО</span>
+                <h1 className="mt-5 text-4xl font-semibold tracking-tight sm:text-6xl">Публикации</h1>
+                <p className="mt-4 max-w-2xl text-sm leading-7 text-[#e7e3d8] sm:text-base">Статьи, заметки, книжные обзоры и истории, которыми хочется поделиться. Собирайте собственный журнал в одном спокойном пространстве.</p>
+                <div className="mt-7 flex flex-wrap gap-3"><span className="rounded-xl bg-white/10 px-4 py-2 text-sm">{published.length} опубликовано</span><span className="rounded-xl bg-white/10 px-4 py-2 text-sm">{items.filter((item) => !item.published).length} черновиков</span></div>
+              </div>
+            </section>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-2">{categories.map((value) => <button key={value} onClick={() => setActiveCategory(value)} className={"rounded-full px-4 py-2 text-sm transition " + (activeCategory === value ? "bg-[#435b4b] text-white" : "border border-[#d7cbb9] bg-[#f8f4ec] text-[#5e594f] hover:bg-white")}>{value}</button>)}</div>
+              <label className="flex min-w-0 items-center gap-2 rounded-xl border border-[#d7cbb9] bg-[#f8f4ec] px-3 py-2.5 sm:w-64"><Search className="h-4 w-4 text-[#71816a]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти публикацию" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#9b9284]" /></label>
+            </div>
+            {featured ? (
+              <section className="mb-7 grid overflow-hidden rounded-[2rem] border border-[#d7cbb9] bg-[#f8f4ec] shadow-sm md:grid-cols-[1.1fr_0.9fr]">
+                {featured.coverUrl ? <img src={featured.coverUrl} alt="" className="h-64 w-full object-cover md:h-full" /> : <div className="flex min-h-64 items-center justify-center bg-gradient-to-br from-[#dcd4c5] via-[#e5ded2] to-[#c6cbb9]"><BookOpen className="h-20 w-20 text-[#71816a]/60" /></div>}
+                <div className="flex flex-col justify-center p-6 sm:p-9">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#71816a]">Главная публикация · {featured.category}</span>
+                  <h2 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{featured.title}</h2>
+                  <p className="mt-3 text-sm leading-7 text-[#6b6357]">{featured.excerpt}</p>
+                  <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-[#857b6e]"><span>{featured.author}</span><span>{dateLabel(featured.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {featured.views}</span></div>
+                  <button onClick={() => { setSelectedId(featured.id); window.history.pushState({}, "", "/list_publication?article=" + encodeURIComponent(featured.id)); }} className="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33463a]">Читать публикацию <ChevronRight className="h-4 w-4" /></button>
+                </div>
+              </section>
+            ) : <div className="rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-8 text-center text-[#766e61]">По этому запросу публикаций не найдено.</div>}
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Свежие материалы</h2><span className="text-xs text-[#857b6e]">{visible.length} материалов</span></div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {otherItems.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-44 w-full object-cover" /> : <div className="flex h-44 items-center justify-center bg-gradient-to-br from-[#e5ded2] to-[#dcd4c5]"><BookOpen className="h-12 w-12 text-[#71816a]/60" /></div>}
+                <div className="p-5"><span className="text-xs font-semibold text-[#71816a]">{item.category}</span><h3 className="mt-2 text-lg font-semibold leading-snug">{item.title}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-[#6b6357]">{item.excerpt}</p><div className="mt-4 flex items-center justify-between text-xs text-[#857b6e]"><span>{dateLabel(item.createdAt)}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {item.author}</span></div><button onClick={() => { setSelectedId(item.id); window.history.pushState({}, "", "/list_publication?article=" + encodeURIComponent(item.id)); }} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#435b4b] hover:underline">Читать <ChevronRight className="h-4 w-4" /></button></div>
+              </article>)}
+            </div>
+            <section className="mt-10 rounded-2xl border border-[#d7cbb9] bg-[#e5ded2]/70 p-5 text-sm leading-6 text-[#625b50]"><strong className="text-[#435b4b]">О сохранении публикаций.</strong> Сейчас материалы и черновики сохраняются локально в браузере этого устройства. Чтобы публикации стали доступны всем посетителям по общей интернет-ссылке, следующим этапом подключим серверное хранилище и авторизацию автора. Пока не называем локальную запись публичной публикацией.</section>
+          </>
+        )}
+
+        {notice && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-[#33463a] px-4 py-3 text-sm text-white shadow-xl">{notice}</div>}
+        {editorOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#242b25]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5">
+          <section className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-[1.75rem] bg-[#f8f4ec] p-5 shadow-2xl sm:rounded-[1.75rem] sm:p-7">
+            <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#71816a]">Редактор</p><h2 className="mt-1 text-2xl font-semibold text-[#332f28]">{editingId ? "Изменить публикацию" : "Новая публикация"}</h2></div><button onClick={() => setEditorOpen(false)} aria-label="Закрыть" className="rounded-full p-2 hover:bg-[#e5ded2]"><X className="h-5 w-5" /></button></div>
+            <div className="space-y-4">
+              <label className="block text-sm font-medium text-[#4d493f]">Заголовок<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={140} placeholder="Название вашей статьи" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label>
+              <label className="block text-sm font-medium text-[#4d493f]">Краткое описание<textarea value={excerpt} onChange={(event) => setExcerpt(event.target.value)} rows={2} maxLength={320} placeholder="О чём эта публикация?" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label>
+              <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium text-[#4d493f]">Раздел<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3">{categories.slice(1).map((value) => <option key={value}>{value}</option>)}</select></label><label className="block text-sm font-medium text-[#4d493f]">Автор<input value={author} onChange={(event) => setAuthor(event.target.value)} className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3" /></label></div>
+              <label className="block text-sm font-medium text-[#4d493f]">Ссылка на изображение обложки (необязательно)<input value={coverUrl} onChange={(event) => setCoverUrl(event.target.value)} placeholder="https://…" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label>
+              <label className="block text-sm font-medium text-[#4d493f]">Текст публикации<textarea value={content} onChange={(event) => setContent(event.target.value)} rows={10} placeholder="Начните писать здесь…" className="mt-1.5 w-full rounded-xl border border-[#d7cbb9] bg-white px-3 py-3 leading-7 outline-none focus:border-[#71816a]" /></label>
+            </div>
+            <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-[#d7cbb9] pt-4"><button onClick={() => setEditorOpen(false)} className="rounded-xl border border-[#d7cbb9] px-4 py-2.5 text-sm text-[#5e594f]">Отмена</button><button onClick={() => savePublication(false)} className="rounded-xl border border-[#71816a] px-4 py-2.5 text-sm font-semibold text-[#435b4b]">Сохранить черновик</button><button onClick={() => savePublication(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white"><Check className="h-4 w-4" /> Опубликовать</button></div>
+          </section>
+        </div>}
+      </div>
+    </main>
+  );
+}
