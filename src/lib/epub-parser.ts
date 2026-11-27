@@ -156,10 +156,29 @@ const resolveArchivePath = (baseFile: string, relativePath: string): string => {
   const parts = baseFile.split("/").slice(0, -1);
   for (const part of clean.split("/")) {
     if (!part || part === ".") continue;
-    if (part === "..") parts.pop();
-    else parts.push(decodeURIComponent(part));
+    if (part === "..") {
+      if (parts.length === 0) throw new Error("EPUB содержит путь за пределы архива.");
+      parts.pop();
+    } else {
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(part);
+      } catch {
+        throw new Error("EPUB содержит некорректный URL-путь.");
+      }
+      if (decoded.includes("/") || decoded.includes("\\") || decoded === "..") {
+        throw new Error("EPUB содержит небезопасный путь.");
+      }
+      parts.push(decoded);
+    }
   }
   return parts.join("/");
+};
+
+const assertValidXml = (document: Document, description: string): void => {
+  if (document.getElementsByTagName("parsererror").length > 0) {
+    throw new Error(`Не удалось разобрать XML: ${description}.`);
+  }
 };
 
 const extractReadableText = (markup: string): string => {
@@ -188,6 +207,7 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
   if (!containerBytes) throw new Error("В EPUB отсутствует META-INF/container.xml.");
 
   const container = new DOMParser().parseFromString(decodeText(containerBytes), "application/xml");
+  assertValidXml(container, "container.xml");
   const rootfile = Array.from(container.getElementsByTagName("*")).find((item) => localName(item) === "rootfile");
   const packagePath = rootfile?.getAttribute("full-path");
   if (!packagePath) throw new Error("Не найден основной OPF-файл EPUB.");
@@ -195,6 +215,7 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
   const packageBytes = files.get(packagePath);
   if (!packageBytes) throw new Error("Основной OPF-файл не найден в архиве.");
   const packageDocument = new DOMParser().parseFromString(decodeText(packageBytes), "application/xml");
+  assertValidXml(packageDocument, "OPF");
   const metadata = Array.from(packageDocument.getElementsByTagName("*")).find((item) => localName(item) === "metadata");
   const title = metadata ? childText(metadata, "title") : "";
   const author = metadata ? childText(metadata, "creator") : "";
@@ -231,22 +252,34 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
         (nav.getAttribute("epub:type") ?? nav.getAttribute("type") ?? "").split(/\s+/).includes("toc"),
       ) ?? navElements[0];
       tocNav?.querySelectorAll("a[href]").forEach((anchor) => {
-        const href = resolveArchivePath(navItem.href, anchor.getAttribute("href") ?? "");
-        const label = anchor.textContent?.replace(/\s+/g, " ").trim();
-        if (label && !tocTitles.has(href)) tocTitles.set(href, label);
+        try {
+          const href = resolveArchivePath(navItem.href, anchor.getAttribute("href") ?? "");
+          const label = anchor.textContent?.replace(/\s+/g, " ").trim();
+          if (label && !tocTitles.has(href)) tocTitles.set(href, label);
+        } catch {
+          // Ignore malformed navigation links; the spine remains authoritative.
+        }
       });
     }
-  } else {
+  }
+  if (tocTitles.size === 0) {
     const ncxItem = Array.from(manifest.values()).find((item) =>
       item.mediaType.includes("ncx") || /\.ncx$/i.test(item.href),
     );
     const ncxBytes = ncxItem ? files.get(ncxItem.href) : undefined;
     if (ncxItem && ncxBytes) {
       const ncxDocument = new DOMParser().parseFromString(decodeText(ncxBytes), "application/xml");
+      assertValidXml(ncxDocument, "NCX");
       ncxDocument.querySelectorAll("navPoint").forEach((point) => {
         const source = point.querySelector("content")?.getAttribute("src");
         const label = point.querySelector("navLabel text")?.textContent?.replace(/\s+/g, " ").trim();
-        if (source && label) tocTitles.set(resolveArchivePath(ncxItem.href, source), label);
+        if (source && label) {
+          try {
+            tocTitles.set(resolveArchivePath(ncxItem.href, source), label);
+          } catch {
+            // Ignore malformed NCX targets.
+          }
+        }
       });
     }
   }
