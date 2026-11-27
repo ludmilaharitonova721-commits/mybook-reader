@@ -600,8 +600,8 @@ export default function HomePage() {
           <p className="mb-4 text-xs text-muted-foreground" role="status">{storageMessage || "Подготовка локальной библиотеки…"}</p>
           <div className="mb-5 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Ваша полка</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу, чтобы вернуться к чтению</p>
+              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Библиотека</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу из своей коллекции или откройте файл с устройства</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input
