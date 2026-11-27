@@ -49,6 +49,30 @@ const starterPublications: Publication[] = [
   },
 ];
 
+const sanitizeArticle = (html: string) => {
+  if (typeof window === "undefined") return html.replace(/<script[\\s\\S]*?<\\/script>/gi, "");
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const allowed = ["P","BR","H2","H3","BLOCKQUOTE","UL","OL","LI","STRONG","B","EM","I","U","A","IMG","FIGURE","FIGCAPTION","IFRAME","HR","SPAN"];
+  const visit = (parent: HTMLElement) => {
+    [...parent.children].forEach((el) => {
+      if (!allowed.includes(el.tagName)) { el.replaceWith(...el.childNodes); return; }
+      [...el.attributes].forEach((attr) => {
+        const ok = (el.tagName === "A" && attr.name === "href")
+          || (el.tagName === "IMG" && ["src","alt","style"].includes(attr.name))
+          || (el.tagName === "IFRAME" && ["src","title","allow","allowfullscreen","style"].includes(attr.name))
+          || (["P","H2","H3","SPAN"].includes(el.tagName) && attr.name === "style")
+          || (el.tagName === "FIGURE" && attr.name === "class");
+        if (!ok || (["href","src"].includes(attr.name) && !/^https:\\/\\//i.test(attr.value))) el.removeAttribute(attr.name);
+      });
+      if (el.tagName === "A") { el.setAttribute("rel","noopener noreferrer"); el.setAttribute("target","_blank"); }
+      if (el.tagName === "IFRAME" && !/^https:\\/\\/(www\\.)?(youtube\\.com\\/embed\\/|player\\.vimeo\\.com\\/video\\/)/i.test(el.getAttribute("src") || "")) { el.remove(); return; }
+      visit(el as HTMLElement);
+    });
+  };
+  visit(doc.body);
+  return doc.body.innerHTML;
+};
+
 const dateLabel = (value: string) => new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
 
 export default function PublicationsPage() {
