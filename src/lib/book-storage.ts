@@ -7,6 +7,8 @@ export interface StoredBook {
   currentPage?: number;
   coverUrl?: string;
   coverBlob?: Blob;
+  fileBlob?: Blob;
+  fileFormat?: "txt" | "epub" | "pdf";
   dateAdded: string;
   content?: string;
   totalPages?: number;
@@ -14,7 +16,7 @@ export interface StoredBook {
 }
 
 const DATABASE_NAME = "my-book-reader";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "books";
 
 const openDatabase = (): Promise<IDBDatabase> =>
@@ -27,8 +29,14 @@ const openDatabase = (): Promise<IDBDatabase> =>
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (!database.objectStoreNames.contains(STORE_NAME)) {
-        database.createObjectStore(STORE_NAME, { keyPath: "id" });
+      const store = database.objectStoreNames.contains(STORE_NAME)
+        ? request.transaction?.objectStore(STORE_NAME)
+        : database.createObjectStore(STORE_NAME, { keyPath: "id" });
+      if (store) {
+        if (!store.indexNames.contains("title")) store.createIndex("title", "title", { unique: false });
+        if (!store.indexNames.contains("author")) store.createIndex("author", "author", { unique: false });
+        if (!store.indexNames.contains("genre")) store.createIndex("genre", "genre", { unique: false });
+        if (!store.indexNames.contains("dateAdded")) store.createIndex("dateAdded", "dateAdded", { unique: false });
       }
     };
     request.onsuccess = () => resolve(request.result);
