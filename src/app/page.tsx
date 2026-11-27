@@ -12,7 +12,7 @@ import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
-import { getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { getStoredBooks, getStoredBooksPage, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 
 interface BookData {
@@ -102,6 +102,8 @@ export default function HomePage() {
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"dateAdded" | "title" | "author" | "progress">("dateAdded");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogTotal, setCatalogTotal] = useState(initialBooks.length);
   const [currentBook, setCurrentBook] = useState<BookData | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
@@ -123,18 +125,35 @@ export default function HomePage() {
 
     const restoreLibrary = async () => {
       try {
-        const storedBooks = await getStoredBooks();
-        if (cancelled) return;
-        if (storedBooks.length > 0) {
+        if (activeSection !== "library") {
+          const storedBooks = await getStoredBooks();
+          if (cancelled) return;
           const restored = storedBooks.map((book) => ({
             ...book,
             currentPage: book.currentPage,
             dateAdded: new Date(book.dateAdded),
             coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
           }));
-          setBooks(restored);
+          setBooks(restored.length > 0 ? restored : initialBooks);
+          setCatalogTotal(restored.length || initialBooks.length);
+        } else {
+          const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
+          if (cancelled) return;
+          const restored = result.books.map((book) => ({
+            ...book,
+            currentPage: book.currentPage,
+            dateAdded: new Date(book.dateAdded),
+            coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
+          }));
+          if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+            setBooks(initialBooks);
+            setCatalogTotal(initialBooks.length);
+          } else {
+            setBooks(restored);
+            setCatalogTotal(result.total);
+          }
         }
-        setStorageMessage("Библиотека сохраняется на этом устройстве.");
+        setStorageMessage("Библиотека загружается из локального хранилища порциями.");
       } catch (error) {
         if (!cancelled) {
           setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть локальное хранилище.");
@@ -146,7 +165,7 @@ export default function HomePage() {
 
     void restoreLibrary();
     return () => { cancelled = true; };
-  }, []);
+  }, [activeSection, catalogPage, searchQuery, sortBy]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -431,6 +450,7 @@ export default function HomePage() {
             onSearchChange={setSearchQuery}
             sortBy={sortBy}
             onSortChange={setSortBy}
+            {...(activeSection === "library" ? { currentPage: catalogPage, totalBooks: catalogTotal, onPageChange: setCatalogPage } : {})}
           />
         </div>
       </main>
