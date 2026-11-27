@@ -1,29 +1,34 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
-const LOADER = path.resolve(__dirname, 'src/visual-edits/component-tagger-loader.js');
+const LOADER = path.resolve(__dirname, "src/visual-edits/component-tagger-loader.js");
+const isGitHubPages = process.env.GITHUB_PAGES === "true";
+const siteBasePath = isGitHubPages ? "/mybook-reader" : "";
 
 const nextConfig: NextConfig = {
+  ...(isGitHubPages
+    ? {
+        output: "export" as const,
+        basePath: siteBasePath,
+        assetPrefix: `${siteBasePath}/`,
+        trailingSlash: true,
+      }
+    : {}),
   images: {
+    unoptimized: isGitHubPages,
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-      {
-        protocol: 'http',
-        hostname: '**',
-      },
+      { protocol: "https", hostname: "**" },
+      { protocol: "http", hostname: "**" },
     ],
   },
-  outputFileTracingRoot: path.resolve(__dirname, '../../'),
+  outputFileTracingRoot: path.resolve(__dirname, "../../"),
   turbopack: {
     rules: {
       "*.{jsx,tsx}": {
-        loaders: [LOADER]
-      }
-    }
-  }
+        loaders: [LOADER],
+      },
+    },
+  },
 };
 
 export default nextConfig;
