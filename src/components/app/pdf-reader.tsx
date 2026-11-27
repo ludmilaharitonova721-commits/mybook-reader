@@ -25,6 +25,11 @@ interface PdfDocument {
   destroy: () => Promise<void>;
 }
 
+interface PdfLoadingTask {
+  promise: Promise<PdfDocument>;
+  destroy: () => Promise<void>;
+}
+
 export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -51,6 +56,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   useEffect(() => {
     let cancelled = false;
     let loadedDocument: PdfDocument | null = null;
+    let loadingTask: PdfLoadingTask | null = null;
     setLoading(true);
     setError("");
 
@@ -58,8 +64,10 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
-        const document = await task.promise as unknown as PdfDocument;
+        const data = await file.arrayBuffer();
+        if (cancelled) return;
+        loadingTask = pdfjs.getDocument({ data }) as unknown as PdfLoadingTask;
+        const document = await loadingTask.promise;
         if (cancelled) {
           await document.destroy().catch(() => undefined);
           return;
@@ -81,7 +89,11 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     return () => {
       cancelled = true;
       documentRef.current = null;
-      if (loadedDocument) void loadedDocument.destroy().catch(() => undefined);
+      if (loadingTask) {
+        void loadingTask.destroy().catch(() => undefined);
+      } else if (loadedDocument) {
+        void loadedDocument.destroy().catch(() => undefined);
+      }
     };
   }, [file]);
 
