@@ -24,6 +24,12 @@ const DATABASE_NAME = "my-book-reader";
 const DATABASE_VERSION = 4;
 const STORE_NAME = "books";
 const FILE_STORE_NAME = "bookFiles";
+const SEARCH_STORE_NAME = "bookSearch";
+
+interface SearchIndexEntry {
+  token: string;
+  bookId: string;
+}
 
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
@@ -48,6 +54,25 @@ const openDatabase = (): Promise<IDBDatabase> =>
       }
       if (!database.objectStoreNames.contains(FILE_STORE_NAME)) {
         database.createObjectStore(FILE_STORE_NAME, { keyPath: "id" });
+      }
+      const searchStore = database.objectStoreNames.contains(SEARCH_STORE_NAME)
+        ? transaction?.objectStore(SEARCH_STORE_NAME)
+        : database.createObjectStore(SEARCH_STORE_NAME, { keyPath: ["token", "bookId"] });
+      if (searchStore) {
+        if (!searchStore.indexNames.contains("token")) searchStore.createIndex("token", "token", { unique: false });
+        if (!searchStore.indexNames.contains("bookId")) searchStore.createIndex("bookId", "bookId", { unique: false });
+      }
+      if (transaction && searchStore && store) {
+        const bookCursor = store.openCursor();
+        bookCursor.onsuccess = () => {
+          const cursor = bookCursor.result;
+          if (!cursor) return;
+          const book = cursor.value as StoredBook;
+          getSearchTrigrams(book).forEach((token) => {
+            searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
+          });
+          cursor.continue();
+        };
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -83,6 +108,118 @@ export interface StoredBookPageOptions {
   maxProgressExclusive?: number;
 }
 
+const getSearchTrigrams = (book: Pick<StoredBook, "title" | "author" | "genre">): string[] => {
+  const text = [book.title, book.author, book.genre]
+    .join(" ")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  const characters = Array.from(text);
+  const tokens = new Set<string>();
+  for (let index = 0; index <= characters.length - 3; index += 1) {
+    tokens.add(characters.slice(index, index + 3).join(""));
+  }
+  return [...tokens];
+};
+
+const getQueryTrigrams = (query: string): string[] => {
+  const characters = Array.from(query.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim());
+  const tokens = new Set<string>();
+  for (let index = 0; index <= characters.length - 3; index += 1) {
+    tokens.add(characters.slice(index, index + 3).join(""));
+  }
+  return [...tokens];
+};
+
+const getIndexedSearchPage = async (
+  page: number,
+  pageSize: number,
+  query: string,
+  options: StoredBookPageOptions,
+): Promise<StoredBookPage> => {
+  const database = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction([STORE_NAME, SEARCH_STORE_NAME], "readonly");
+      const booksStore = transaction.objectStore(STORE_NAME);
+      const searchIndex = transaction.objectStore(SEARCH_STORE_NAME).index("token");
+      const tokens = getQueryTrigrams(query);
+      const matchesByToken = new Map<string, Set<string>>();
+      let completed = 0;
+      let settled = false;
+
+      const fail = (error: DOMException | null, message: string) => {
+        if (settled) return;
+        settled = true;
+        reject(error ?? new Error(message));
+      };
+
+      const finish = () => {
+        if (settled || completed !== tokens.length) return;
+        settled = true;
+        let candidateIds = new Set(matchesByToken.get(tokens[0]) ?? []);
+        for (const token of tokens.slice(1)) {
+          const tokenIds = matchesByToken.get(token) ?? new Set<string>();
+          candidateIds = new Set([...candidateIds].filter((id) => tokenIds.has(id)));
+          if (candidateIds.size === 0) break;
+        }
+
+        const candidates = [...candidateIds];
+        if (candidates.length === 0) {
+          resolve({ books: [], total: 0 });
+          return;
+        }
+
+        const matchingBooks: StoredBook[] = [];
+        let loaded = 0;
+        candidates.forEach((id) => {
+          const request = booksStore.get(id);
+          request.onsuccess = () => {
+            const book = request.result as StoredBook | undefined;
+            if (book) {
+              const exactMatch = [book.title, book.author, book.genre]
+                .some((field) => field.normalize("NFKC").toLocaleLowerCase().includes(query));
+              const matchesProgress =
+                (options.minProgress === undefined || book.progress >= options.minProgress) &&
+                (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
+              if (exactMatch && matchesProgress) matchingBooks.push(book);
+            }
+            loaded += 1;
+            if (loaded === candidates.length) {
+              const sortBy = options.sortBy ?? "dateAdded";
+              matchingBooks.sort((a, b) => {
+                if (sortBy === "title") return a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+                if (sortBy === "author") return a.author.localeCompare(b.author) || a.id.localeCompare(b.id);
+                if (sortBy === "progress") return b.progress - a.progress || b.dateAdded.localeCompare(a.dateAdded);
+                return b.dateAdded.localeCompare(a.dateAdded) || a.id.localeCompare(b.id);
+              });
+              const offset = (page - 1) * pageSize;
+              resolve({ books: matchingBooks.slice(offset, offset + pageSize), total: matchingBooks.length });
+            }
+          };
+          request.onerror = () => fail(request.error, "Не удалось прочитать найденную книгу.");
+        });
+      };
+
+      tokens.forEach((token) => {
+        const request = searchIndex.getAll(IDBKeyRange.only(token)) as IDBRequest<SearchIndexEntry[]>;
+        request.onsuccess = () => {
+          matchesByToken.set(token, new Set(request.result.map((entry) => entry.bookId)));
+          completed += 1;
+          finish();
+        };
+        request.onerror = () => fail(request.error, "Не удалось выполнить поиск по индексу.");
+      });
+
+      transaction.onerror = () => fail(transaction.error, "Поиск в библиотеке завершился ошибкой.");
+      transaction.onabort = () => fail(transaction.error, "Поиск в библиотеке прерван.");
+    });
+  } finally {
+    database.close();
+  }
+};
+
 export const getStoredBooksPage = async (
   page = 1,
   pageSize = 24,
@@ -94,6 +231,10 @@ export const getStoredBooksPage = async (
   const normalizedQuery = options.query?.trim().toLocaleLowerCase() ?? "";
   const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined;
   const sortBy = options.sortBy ?? "dateAdded";
+  if (normalizedQuery.length >= 3) {
+    return getIndexedSearchPage(safePage, safePageSize, normalizedQuery, options);
+  }
+
   const database = await openDatabase();
 
   try {
@@ -196,9 +337,22 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
       const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME], "readwrite");
       const store = transaction.objectStore(STORE_NAME);
       const fileStore = transaction.objectStore(FILE_STORE_NAME);
+      const searchStore = transaction.objectStore(SEARCH_STORE_NAME);
+      const searchBookIndex = searchStore.index("bookId");
       books.forEach((book) => {
         const { fileBlob, ...metadata } = book;
         store.put(metadata);
+        const oldSearchEntries = searchBookIndex.openCursor(IDBKeyRange.only(book.id));
+        oldSearchEntries.onsuccess = () => {
+          const cursor = oldSearchEntries.result;
+          if (cursor) {
+            cursor.delete();
+            cursor.continue();
+          }
+        };
+        getSearchTrigrams(book).forEach((token) => {
+          searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
+        });
         if (fileBlob) {
           const fileRequest = fileStore.get(book.id);
           fileRequest.onsuccess = () => {
