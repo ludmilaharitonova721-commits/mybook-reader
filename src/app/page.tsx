@@ -263,8 +263,8 @@ export default function HomePage() {
           onPageChange={(page) => {
             setCurrentPage(page);
             const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress } : previous);
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
           }}
         />
       );
