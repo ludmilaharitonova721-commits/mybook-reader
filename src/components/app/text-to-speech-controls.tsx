@@ -36,16 +36,18 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const [segmentIndex, setSegmentIndex] = useState(0);
   const speechSegments = useMemo(() => (text.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) ?? []).map((part) => part.trim()).filter(Boolean), [text]);
   const speakRef = useRef<((value: string, language?: string) => Promise<void>) | null>(null);
+  const segmentIndexRef = useRef(0);
   const onSegmentEnd = useCallback(() => {
-    setSegmentIndex((current) => {
-      const next = current + 1;
-      if (next < speechSegments.length) {
-        const nextText = speechSegments[next];
-        window.setTimeout(() => { void speakRef.current?.(nextText, currentLanguage); }, 80);
-        return next;
-      }
-      return 0;
-    });
+    const next = segmentIndexRef.current + 1;
+    if (next < speechSegments.length) {
+      segmentIndexRef.current = next;
+      setSegmentIndex(next);
+      const nextText = speechSegments[next];
+      window.setTimeout(() => { void speakRef.current?.(nextText, currentLanguage); }, 80);
+    } else {
+      segmentIndexRef.current = 0;
+      setSegmentIndex(0);
+    }
   }, [speechSegments, currentLanguage]);
 
   const tts = useTextToSpeech({
@@ -64,6 +66,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   );
 
   useEffect(() => {
+    segmentIndexRef.current = 0;
     setSegmentIndex(0);
     tts.stop();
   }, [text, tts.stop]);
@@ -83,6 +86,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const handleNextSegment = () => {
     if (segmentIndex >= speechSegments.length - 1) return;
     const nextIndex = segmentIndex + 1;
+    segmentIndexRef.current = nextIndex;
     setSegmentIndex(nextIndex);
     tts.stop();
     void tts.speak(speechSegments[nextIndex], currentLanguage);
@@ -90,6 +94,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
 
   const handlePreviousSegment = () => {
     const previousIndex = Math.max(0, segmentIndex - 1);
+    segmentIndexRef.current = previousIndex;
     setSegmentIndex(previousIndex);
     tts.stop();
     void tts.speak(speechSegments[previousIndex] ?? text, currentLanguage);
