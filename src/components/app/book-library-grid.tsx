@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,14 +59,6 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
     return filteredAndSortedBooks.slice(start, start + PAGE_SIZE);
   }, [filteredAndSortedBooks, safeCatalogPage]);
 
-  useEffect(() => {
-    setCurrentCatalogPage(1);
-  }, [searchQuery, sortBy]);
-
-  useEffect(() => {
-    if (currentCatalogPage > totalCatalogPages) setCurrentCatalogPage(totalCatalogPages);
-  }, [currentCatalogPage, totalCatalogPages]);
-
   const CircularProgress = ({ progress }: { progress: number }) => {
     const safeProgress = Math.max(0, Math.min(100, progress));
     const radius = 20;
@@ -78,8 +70,8 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center flex-1">
-          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" /><Input placeholder="Поиск книг..." value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} className="pl-10" /></div>
-          <Select value={sortBy} onValueChange={onSortChange}><SelectTrigger className="w-[180px]"><SelectValue placeholder="Сортировка" /></SelectTrigger><SelectContent><SelectItem value="dateAdded">Дата добавления</SelectItem><SelectItem value="title">Название</SelectItem><SelectItem value="author">Автор</SelectItem><SelectItem value="progress">Прогресс</SelectItem></SelectContent></Select>
+          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" /><Input placeholder="Поиск книг..." value={searchQuery} onChange={(event) => { setCurrentCatalogPage(1); onSearchChange(event.target.value); }} className="pl-10" /></div>
+          <Select value={sortBy} onValueChange={(value) => { setCurrentCatalogPage(1); onSortChange(value); }}><SelectTrigger className="w-[180px]"><SelectValue placeholder="Сортировка" /></SelectTrigger><SelectContent><SelectItem value="dateAdded">Дата добавления</SelectItem><SelectItem value="title">Название</SelectItem><SelectItem value="author">Автор</SelectItem><SelectItem value="progress">Прогресс</SelectItem></SelectContent></Select>
         </div>
         <Button onClick={onBookAdd} className="flex items-center gap-2"><Plus className="h-4 w-4" />Добавить книгу</Button>
       </div>
