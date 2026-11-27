@@ -103,10 +103,35 @@ export const getStoredBooksPage = async (
       const books: StoredBook[] = [];
       let total = 0;
       let matched = 0;
+      let countReady = Boolean(normalizedQuery);
+      let cursorReady = false;
+
+      const finishIfReady = () => {
+        if (countReady && cursorReady) resolve({ books, total });
+      };
+
+      if (!normalizedQuery) {
+        const countRequest = store.count();
+        countRequest.onsuccess = () => {
+          total = countRequest.result;
+          countReady = true;
+          finishIfReady();
+        };
+        countRequest.onerror = () => reject(countRequest.error ?? new Error("Не удалось посчитать книги в библиотеке."));
+      }
 
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result;
-        if (!cursor) return;
+        if (!cursor) {
+          cursorReady = true;
+          finishIfReady();
+          return;
+        }
+
+        if (!normalizedQuery && offset > 0) {
+          cursor.advance(offset);
+          return;
+        }
 
         const book = cursor.value as StoredBook;
         const matches = !normalizedQuery ||
@@ -115,18 +140,21 @@ export const getStoredBooksPage = async (
           book.genre.toLocaleLowerCase().includes(normalizedQuery);
 
         if (matches) {
-          total += 1;
-          if (matched >= offset && books.length < safePageSize) {
-            books.push(book);
-          }
+          if (normalizedQuery) total += 1;
+          if (matched >= offset) books.push(book);
           matched += 1;
+        }
+
+        if (!normalizedQuery && books.length >= safePageSize) {
+          cursorReady = true;
+          finishIfReady();
+          return;
         }
 
         cursor.continue();
       };
 
       cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("Не удалось загрузить страницу библиотеки."));
-      transaction.oncomplete = () => resolve({ books, total });
       transaction.onerror = () => reject(transaction.error ?? new Error("Загрузка страницы библиотеки завершилась ошибкой."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Загрузка страницы библиотеки прервана."));
     });
