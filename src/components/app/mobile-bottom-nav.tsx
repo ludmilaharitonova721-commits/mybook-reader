@@ -10,7 +10,7 @@ interface MobileBottomNavigationProps {
 }
 
 const items = [
-  { id: "library", label: "Полка", icon: Library },
+  { id: "library", label: "Библиотека", icon: Library },
   { id: "reading", label: "Читаю", icon: BookOpen },
   { id: "collections", label: "Подборки", icon: Bookmark },
   { id: "favorites", label: "Любимое", icon: Heart },
