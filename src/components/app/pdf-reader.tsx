@@ -16,7 +16,7 @@ interface PdfReaderProps {
 
 interface PdfPage {
   getViewport: (options: { scale: number }) => { width: number; height: number };
-  render: (options: { canvas: HTMLCanvasElement; canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel: () => void };
+  render: (options: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel: () => void };
 }
 
 interface PdfDocument {
@@ -29,6 +29,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
+  const onPageCountRef = useRef(onPageCount);
+  useEffect(() => { onPageCountRef.current = onPageCount; }, [onPageCount]);
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(0);
@@ -65,7 +67,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         loadedDocument = document;
         documentRef.current = document;
         setPageCount(document.numPages);
-        onPageCount(document.numPages);
+        onPageCountRef.current(document.numPages);
         setLoading(false);
       } catch (cause) {
         if (!cancelled) {
@@ -81,7 +83,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       documentRef.current = null;
       if (loadedDocument) void loadedDocument.destroy();
     };
-  }, [file, onPageCount]);
+  }, [file]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,7 +108,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Не удалось подготовить область отображения PDF.");
         const renderViewport = page.getViewport({ scale: scale * pixelRatio });
-        renderTask = page.render({ canvas, canvasContext: context, viewport: renderViewport });
+        renderTask = page.render({ canvasContext: context, viewport: renderViewport });
         await (renderTask as { promise: Promise<void> }).promise;
       } catch (cause) {
         if (!cancelled && !(cause instanceof Error && cause.name === "RenderingCancelledException")) {
