@@ -5,6 +5,7 @@ import { BookOpen, Moon, Plus, Search, Sun } from "lucide-react";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
+import PdfReader from "@/components/app/pdf-reader";
 import { AdvancedBookSearch } from "@/components/app/search-interface";
 import { BookCollectionManager } from "@/components/app/collections-manager";
 import { BookAddDialog } from "@/components/app/book-add-dialog";
@@ -23,6 +24,8 @@ interface BookData {
   currentPage?: number;
   coverUrl?: string;
   coverBlob?: Blob;
+  fileBlob?: Blob;
+  fileFormat?: "txt" | "epub" | "pdf";
   dateAdded: Date;
   content?: string;
   totalPages?: number;
@@ -156,6 +159,8 @@ export default function HomePage() {
       currentPage: book.currentPage,
       coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
       coverBlob: book.coverBlob,
+      fileBlob: book.fileBlob,
+      fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
       totalPages: book.totalPages,
@@ -193,10 +198,12 @@ export default function HomePage() {
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
-    const isEpub = data.bookFile?.name.toLowerCase().endsWith(".epub") ?? false;
+    const extension = data.bookFile?.name.toLowerCase().split(".").pop();
+    const isEpub = extension === "epub";
+    const isPdf = extension === "pdf";
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
-    const bookContent = data.bookFile && !isEpub ? await data.bookFile.text() : undefined;
-    if (data.bookFile && !isEpub && !bookContent?.trim()) {
+    const bookContent = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
       throw new Error("TXT-файл пустой или не содержит читаемого текста.");
     }
     const chapters = parsedEpub?.chapters;
@@ -214,7 +221,9 @@ export default function HomePage() {
       coverBlob: data.coverImage,
       content: bookContent,
       chapters,
-      totalPages: bookPages.length || 1,
+      fileBlob: isPdf ? data.bookFile : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : "txt") : undefined,
+      totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
     setBooks((previous) => [book, ...previous]);
@@ -233,6 +242,28 @@ export default function HomePage() {
 
   const renderContent = () => {
     if (currentBook) {
+      if (currentBook.fileFormat === "pdf" && currentBook.fileBlob) {
+        return (
+          <PdfReader
+            file={currentBook.fileBlob}
+            title={currentBook.title}
+            author={currentBook.author}
+            currentPage={currentPage}
+            onBack={() => setCurrentBook(null)}
+            onPageChange={(page) => {
+              setCurrentPage(page);
+              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
+              setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
+            }}
+            onPageCount={(count) => {
+              setCurrentPage((page) => Math.min(Math.max(1, page), count));
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, totalPages: count, currentPage: Math.min(Math.max(1, book.currentPage ?? 1), count) } : book));
+              setCurrentBook((previous) => previous ? { ...previous, totalPages: count, currentPage: Math.min(Math.max(1, previous.currentPage ?? 1), count) } : previous);
+            }}
+          />
+        );
+      }
       const pages = currentBook.chapters
         ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
         : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
