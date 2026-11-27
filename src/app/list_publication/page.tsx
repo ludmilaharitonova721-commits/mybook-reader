@@ -17,6 +17,9 @@ type Publication = {
   views: number;
 };
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
+
 const STORAGE_KEY = "my-book-reader-publications-v1";
 const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература"];
 
@@ -197,7 +200,7 @@ export default function PublicationsPage() {
     setNotice("Материал удалён с этого устройства.");
   };
   const sharePublication = async (item: Publication) => {
-    const url = new URL("/list_publication?article=" + encodeURIComponent(item.id), window.location.origin).toString();
+    const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
     try {
       if (navigator.share) await navigator.share({ title: item.title, text: item.excerpt, url });
       else if (navigator.clipboard) { await navigator.clipboard.writeText(url); setNotice("Ссылка скопирована."); }
@@ -209,13 +212,13 @@ export default function PublicationsPage() {
     <main className="min-h-screen bg-[#eee9df] px-4 pb-16 pt-5 text-[#332f28] sm:px-7 sm:pt-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-7 flex flex-wrap items-center justify-between gap-3">
-          <a href="/" className="inline-flex items-center gap-2 rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm font-medium text-[#435b4b] hover:bg-white"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
+          <a href={appPath("/")} className="inline-flex items-center gap-2 rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm font-medium text-[#435b4b] hover:bg-white"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
           <button onClick={openNew} className="inline-flex items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#33463a]"><Plus className="h-4 w-4" /> Новая публикация</button>
         </header>
 
         {selected ? (
           <article className="mx-auto max-w-4xl">
-            <button onClick={() => { setSelectedId(null); window.history.replaceState({}, "", "/list_publication"); }} className="mb-5 inline-flex items-center gap-2 text-sm text-[#52634f] hover:underline"><ArrowLeft className="h-4 w-4" /> Все публикации</button>
+            <button onClick={() => { setSelectedId(null); window.history.replaceState({}, "", appPath("/list_publication")); }} className="mb-5 inline-flex items-center gap-2 text-sm text-[#52634f] hover:underline"><ArrowLeft className="h-4 w-4" /> Все публикации</button>
             {selected.coverUrl && <img src={selected.coverUrl} alt="" className="mb-7 max-h-[420px] w-full rounded-[2rem] object-cover" />}
             <div className="rounded-[2rem] border border-[#d7cbb9] bg-[#f8f4ec] p-6 shadow-sm sm:p-10">
               <span className="rounded-full bg-[#e5ded2] px-3 py-1 text-xs font-semibold text-[#52634f]">{selected.category}</span>
@@ -253,7 +256,7 @@ export default function PublicationsPage() {
                   <h2 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{featured.title}</h2>
                   <p className="mt-3 text-sm leading-7 text-[#6b6357]">{featured.excerpt}</p>
                   <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-[#857b6e]"><span>{featured.author}</span><span>{dateLabel(featured.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {featured.views}</span></div>
-                  <button onClick={() => { setSelectedId(featured.id); window.history.pushState({}, "", "/list_publication?article=" + encodeURIComponent(featured.id)); }} className="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33463a]">Читать публикацию <ChevronRight className="h-4 w-4" /></button>
+                  <button onClick={() => { setSelectedId(featured.id); window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(featured.id)); }} className="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33463a]">Читать публикацию <ChevronRight className="h-4 w-4" /></button>
                 </div>
               </section>
             ) : <div className="rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-8 text-center text-[#766e61]">По этому запросу публикаций не найдено.</div>}
@@ -261,7 +264,7 @@ export default function PublicationsPage() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {otherItems.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 {item.coverUrl ? <img src={item.coverUrl} alt="" className="h-44 w-full object-cover" /> : <div className="flex h-44 items-center justify-center bg-gradient-to-br from-[#e5ded2] to-[#dcd4c5]"><BookOpen className="h-12 w-12 text-[#71816a]/60" /></div>}
-                <div className="p-5"><span className="text-xs font-semibold text-[#71816a]">{item.category}</span><h3 className="mt-2 text-lg font-semibold leading-snug">{item.title}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-[#6b6357]">{item.excerpt}</p><div className="mt-4 flex items-center justify-between text-xs text-[#857b6e]"><span>{dateLabel(item.createdAt)}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {item.author}</span></div><button onClick={() => { setSelectedId(item.id); window.history.pushState({}, "", "/list_publication?article=" + encodeURIComponent(item.id)); }} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#435b4b] hover:underline">Читать <ChevronRight className="h-4 w-4" /></button></div>
+                <div className="p-5"><span className="text-xs font-semibold text-[#71816a]">{item.category}</span><h3 className="mt-2 text-lg font-semibold leading-snug">{item.title}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-[#6b6357]">{item.excerpt}</p><div className="mt-4 flex items-center justify-between text-xs text-[#857b6e]"><span>{dateLabel(item.createdAt)}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> {item.author}</span></div><button onClick={() => { setSelectedId(item.id); window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id)); }} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#435b4b] hover:underline">Читать <ChevronRight className="h-4 w-4" /></button></div>
               </article>)}
             </div>
             <section className="mt-10 rounded-2xl border border-[#d7cbb9] bg-[#e5ded2]/70 p-5 text-sm leading-6 text-[#625b50]"><strong className="text-[#435b4b]">О сохранении публикаций.</strong> Сейчас материалы и черновики сохраняются локально в браузере этого устройства. Чтобы публикации стали доступны всем посетителям по общей интернет-ссылке, следующим этапом подключим серверное хранилище и авторизацию автора. Пока не называем локальную запись публичной публикацией.</section>

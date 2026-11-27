@@ -9,6 +9,8 @@ interface MobileBottomNavigationProps {
   className?: string;
 }
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+
 const items = [
   { id: "library", label: "Библиотека", icon: Library },
   { id: "reading", label: "Читаю", icon: BookOpen },
@@ -36,7 +38,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
             <button
               key={id}
               type="button"
-              onClick={() => id === "publications" ? window.location.assign("/list_publication") : onSectionChange(id)}
+              onClick={() => id === "publications" ? window.location.assign(`${APP_BASE_PATH}/list_publication`) : onSectionChange(id)}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(
