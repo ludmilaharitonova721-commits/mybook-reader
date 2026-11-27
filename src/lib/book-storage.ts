@@ -79,6 +79,8 @@ export interface StoredBookPage {
 export interface StoredBookPageOptions {
   query?: string;
   sortBy?: "dateAdded" | "title" | "author" | "progress";
+  minProgress?: number;
+  maxProgressExclusive?: number;
 }
 
 export const getStoredBooksPage = async (
@@ -90,6 +92,7 @@ export const getStoredBooksPage = async (
   const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
   const offset = (safePage - 1) * safePageSize;
   const normalizedQuery = options.query?.trim().toLocaleLowerCase() ?? "";
+  const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined;
   const sortBy = options.sortBy ?? "dateAdded";
   const database = await openDatabase();
 
@@ -103,7 +106,8 @@ export const getStoredBooksPage = async (
       const books: StoredBook[] = [];
       let total = 0;
       let matched = 0;
-      let countReady = Boolean(normalizedQuery);
+      const needsFullScan = Boolean(normalizedQuery) || hasProgressFilter;
+      let countReady = !needsFullScan;
       let cursorReady = false;
 
       const finishIfReady = () => {
@@ -134,18 +138,21 @@ export const getStoredBooksPage = async (
         }
 
         const book = cursor.value as StoredBook;
-        const matches = !normalizedQuery ||
+        const matchesQuery = !normalizedQuery ||
           book.title.toLocaleLowerCase().includes(normalizedQuery) ||
           book.author.toLocaleLowerCase().includes(normalizedQuery) ||
           book.genre.toLocaleLowerCase().includes(normalizedQuery);
+        const matchesProgress =
+          (options.minProgress === undefined || book.progress >= options.minProgress) &&
+          (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
 
-        if (matches) {
-          if (normalizedQuery) total += 1;
-          if (matched >= offset) books.push(book);
+        if (matchesQuery && matchesProgress) {
+          if (needsFullScan) total += 1;
+          if (matched >= offset && books.length < safePageSize) books.push(book);
           matched += 1;
         }
 
-        if (!normalizedQuery && books.length >= safePageSize) {
+        if (!needsFullScan && books.length >= safePageSize) {
           cursorReady = true;
           finishIfReady();
           return;
