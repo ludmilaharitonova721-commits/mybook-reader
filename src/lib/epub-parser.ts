@@ -7,6 +7,7 @@ export interface ParsedEpub {
   title: string;
   author: string;
   chapters: EpubChapter[];
+  coverBlob?: Blob;
 }
 
 const decodeText = (bytes: Uint8Array): string => new TextDecoder("utf-8").decode(bytes);
@@ -314,6 +315,23 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
     }
   }
 
+  const coverMetaId = metadata
+    ? Array.from(metadata.getElementsByTagName("*")).find((item) =>
+        localName(item) === "meta" && item.getAttribute("name")?.toLowerCase() === "cover",
+      )?.getAttribute("content")
+    : undefined;
+  const coverItem = Array.from(manifest.values()).find((item) =>
+    item.properties.split(/\s+/).includes("cover-image"),
+  ) ?? (coverMetaId ? manifest.get(coverMetaId) : undefined);
+  const coverBytes = coverItem ? await readEntry(coverItem.href) : undefined;
+  const coverExtension = coverItem?.href.split(".").pop()?.toLowerCase();
+  const coverMime = coverItem?.mediaType || (
+    coverExtension === "png" ? "image/png" :
+    coverExtension === "webp" ? "image/webp" :
+    coverExtension === "gif" ? "image/gif" : "image/jpeg"
+  );
+  const coverBlob = coverBytes ? new Blob([coverBytes.slice().buffer as ArrayBuffer], { type: coverMime }) : undefined;
+
   const chapters: EpubChapter[] = [];
   for (const item of chapterItems) {
     const bytes = await readEntry(item.href);
@@ -333,5 +351,5 @@ export const parseEpub = async (file: File): Promise<ParsedEpub> => {
   }
 
   if (!chapters.length) throw new Error("Не удалось извлечь текст глав. Возможно, EPUB защищён или использует неподдерживаемую структуру.");
-  return { title: title || file.name.replace(/\.epub$/i, ""), author: author || "Автор не указан", chapters };
+  return { title: title || file.name.replace(/\.epub$/i, ""), author: author || "Автор не указан", chapters, coverBlob };
 };

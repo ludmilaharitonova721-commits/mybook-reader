@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
@@ -32,17 +32,41 @@ interface TextToSpeechControlsProps {
 export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextToSpeechControlsProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isFloating, setIsFloating] = useState(true);
-  const [currentLanguage] = useState("ru-RU");
+  const [currentLanguage, setCurrentLanguage] = useState("ru-RU");
   const [segmentIndex, setSegmentIndex] = useState(0);
   const speechSegments = useMemo(() => (text.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) ?? []).map((part) => part.trim()).filter(Boolean), [text]);
+  const speakRef = useRef<((value: string, language?: string) => Promise<void>) | null>(null);
+  const segmentIndexRef = useRef(0);
+  const onSegmentEnd = useCallback(() => {
+    const next = segmentIndexRef.current + 1;
+    if (next < speechSegments.length) {
+      segmentIndexRef.current = next;
+      setSegmentIndex(next);
+      const nextText = speechSegments[next];
+      window.setTimeout(() => { void speakRef.current?.(nextText, currentLanguage); }, 80);
+    } else {
+      segmentIndexRef.current = 0;
+      setSegmentIndex(0);
+    }
+  }, [speechSegments, currentLanguage]);
 
   const tts = useTextToSpeech({
     defaultLanguage: currentLanguage,
+    onEnd: onSegmentEnd,
     onWordBoundary: (charIndex, word) => onWordHighlight?.(word, charIndex),
   });
-  const languageVoices = tts.getVoicesForLanguage(currentLanguage);
+  useEffect(() => { speakRef.current = tts.speak; }, [tts.speak]);
+  const languageOptions = useMemo(
+    () => Array.from(new Set(tts.voices.map((voice) => voice.lang).filter(Boolean))).sort(),
+    [tts.voices],
+  );
+  const languageVoices = useMemo(
+    () => tts.voices.filter((voice) => voice.lang === currentLanguage),
+    [tts.voices, currentLanguage],
+  );
 
   useEffect(() => {
+    segmentIndexRef.current = 0;
     setSegmentIndex(0);
     tts.stop();
   }, [text, tts.stop]);
@@ -62,6 +86,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
   const handleNextSegment = () => {
     if (segmentIndex >= speechSegments.length - 1) return;
     const nextIndex = segmentIndex + 1;
+    segmentIndexRef.current = nextIndex;
     setSegmentIndex(nextIndex);
     tts.stop();
     void tts.speak(speechSegments[nextIndex], currentLanguage);
@@ -69,6 +94,7 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
 
   const handlePreviousSegment = () => {
     const previousIndex = Math.max(0, segmentIndex - 1);
+    segmentIndexRef.current = previousIndex;
     setSegmentIndex(previousIndex);
     tts.stop();
     void tts.speak(speechSegments[previousIndex] ?? text, currentLanguage);
@@ -144,15 +170,28 @@ export const TextToSpeechControls = ({ text, className, onWordHighlight }: TextT
           <Slider value={[tts.settings.volume]} onValueChange={(values) => tts.updateSettings({ volume: values[0] })} min={0} max={1} step={0.1} className="w-full" />
         </div>
         <div className="space-y-2">
-          <label className="text-sm font-medium flex items-center space-x-2"><Mic className="h-4 w-4" /><span>Голос (RU)</span></label>
+          <label className="text-sm font-medium flex items-center space-x-2"><Mic className="h-4 w-4" /><span>Язык озвучивания</span></label>
+          <Select value={currentLanguage} onValueChange={(value) => { setCurrentLanguage(value); tts.updateSettings({ voice: null }); }}>
+            <SelectTrigger><SelectValue placeholder="Выберите язык" /></SelectTrigger>
+            <SelectContent>
+              {(languageOptions.includes("ru-RU") ? languageOptions : ["ru-RU", ...languageOptions]).map((language) => <SelectItem key={language} value={language}>{language}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <label className="mt-3 block text-sm font-medium">Голос устройства</label>
           <Select value={tts.settings.voice ?? "default"} onValueChange={(value) => tts.updateSettings({ voice: value === "default" ? null : value })}>
             <SelectTrigger><SelectValue placeholder="Выберите голос" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="default">По умолчанию</SelectItem>
-              {languageVoices.map(({ voice, name, language }) => <SelectItem key={`${name}-${language}`} value={name}><div className="flex items-center justify-between w-full"><span>{name}</span><span className="text-xs text-muted-foreground ml-2">{language}</span></div></SelectItem>)}
+              <SelectItem value="default">Автоматический голос</SelectItem>
+              {languageVoices.map((voice) => <SelectItem key={`${voice.name}-${voice.lang}`} value={voice.name}>{voice.name} · {voice.lang}</SelectItem>)}
             </SelectContent>
           </Select>
+          {languageVoices.length === 0 && <p className="text-xs text-muted-foreground">Для этого языка в системе пока нет отдельного голоса. Установите TTS-голос в настройках Android или выберите другой язык.</p>}
         </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between"><label className="text-sm font-medium">Высота голоса</label><span className="text-sm text-muted-foreground">{tts.settings.pitch.toFixed(1)}</span></div>
+          <Slider value={[tts.settings.pitch]} onValueChange={(values) => tts.updateSettings({ pitch: values[0] })} min={0.5} max={1.5} step={0.1} className="w-full" />
+        </div>
+        <p className="text-xs text-muted-foreground">Голоса доступны из Android и браузера. Их набор и качество зависят от установленного TTS-движка.</p>
         {tts.state.speaking && <div className="text-center p-2 bg-muted rounded-md"><p className="text-xs text-muted-foreground mb-1">Читается:</p><p className="font-medium text-primary">{tts.progress.currentWord || "…"}</p></div>}
         {tts.state.error && <p role="alert" className="text-sm text-destructive">{tts.state.error}</p>}
         <div className="text-xs text-muted-foreground text-center"><p>Ctrl+Пробел (воспроизведение/пауза), Escape (стоп)</p></div>
