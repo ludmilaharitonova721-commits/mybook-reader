@@ -21,7 +21,7 @@ interface StoredBookFile {
 }
 
 const DATABASE_NAME = "my-book-reader";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 const STORE_NAME = "books";
 const FILE_STORE_NAME = "bookFiles";
 const SEARCH_STORE_NAME = "bookSearch";
@@ -157,7 +157,6 @@ const getIndexedSearchPage = async (
 
       const finish = () => {
         if (settled || completed !== tokens.length) return;
-        settled = true;
         let candidateIds = new Set(matchesByToken.get(tokens[0]) ?? []);
         for (const token of tokens.slice(1)) {
           const tokenIds = matchesByToken.get(token) ?? new Set<string>();
@@ -167,6 +166,7 @@ const getIndexedSearchPage = async (
 
         const candidates = [...candidateIds];
         if (candidates.length === 0) {
+          settled = true;
           resolve({ books: [], total: 0 });
           return;
         }
@@ -179,7 +179,7 @@ const getIndexedSearchPage = async (
             const book = request.result as StoredBook | undefined;
             if (book) {
               const exactMatch = [book.title, book.author, book.genre]
-                .some((field) => field.normalize("NFKC").toLocaleLowerCase().includes(query));
+                .some((field) => field.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").includes(query));
               const matchesProgress =
                 (options.minProgress === undefined || book.progress >= options.minProgress) &&
                 (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
@@ -195,6 +195,7 @@ const getIndexedSearchPage = async (
                 return b.dateAdded.localeCompare(a.dateAdded) || a.id.localeCompare(b.id);
               });
               const offset = (page - 1) * pageSize;
+              settled = true;
               resolve({ books: matchingBooks.slice(offset, offset + pageSize), total: matchingBooks.length });
             }
           };
