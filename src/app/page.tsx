@@ -92,7 +92,8 @@ const base64ToBlob = (value: string, type = "application/octet-stream"): Blob =>
   return new Blob([bytes], { type });
 };
 type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; fileBlobBase64?: string; fileBlobType?: string };
-\nconst readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
+
+const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
   const normalized = source.replace(/\r\n?/g, "\n").trim();
@@ -126,7 +127,8 @@ export default function HomePage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
-  const [storageMessage, setStorageMessage] = useState("");\n  const [backupBusy, setBackupBusy] = useState(false);\n  const backupInputRef = useRef<HTMLInputElement>(null);
+  const [storageMessage, setStorageMessage] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);\n  const backupInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
