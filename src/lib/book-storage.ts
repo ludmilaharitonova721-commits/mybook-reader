@@ -114,7 +114,7 @@ export const getStoredBooksPage = async (
         if (countReady && cursorReady) resolve({ books, total });
       };
 
-      if (!normalizedQuery) {
+      if (!needsFullScan) {
         const countRequest = store.count();
         countRequest.onsuccess = () => {
           total = countRequest.result;
@@ -132,7 +132,7 @@ export const getStoredBooksPage = async (
           return;
         }
 
-        if (!normalizedQuery && offset > 0) {
+        if (!needsFullScan && offset > 0) {
           cursor.advance(offset);
           return;
         }
