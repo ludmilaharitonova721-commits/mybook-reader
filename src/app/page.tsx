@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Moon, Plus, Search, Sun } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Plus, Search, Download, Upload } from "lucide-react";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
@@ -75,6 +75,24 @@ const initialCollections: CollectionData[] = libraryData.collections.map((collec
   }),
 }));
 
+
+const blobToBase64 = async (blob: Blob): Promise<string> => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+};
+const base64ToBlob = (value: string, type = "application/octet-stream"): Blob => {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type });
+};
+type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; fileBlobBase64?: string; fileBlobType?: string };
+
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
@@ -97,7 +115,11 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const isDarkMode = false;
+  const handleThemeToggle = () => {
+    document.documentElement.classList.remove("dark");
+    try { window.localStorage.setItem("theme", "light"); } catch { /* ignore */ }
+  };
   const [books, setBooks] = useState<BookData[]>(initialBooks);
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
   const [searchQuery, setSearchQuery] = useState("");
@@ -110,15 +132,13 @@ export default function HomePage() {
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [storageMessage, setStorageMessage] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const backupInputRef = useRef<HTMLInputElement>(null);
+  const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      const dark = window.localStorage.getItem("theme") === "dark";
-      setIsDarkMode(dark);
-      document.documentElement.classList.toggle("dark", dark);
-    } catch {
-      // Browser storage is optional.
-    }
+    document.documentElement.classList.remove("dark");
+    try { window.localStorage.setItem("theme", "light"); } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
@@ -206,14 +226,74 @@ export default function HomePage() {
     });
   }, [books, storageReady]);
 
-  const handleThemeToggle = () => {
-    const next = !isDarkMode;
-    setIsDarkMode(next);
-    document.documentElement.classList.toggle("dark", next);
+
+  const handleBackupExport = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
     try {
-      window.localStorage.setItem("theme", next ? "dark" : "light");
-    } catch {
-      // The theme remains active for the current session.
+      const all: StoredBook[] = [];
+      let page = 1;
+      while (true) {
+        const result = await getStoredBooksPage(page, 100, { sortBy: "dateAdded" });
+        all.push(...result.books);
+        if (all.length >= result.total || result.books.length === 0) break;
+        page += 1;
+      }
+      const packaged: LibraryBackupBook[] = [];
+      for (const book of all) {
+        const fileBlob = book.fileBlob ?? await getStoredBookFile(book.id);
+        const { coverBlob, fileBlob: storedFileBlob, ...bookMetadata } = book;
+        packaged.push({
+          ...bookMetadata,
+          coverBlobBase64: coverBlob ? await blobToBase64(coverBlob) : undefined,
+          fileBlobBase64: fileBlob ? await blobToBase64(fileBlob) : storedFileBlob ? await blobToBase64(storedFileBlob) : undefined,
+          fileBlobType: fileBlob?.type ?? storedFileBlob?.type,
+        });
+      }
+      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `my-book-reader-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStorageMessage(`Резервная копия создана: ${packaged.length} книг. Сохраните файл отдельно.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось создать резервную копию.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleBackupImport = async (file?: File) => {
+    if (!file || backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[] };
+      if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books)) {
+        throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
+      }
+      const restored: StoredBook[] = parsed.books.map((book) => {
+        if (!book.id || !book.title || !book.author || typeof book.progress !== "number" || !book.dateAdded) {
+          throw new Error("В резервной копии обнаружена запись книги с некорректными данными.");
+        }
+        const { coverBlobBase64, fileBlobBase64, fileBlobType, ...metadata } = book;
+        return {
+          ...metadata,
+          coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, "image/*") : undefined,
+          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
+        };
+      });
+      await saveStoredBooks(restored);
+      setCatalogPage(1);
+      setCatalogRefresh((value) => value + 1);
+      setActiveSection("library");
+      setStorageMessage(`Импорт завершён: ${restored.length} книг добавлено или обновлено. Совпадающие ID будут заменены.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось восстановить резервную копию.");
+    } finally {
+      setBackupBusy(false);
+      if (backupInputRef.current) backupInputRef.current.value = "";
     }
   };
 
@@ -315,6 +395,33 @@ export default function HomePage() {
     setIsBookAddDialogOpen(false);
   };
 
+  const handleDeviceBookSelect = async (file?: File) => {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    const isTxt = name.endsWith(".txt") || file.type === "text/plain";
+    const isEpub = name.endsWith(".epub");
+    const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
+    if (!isTxt && !isEpub && !isPdf) {
+      setStorageMessage("Выберите книгу в формате TXT, EPUB или PDF.");
+      return;
+    }
+    const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setStorageMessage(isPdf ? "PDF не должен превышать 50 МБ." : isEpub ? "EPUB не должен превышать 20 МБ." : "TXT не должен превышать 5 МБ.");
+      return;
+    }
+    const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
+    setStorageMessage("Добавляем книгу с устройства…");
+    try {
+      await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
+      setStorageMessage(`«${title}» добавлена в библиотеку. Выберите её на полке, чтобы читать.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось импортировать книгу.");
+    } finally {
+      if (deviceBookInputRef.current) deviceBookInputRef.current.value = "";
+    }
+  };
+
   const visibleBooks = books;
 
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
@@ -389,13 +496,22 @@ export default function HomePage() {
             <p className="mb-8 text-muted-foreground">Настройте приложение под себя.</p>
             <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
-              <p className="mb-4 text-sm text-muted-foreground">Выберите удобную тему оформления.</p>
-              <button onClick={handleThemeToggle} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted" type="button">
-                {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                {isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"}
-              </button>
+              <p className="mb-4 text-sm text-muted-foreground">Постоянная мягкая дневная палитра: орех, тёплая бумага и шалфей. Тёмная тема убрана — глаза отдыхают в спокойных природных оттенках.</p>
+              <div className="flex flex-wrap gap-3" aria-label="Палитра приложения">
+                {[["Орех","#76543a"],["Шалфей","#71816a"],["Лесная зелень","#435b4b"],["Лён","#eee8dc"],["Тёплый камень","#d7cbb9"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
+              </div>
             </section>
-            <section className="rounded-2xl border bg-card p-6 shadow-sm">
+                        <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
+              <h2 className="mb-2 text-lg font-semibold">Резервная копия библиотеки</h2>
+              <p className="mb-4 text-sm text-muted-foreground">Сохраните книги, обложки и прогресс в один файл или восстановите копию на другом устройстве. Размер копии может быть большим — храните её отдельно и безопасно.</p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={backupBusy} onClick={handleBackupExport} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"><Download className="h-4 w-4" /> {backupBusy ? "Подготовка…" : "Скачать копию"}</button>
+                <button type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"><Upload className="h-4 w-4" /> Восстановить из файла</button>
+                <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void handleBackupImport(event.target.files?.[0])} />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Импорт объединяет библиотеку по ID: записи с совпадающими ID заменяются. Автоматической облачной синхронизации пока нет.</p>
+            </section>
+<section className="rounded-2xl border bg-card p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-semibold">Язык</h2>
               <p className="mb-4 text-sm text-muted-foreground">Выберите язык интерфейса.</p>
               <LanguageSwitcher />
@@ -452,15 +568,15 @@ export default function HomePage() {
     return (
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
-            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-violet-400/20 blur-3xl" />
-            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-amber-300/10 blur-2xl" />
+          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#33463a] via-[#52634f] to-[#796047] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c5b18c]/25 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a4b79a]/15 blur-2xl" />
             <div className="relative z-10 max-w-2xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-violet-100 backdrop-blur">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#e6eadf] backdrop-blur">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
               </div>
               <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
-              <p className="max-w-lg text-sm leading-6 text-slate-200 sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
+              <p className="max-w-lg text-sm leading-6 text-[#e7e3d8] sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -468,7 +584,7 @@ export default function HomePage() {
                     const nextBook = books.find((book) => book.progress > 0 && book.progress < 100) ?? books[0];
                     if (nextBook) handleBookRead(nextBook.id);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#354638] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#e8e4d8]"
                 >
                   <BookOpen className="h-4 w-4" /> Продолжить чтение
                 </button>
@@ -478,7 +594,7 @@ export default function HomePage() {
               </div>
             </div>
             <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-slate-300">книг в библиотеке</p></div>
+              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
               <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
               <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
             </div>
@@ -487,12 +603,24 @@ export default function HomePage() {
           <p className="mb-4 text-xs text-muted-foreground" role="status">{storageMessage || "Подготовка локальной библиотеки…"}</p>
           <div className="mb-5 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Ваша полка</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу, чтобы вернуться к чтению</p>
+              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Библиотека</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу из своей коллекции или откройте файл с устройства</p>
             </div>
-            <button onClick={() => changeSection("search")} className="hidden items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground sm:inline-flex" type="button">
-              <Search className="h-4 w-4" /> Найти книгу
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={deviceBookInputRef}
+                type="file"
+                accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+                className="hidden"
+                onChange={(event) => void handleDeviceBookSelect(event.target.files?.[0])}
+              />
+              <button onClick={() => deviceBookInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90" type="button">
+                <Upload className="h-4 w-4" /> Открыть с устройства
+              </button>
+              <button onClick={() => changeSection("search")} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground" type="button">
+                <Search className="h-4 w-4" /> Найти книгу
+              </button>
+            </div>
           </div>
 
           <BookGrid
