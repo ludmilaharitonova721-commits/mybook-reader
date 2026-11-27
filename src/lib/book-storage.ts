@@ -21,7 +21,7 @@ interface StoredBookFile {
 }
 
 const DATABASE_NAME = "my-book-reader";
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 const STORE_NAME = "books";
 const FILE_STORE_NAME = "bookFiles";
 
@@ -44,6 +44,7 @@ const openDatabase = (): Promise<IDBDatabase> =>
         if (!store.indexNames.contains("author")) store.createIndex("author", "author", { unique: false });
         if (!store.indexNames.contains("genre")) store.createIndex("genre", "genre", { unique: false });
         if (!store.indexNames.contains("dateAdded")) store.createIndex("dateAdded", "dateAdded", { unique: false });
+        if (!store.indexNames.contains("progress")) store.createIndex("progress", "progress", { unique: false });
       }
       if (!database.objectStoreNames.contains(FILE_STORE_NAME)) {
         database.createObjectStore(FILE_STORE_NAME, { keyPath: "id" });
@@ -75,37 +76,55 @@ export interface StoredBookPage {
   total: number;
 }
 
-export const getStoredBooksPage = async (page = 1, pageSize = 24): Promise<StoredBookPage> => {
+export interface StoredBookPageOptions {
+  query?: string;
+  sortBy?: "dateAdded" | "title" | "author" | "progress";
+}
+
+export const getStoredBooksPage = async (
+  page = 1,
+  pageSize = 24,
+  options: StoredBookPageOptions = {},
+): Promise<StoredBookPage> => {
   const safePage = Math.max(1, Math.floor(page));
   const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
   const offset = (safePage - 1) * safePageSize;
+  const normalizedQuery = options.query?.trim().toLocaleLowerCase() ?? "";
+  const sortBy = options.sortBy ?? "dateAdded";
   const database = await openDatabase();
 
   try {
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, "readonly");
       const store = transaction.objectStore(STORE_NAME);
-      const countRequest = store.count();
-      const cursorRequest = store.index("dateAdded").openCursor(null, "prev");
+      const index = store.index(sortBy);
+      const direction: IDBCursorDirection = sortBy === "dateAdded" || sortBy === "progress" ? "prev" : "next";
+      const cursorRequest = index.openCursor(null, direction);
       const books: StoredBook[] = [];
       let total = 0;
-      let skipped = 0;
+      let matched = 0;
 
-      countRequest.onsuccess = () => { total = countRequest.result; };
-      countRequest.onerror = () => reject(countRequest.error ?? new Error("Не удалось определить размер библиотеки."));
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result;
         if (!cursor) return;
-        if (skipped < offset) {
-          skipped += 1;
-          cursor.continue();
-          return;
+
+        const book = cursor.value as StoredBook;
+        const matches = !normalizedQuery ||
+          book.title.toLocaleLowerCase().includes(normalizedQuery) ||
+          book.author.toLocaleLowerCase().includes(normalizedQuery) ||
+          book.genre.toLocaleLowerCase().includes(normalizedQuery);
+
+        if (matches) {
+          total += 1;
+          if (matched >= offset && books.length < safePageSize) {
+            books.push(book);
+          }
+          matched += 1;
         }
-        if (books.length < safePageSize) {
-          books.push(cursor.value as StoredBook);
-          cursor.continue();
-        }
+
+        cursor.continue();
       };
+
       cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("Не удалось загрузить страницу библиотеки."));
       transaction.oncomplete = () => resolve({ books, total });
       transaction.onerror = () => reject(transaction.error ?? new Error("Загрузка страницы библиотеки завершилась ошибкой."));
