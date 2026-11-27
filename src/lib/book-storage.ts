@@ -129,7 +129,7 @@ const getQueryTrigrams = (query: string): string[] => {
   for (let index = 0; index <= characters.length - 3; index += 1) {
     tokens.add(characters.slice(index, index + 3).join(""));
   }
-  return [...tokens].slice(0, 64);
+  return [...tokens].slice(0, 16);
 };
 
 const getIndexedSearchPage = async (
