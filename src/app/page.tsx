@@ -132,17 +132,26 @@ export default function HomePage() {
 
     const restoreLibrary = async () => {
       try {
-        if (activeSection !== "library") {
+        if (activeSection === "search") {
           const storedBooks = await getStoredBooks();
           if (cancelled) return;
           const restored = storedBooks.map(restoreBook);
           setBooks(restored.length > 0 ? restored : initialBooks);
           setCatalogTotal(restored.length || initialBooks.length);
-        } else {
-          const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
+        } else if (activeSection === "library" || activeSection === "reading" || activeSection === "favorites") {
+          const progressOptions = activeSection === "reading"
+            ? { minProgress: 1, maxProgressExclusive: 100 }
+            : activeSection === "favorites"
+              ? { minProgress: 51 }
+              : {};
+          const result = await getStoredBooksPage(catalogPage, 24, {
+            query: searchQuery,
+            sortBy,
+            ...progressOptions,
+          });
           if (cancelled) return;
           const restored = result.books.map(restoreBook);
-          if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+          if (activeSection === "library" && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
           } else {
@@ -150,7 +159,7 @@ export default function HomePage() {
             setCatalogTotal(result.total);
           }
         }
-        setStorageMessage("Библиотека загружается из локального хранилища порциями.");
+        setStorageMessage("Полка загружается из локального хранилища порциями.");
       } catch (error) {
         if (!cancelled) {
           setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть локальное хранилище.");
@@ -205,6 +214,7 @@ export default function HomePage() {
 
   const changeSection = (section: string) => {
     setCurrentBook(null);
+    setCatalogPage(1);
     setActiveSection(section);
   };
 
@@ -283,11 +293,7 @@ export default function HomePage() {
     setIsBookAddDialogOpen(false);
   };
 
-  const visibleBooks = useMemo(() => {
-    if (activeSection === "reading") return books.filter((book) => book.progress > 0 && book.progress < 100);
-    if (activeSection === "favorites") return books.filter((book) => book.progress > 50);
-    return books;
-  }, [activeSection, books]);
+  const visibleBooks = books;
 
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
   const pageDescription = activeSection === "reading" ? "Продолжите чтение с того места, где остановились" : activeSection === "favorites" ? "Книги, к которым хочется возвращаться" : "Ваша личная коллекция историй и идей";
@@ -467,7 +473,7 @@ export default function HomePage() {
             onSearchChange={setSearchQuery}
             sortBy={sortBy}
             onSortChange={setSortBy}
-            {...(activeSection === "library" ? { currentPage: catalogPage, totalBooks: catalogTotal, onPageChange: setCatalogPage } : {})}
+            {...(["library", "reading", "favorites"].includes(activeSection) ? { currentPage: catalogPage, totalBooks: catalogTotal, onPageChange: setCatalogPage } : {})}
           />
         </div>
       </main>
