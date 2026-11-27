@@ -17,3 +17,12 @@ CREATE INDEX IF NOT EXISTS idx_publications_published_created
 
 CREATE INDEX IF NOT EXISTS idx_publications_updated
   ON publications (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ip TEXT NOT NULL,
+  attempted_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_ip_time
+  ON auth_attempts (ip, attempted_at);

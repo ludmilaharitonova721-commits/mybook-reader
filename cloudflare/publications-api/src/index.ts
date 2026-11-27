@@ -108,7 +108,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
     if (method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.headers.get("Origin") && !cors["Access-Control-Allow-Origin" as keyof typeof cors]) return json({ error: "Origin not allowed" }, 403, cors);
+    if (request.headers.get("Origin") && new Headers(cors).get("Access-Control-Allow-Origin") !== request.headers.get("Origin")) return json({ error: "Origin not allowed" }, 403, cors);
 
     try {
       if (method === "GET" && path === "/health") return json({ ok: true, service: "my-book-reader-publications-api" }, 200, cors);
@@ -116,11 +116,20 @@ export default {
       if (method === "POST" && path === "/api/admin/login") {
         const body = await request.json().catch(() => null) as { password?: string } | null;
         if (!body || typeof body.password !== "string" || body.password.length > 512) return json({ error: "Invalid request" }, 400, cors);
+        const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+        const attempts = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM auth_attempts WHERE ip=? AND attempted_at > datetime('now', '-15 minutes')"
+        ).bind(clientIp).first<{ total: number }>();
+        if (Number(attempts?.total || 0) >= 5) return json({ error: "Слишком много попыток. Попробуйте позже." }, 429, cors);
         const supplied = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.password));
         const expected = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.ADMIN_PASSWORD));
         const a = new Uint8Array(supplied), b = new Uint8Array(expected);
         let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-        if (diff !== 0) return json({ error: "Неверный пароль" }, 401, cors);
+        if (diff !== 0) {
+          await env.DB.prepare("INSERT INTO auth_attempts (ip, attempted_at) VALUES (?, datetime('now'))").bind(clientIp).run();
+          return json({ error: "Неверный пароль" }, 401, cors);
+        }
+        await env.DB.prepare("DELETE FROM auth_attempts WHERE ip=?").bind(clientIp).run();
         const token = await signToken({ role: "owner", exp: Math.floor(Date.now() / 1000) + 8 * 60 * 60 }, env.AUTH_SECRET);
         return json({ token, expiresIn: 28800 }, 200, cors);
       }
