@@ -12,7 +12,7 @@ import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
-import { getStoredBooks, getStoredBooksPage, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { getStoredBooksPage, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 
 interface BookData {
