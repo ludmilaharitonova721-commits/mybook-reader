@@ -27,11 +27,14 @@ interface BookGridProps {
   onSearchChange: (query: string) => void;
   sortBy: 'dateAdded' | 'title' | 'author' | 'progress';
   onSortChange: (sortBy: 'dateAdded' | 'title' | 'author' | 'progress') => void;
+  currentPage?: number;
+  totalBooks?: number;
+  onPageChange?: (page: number) => void;
 }
 
 const PAGE_SIZE = 24;
 
-export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange }) => {
+export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
   const [imageLoadStates, setImageLoadStates] = useState<Record<string, 'loading' | 'loaded' | 'error'>>({});
   const [currentCatalogPage, setCurrentCatalogPage] = useState(1);
 
@@ -52,12 +55,16 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
     });
   }, [books, searchQuery, sortBy]);
 
-  const totalCatalogPages = Math.max(1, Math.ceil(filteredAndSortedBooks.length / PAGE_SIZE));
-  const safeCatalogPage = Math.min(currentCatalogPage, totalCatalogPages);
+  const isExternallyPaginated = typeof currentPage === "number" && typeof totalBooks === "number" && Boolean(onPageChange);
+  const pageNumber = isExternallyPaginated ? currentPage : currentCatalogPage;
+  const totalCount = isExternallyPaginated ? totalBooks : filteredAndSortedBooks.length;
+  const totalCatalogPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const safeCatalogPage = Math.min(pageNumber, totalCatalogPages);
   const visibleBooks = useMemo(() => {
+    if (isExternallyPaginated) return books;
     const start = (safeCatalogPage - 1) * PAGE_SIZE;
     return filteredAndSortedBooks.slice(start, start + PAGE_SIZE);
-  }, [filteredAndSortedBooks, safeCatalogPage]);
+  }, [books, filteredAndSortedBooks, isExternallyPaginated, safeCatalogPage]);
 
   const CircularProgress = ({ progress }: { progress: number }) => {
     const safeProgress = Math.max(0, Math.min(100, progress));
@@ -70,8 +77,8 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center flex-1">
-          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" /><Input placeholder="Поиск книг..." value={searchQuery} onChange={(event) => { setCurrentCatalogPage(1); onSearchChange(event.target.value); }} className="pl-10" /></div>
-          <Select value={sortBy} onValueChange={(value) => { setCurrentCatalogPage(1); onSortChange(value as BookGridProps["sortBy"]); }}><SelectTrigger className="w-[180px]"><SelectValue placeholder="Сортировка" /></SelectTrigger><SelectContent><SelectItem value="dateAdded">Дата добавления</SelectItem><SelectItem value="title">Название</SelectItem><SelectItem value="author">Автор</SelectItem><SelectItem value="progress">Прогресс</SelectItem></SelectContent></Select>
+          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" /><Input placeholder="Поиск книг..." value={searchQuery} onChange={(event) => { setCurrentCatalogPage(1); onSearchChange(event.target.value); if (isExternallyPaginated) onPageChange?.(1); }} className="pl-10" /></div>
+          <Select value={sortBy} onValueChange={(value) => { setCurrentCatalogPage(1); onSortChange(value as BookGridProps["sortBy"]); if (isExternallyPaginated) onPageChange?.(1); }}><SelectTrigger className="w-[180px]"><SelectValue placeholder="Сортировка" /></SelectTrigger><SelectContent><SelectItem value="dateAdded">Дата добавления</SelectItem><SelectItem value="title">Название</SelectItem><SelectItem value="author">Автор</SelectItem><SelectItem value="progress">Прогресс</SelectItem></SelectContent></Select>
         </div>
         <Button onClick={onBookAdd} className="flex items-center gap-2"><Plus className="h-4 w-4" />Добавить книгу</Button>
       </div>
@@ -80,7 +87,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
       ) : (
         <>
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            Показаны книги {(safeCatalogPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCatalogPage * PAGE_SIZE, filteredAndSortedBooks.length)} из {filteredAndSortedBooks.length}
+            Показаны книги {(safeCatalogPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCatalogPage * PAGE_SIZE, totalCount)} из {totalCount}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
             {visibleBooks.map((book) => (
@@ -93,11 +100,11 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
           </div>
           {totalCatalogPages > 1 && (
             <nav className="flex flex-wrap items-center justify-center gap-3 pt-2" aria-label="Страницы библиотеки">
-              <Button type="button" variant="outline" size="sm" onClick={() => setCurrentCatalogPage((page) => Math.max(1, page - 1))} disabled={safeCatalogPage <= 1}>
+              <Button type="button" variant="outline" size="sm" onClick={() => isExternallyPaginated ? onPageChange?.(Math.max(1, safeCatalogPage - 1)) : setCurrentCatalogPage((page) => Math.max(1, page - 1))} disabled={safeCatalogPage <= 1}>
                 <ChevronLeft className="mr-1 h-4 w-4" />Назад
               </Button>
               <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">Страница {safeCatalogPage} из {totalCatalogPages}</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => setCurrentCatalogPage((page) => Math.min(totalCatalogPages, page + 1))} disabled={safeCatalogPage >= totalCatalogPages}>
+              <Button type="button" variant="outline" size="sm" onClick={() => isExternallyPaginated ? onPageChange?.(Math.min(totalCatalogPages, safeCatalogPage + 1)) : setCurrentCatalogPage((page) => Math.min(totalCatalogPages, page + 1))} disabled={safeCatalogPage >= totalCatalogPages}>
                 Далее<ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </nav>
