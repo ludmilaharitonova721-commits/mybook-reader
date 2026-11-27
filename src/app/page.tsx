@@ -133,11 +133,16 @@ export default function HomePage() {
     const restoreLibrary = async () => {
       try {
         if (activeSection === "search") {
-          const storedBooks = await getStoredBooks();
+          const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
           if (cancelled) return;
-          const restored = storedBooks.map(restoreBook);
-          setBooks(restored.length > 0 ? restored : initialBooks);
-          setCatalogTotal(restored.length || initialBooks.length);
+          const restored = result.books.map(restoreBook);
+          if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+            setBooks(initialBooks);
+            setCatalogTotal(initialBooks.length);
+          } else {
+            setBooks(restored);
+            setCatalogTotal(result.total);
+          }
         } else if (activeSection === "library" || activeSection === "reading" || activeSection === "favorites") {
           const progressOptions = activeSection === "reading"
             ? { minProgress: 1, maxProgressExclusive: 100 }
@@ -413,6 +418,14 @@ export default function HomePage() {
               progress: book.progress,
             }))}
             onBookClick={(book) => handleBookRead(book.id)}
+            searchQuery={searchQuery}
+            onSearchQueryChange={(query) => {
+              setSearchQuery(query);
+              setCatalogPage(1);
+            }}
+            currentPage={catalogPage}
+            totalBooks={catalogTotal}
+            onPageChange={setCatalogPage}
           />
         </main>
       );
