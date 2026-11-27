@@ -65,6 +65,7 @@ interface ZipEntry {
   compressedSize: number;
   uncompressedSize: number;
   localOffset: number;
+  dataBoundary: number;
 }
 
 const readZipDirectory = (buffer: ArrayBuffer): Map<string, ZipEntry> => {
@@ -76,6 +77,7 @@ const readZipDirectory = (buffer: ArrayBuffer): Map<string, ZipEntry> => {
   const entryCount = view.getUint16(end + 10, true);
   const centralDirectorySize = view.getUint32(end + 12, true);
   let cursor = view.getUint32(end + 16, true);
+  const centralDirectoryStart = cursor;
   const centralDirectoryEnd = cursor + centralDirectorySize;
   if (entryCount === 0xffff || cursor === 0xffffffff || centralDirectorySize === 0xffffffff) {
     throw new Error("ZIP64 EPUB пока не поддерживается.");
@@ -107,11 +109,11 @@ const readZipDirectory = (buffer: ArrayBuffer): Map<string, ZipEntry> => {
     if (uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localOffset === 0xffffffff) {
       throw new Error("ZIP64 EPUB пока не поддерживается.");
     }
-    if (localOffset + 30 > view.byteLength || localOffset >= cursor) {
+    if (localOffset + 30 > centralDirectoryStart || localOffset >= centralDirectoryStart) {
       throw new Error("Повреждён файл внутри EPUB-архива.");
     }
     if (entries.has(name)) throw new Error("EPUB содержит повторяющиеся имена файлов.");
-    entries.set(name, { name, flags, method, compressedSize, uncompressedSize, localOffset });
+    entries.set(name, { name, flags, method, compressedSize, uncompressedSize, localOffset, dataBoundary: centralDirectoryStart });
   }
   if (cursor !== centralDirectoryEnd) {
     throw new Error("Длина каталога EPUB не совпадает с числом записей.");
@@ -152,7 +154,7 @@ const createZipEntryReader = (buffer: ArrayBuffer, entries: Map<string, ZipEntry
     }
     const dataOffset = localHeaderEnd;
     const dataEnd = dataOffset + entry.compressedSize;
-    if (dataEnd > view.byteLength) throw new Error("Данные файла выходят за границы EPUB-архива.");
+    if (dataEnd > entry.dataBoundary || dataEnd > view.byteLength) throw new Error("Данные файла выходят за границы EPUB-архива.");
 
     const compressed = new Uint8Array(buffer, dataOffset, entry.compressedSize);
     let data: Uint8Array;
