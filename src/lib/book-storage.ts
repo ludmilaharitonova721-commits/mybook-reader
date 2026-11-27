@@ -42,8 +42,11 @@ export const getStoredBooks = async (): Promise<StoredBook[]> => {
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, "readonly");
       const request = transaction.objectStore(STORE_NAME).getAll();
-      request.onsuccess = () => resolve(request.result as StoredBook[]);
+      let records: StoredBook[] = [];
+      request.onsuccess = () => { records = request.result as StoredBook[]; };
       request.onerror = () => reject(request.error ?? new Error("Не удалось прочитать библиотеку."));
+      transaction.oncomplete = () => resolve(records);
+      transaction.onerror = () => reject(transaction.error ?? new Error("Чтение библиотеки завершилось ошибкой."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Чтение библиотеки прервано."));
     });
   } finally {
