@@ -108,7 +108,7 @@ export interface StoredBookPageOptions {
   maxProgressExclusive?: number;
 }
 
-const getSearchTrigrams = (book: Pick<StoredBook, "title" | "author" | "genre">): string[] => {
+function getSearchTrigrams(book: Pick<StoredBook, "title" | "author" | "genre">): string[] {
   const text = [book.title, book.author, book.genre]
     .join(" ")
     .normalize("NFKC")
@@ -121,7 +121,7 @@ const getSearchTrigrams = (book: Pick<StoredBook, "title" | "author" | "genre">)
     tokens.add(characters.slice(index, index + 3).join(""));
   }
   return [...tokens];
-};
+}
 
 const getQueryTrigrams = (query: string): string[] => {
   const characters = Array.from(query.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim());
