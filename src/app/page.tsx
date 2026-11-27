@@ -130,6 +130,7 @@ export default function HomePage() {
   const [storageMessage, setStorageMessage] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
+  const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
@@ -391,6 +392,33 @@ export default function HomePage() {
     setIsBookAddDialogOpen(false);
   };
 
+  const handleDeviceBookSelect = async (file?: File) => {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    const isTxt = name.endsWith(".txt") || file.type === "text/plain";
+    const isEpub = name.endsWith(".epub");
+    const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
+    if (!isTxt && !isEpub && !isPdf) {
+      setStorageMessage("Выберите книгу в формате TXT, EPUB или PDF.");
+      return;
+    }
+    const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setStorageMessage(isPdf ? "PDF не должен превышать 50 МБ." : isEpub ? "EPUB не должен превышать 20 МБ." : "TXT не должен превышать 5 МБ.");
+      return;
+    }
+    const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
+    setStorageMessage("Добавляем книгу с устройства…");
+    try {
+      await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", format: isPdf ? "pdf" : isEpub ? "epub" : "txt", tags: [], bookFile: file });
+      setStorageMessage(`«${title}» добавлена в библиотеку. Выберите её на полке, чтобы читать.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось импортировать книгу.");
+    } finally {
+      if (deviceBookInputRef.current) deviceBookInputRef.current.value = "";
+    }
+  };
+
   const visibleBooks = books;
 
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
@@ -575,9 +603,21 @@ export default function HomePage() {
               <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Ваша полка</h2>
               <p className="mt-1 text-sm text-muted-foreground">Выберите книгу, чтобы вернуться к чтению</p>
             </div>
-            <button onClick={() => changeSection("search")} className="hidden items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground sm:inline-flex" type="button">
-              <Search className="h-4 w-4" /> Найти книгу
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={deviceBookInputRef}
+                type="file"
+                accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+                className="hidden"
+                onChange={(event) => void handleDeviceBookSelect(event.target.files?.[0])}
+              />
+              <button onClick={() => deviceBookInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90" type="button">
+                <Upload className="h-4 w-4" /> Открыть с устройства
+              </button>
+              <button onClick={() => changeSection("search")} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground" type="button">
+                <Search className="h-4 w-4" /> Найти книгу
+              </button>
+            </div>
           </div>
 
           <BookGrid
