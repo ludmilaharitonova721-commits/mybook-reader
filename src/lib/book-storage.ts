@@ -21,15 +21,123 @@ interface StoredBookFile {
 }
 
 const DATABASE_NAME = "my-book-reader";
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 const STORE_NAME = "books";
 const FILE_STORE_NAME = "bookFiles";
 const SEARCH_STORE_NAME = "bookSearch";
+const META_STORE_NAME = "metadata";
+const SEARCH_BACKFILL_KEY = "searchIndexBackfill";
+const SEARCH_BACKFILL_BATCH_SIZE = 100;
+
+let searchBackfillPromise: Promise<void> | null = null;
 
 interface SearchIndexEntry {
   token: string;
   bookId: string;
 }
+
+type SearchBackfillState = { key: string; status: "pending" | "complete"; lastId: string | null };
+
+const runSearchIndexBackfill = async (): Promise<void> => {
+  if (typeof indexedDB === "undefined") return;
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Не удалось открыть индекс поиска."));
+    request.onblocked = () => reject(new Error("Обновление индекса ожидает закрытия другой вкладки."));
+  });
+
+  try {
+    while (true) {
+      const complete = await new Promise<boolean>((resolve, reject) => {
+        const transaction = database.transaction([STORE_NAME, SEARCH_STORE_NAME, META_STORE_NAME], "readwrite");
+        const booksStore = transaction.objectStore(STORE_NAME);
+        const searchStore = transaction.objectStore(SEARCH_STORE_NAME);
+        const metadataStore = transaction.objectStore(META_STORE_NAME);
+        let isComplete = false;
+
+        const stateRequest = metadataStore.get(SEARCH_BACKFILL_KEY);
+        stateRequest.onsuccess = () => {
+          const state = stateRequest.result as SearchBackfillState | undefined;
+          if (state?.status === "complete") {
+            isComplete = true;
+            return;
+          }
+
+          const range = state?.lastId ? IDBKeyRange.lowerBound(state.lastId, true) : undefined;
+          const cursorRequest = booksStore.openCursor(range);
+          let processed = 0;
+          let lastId = state?.lastId ?? null;
+
+          cursorRequest.onsuccess = () => {
+            const cursor = cursorRequest.result;
+            if (!cursor) {
+              isComplete = true;
+              metadataStore.put({ key: SEARCH_BACKFILL_KEY, status: "complete", lastId });
+              return;
+            }
+
+            const book = cursor.value as StoredBook;
+            getSearchTrigrams(book).forEach((token) => {
+              searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
+            });
+            lastId = book.id;
+            processed += 1;
+
+            if (processed >= SEARCH_BACKFILL_BATCH_SIZE) {
+              metadataStore.put({ key: SEARCH_BACKFILL_KEY, status: "pending", lastId });
+              return;
+            }
+            cursor.continue();
+          };
+          cursorRequest.onerror = () => {
+            try { transaction.abort(); } catch { /* Transaction may already be inactive. */ }
+          };
+        };
+        stateRequest.onerror = () => {
+          try { transaction.abort(); } catch { /* Transaction may already be inactive. */ }
+        };
+        transaction.oncomplete = () => resolve(isComplete);
+        transaction.onerror = () => reject(transaction.error ?? new Error("Не удалось обновить поисковый индекс."));
+        transaction.onabort = () => reject(transaction.error ?? new Error("Обновление поискового индекса прервано."));
+      });
+
+      if (complete) return;
+    }
+  } finally {
+    database.close();
+  }
+};
+
+function scheduleSearchIndexBackfill(): void {
+  if (searchBackfillPromise) return;
+  searchBackfillPromise = runSearchIndexBackfill()
+    .catch(() => {
+      // Search remains available through the safe scan fallback until backfill succeeds.
+    })
+    .finally(() => {
+      searchBackfillPromise = null;
+    });
+}
+
+const isSearchIndexReady = async (): Promise<boolean> => {
+  const database = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(META_STORE_NAME, "readonly");
+      const request = transaction.objectStore(META_STORE_NAME).get(SEARCH_BACKFILL_KEY);
+      request.onsuccess = () => {
+        const state = request.result as SearchBackfillState | undefined;
+        resolve(state?.status === "complete");
+      };
+      request.onerror = () => reject(request.error ?? new Error("Не удалось проверить готовность поискового индекса."));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Проверка поискового индекса завершилась ошибкой."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Проверка поискового индекса прервана."));
+    });
+  } finally {
+    database.close();
+  }
+};
 
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
@@ -62,20 +170,16 @@ const openDatabase = (): Promise<IDBDatabase> =>
         if (!searchStore.indexNames.contains("token")) searchStore.createIndex("token", "token", { unique: false });
         if (!searchStore.indexNames.contains("bookId")) searchStore.createIndex("bookId", "bookId", { unique: false });
       }
-      if (transaction && searchStore && store) {
-        const bookCursor = store.openCursor();
-        bookCursor.onsuccess = () => {
-          const cursor = bookCursor.result;
-          if (!cursor) return;
-          const book = cursor.value as StoredBook;
-          getSearchTrigrams(book).forEach((token) => {
-            searchStore.put({ token, bookId: book.id } satisfies SearchIndexEntry);
-          });
-          cursor.continue();
-        };
+      if (!database.objectStoreNames.contains(META_STORE_NAME)) {
+        database.createObjectStore(META_STORE_NAME, { keyPath: "key" });
       }
+      const metadata = transaction?.objectStore(META_STORE_NAME);
+      metadata?.put({ key: SEARCH_BACKFILL_KEY, status: "pending", lastId: null });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      resolve(request.result);
+      scheduleSearchIndexBackfill();
+    };
     request.onerror = () => reject(request.error ?? new Error("Не удалось открыть хранилище книг."));
     request.onblocked = () => reject(new Error("Хранилище занято другой вкладкой. Закройте другие вкладки приложения."));
   });
@@ -232,7 +336,7 @@ export const getStoredBooksPage = async (
   const normalizedQuery = options.query?.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ") ?? "";
   const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined;
   const sortBy = options.sortBy ?? "dateAdded";
-  if (Array.from(normalizedQuery).length >= 3) {
+  if (Array.from(normalizedQuery).length >= 3 && await isSearchIndexReady()) {
     return getIndexedSearchPage(safePage, safePageSize, normalizedQuery, options);
   }
 
