@@ -410,7 +410,7 @@ export default function HomePage() {
     const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
     setStorageMessage("Добавляем книгу с устройства…");
     try {
-      await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", format: isPdf ? "pdf" : isEpub ? "epub" : "txt", tags: [], bookFile: file });
+      await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
       setStorageMessage(`«${title}» добавлена в библиотеку. Выберите её на полке, чтобы читать.`);
     } catch (error) {
       setStorageMessage(error instanceof Error ? error.message : "Не удалось импортировать книгу.");
