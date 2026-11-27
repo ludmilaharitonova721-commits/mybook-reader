@@ -128,7 +128,8 @@ export default function HomePage() {
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [storageMessage, setStorageMessage] = useState("");
-  const [backupBusy, setBackupBusy] = useState(false);\n  const backupInputRef = useRef<HTMLInputElement>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const backupInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
