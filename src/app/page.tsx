@@ -122,29 +122,25 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
+    const createdObjectUrls: string[] = [];
+    const restoreBook = (book: StoredBook): BookData => {
+      const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
+      if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
+      return { ...book, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
+    };
 
     const restoreLibrary = async () => {
       try {
         if (activeSection !== "library") {
           const storedBooks = await getStoredBooks();
           if (cancelled) return;
-          const restored = storedBooks.map((book) => ({
-            ...book,
-            currentPage: book.currentPage,
-            dateAdded: new Date(book.dateAdded),
-            coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
-          }));
+          const restored = storedBooks.map(restoreBook);
           setBooks(restored.length > 0 ? restored : initialBooks);
           setCatalogTotal(restored.length || initialBooks.length);
         } else {
           const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
           if (cancelled) return;
-          const restored = result.books.map((book) => ({
-            ...book,
-            currentPage: book.currentPage,
-            dateAdded: new Date(book.dateAdded),
-            coverUrl: book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl,
-          }));
+          const restored = result.books.map(restoreBook);
           if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
@@ -164,7 +160,10 @@ export default function HomePage() {
     };
 
     void restoreLibrary();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      createdObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
   }, [activeSection, catalogPage, searchQuery, sortBy]);
 
   useEffect(() => {
