@@ -103,6 +103,7 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"dateAdded" | "title" | "author" | "progress">("dateAdded");
   const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [catalogTotal, setCatalogTotal] = useState(initialBooks.length);
   const [currentBook, setCurrentBook] = useState<BookData | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -164,7 +165,7 @@ export default function HomePage() {
       cancelled = true;
       createdObjectUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [activeSection, catalogPage, searchQuery, sortBy]);
+  }, [activeSection, catalogPage, catalogRefresh, searchQuery, sortBy]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -260,7 +261,24 @@ export default function HomePage() {
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
-    setBooks((previous) => [book, ...previous]);
+    await saveStoredBooks([{
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      genre: book.genre,
+      progress: book.progress,
+      currentPage: book.currentPage,
+      coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
+      coverBlob: book.coverBlob,
+      fileBlob: book.fileBlob,
+      fileFormat: book.fileFormat,
+      dateAdded: book.dateAdded.toISOString(),
+      content: book.content,
+      totalPages: book.totalPages,
+      chapters: book.chapters,
+    }]);
+    setCatalogPage(1);
+    setCatalogRefresh((value) => value + 1);
     setActiveSection("library");
     setIsBookAddDialogOpen(false);
   };
