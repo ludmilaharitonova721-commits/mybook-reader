@@ -58,21 +58,31 @@ export const getStoredBooks = async (): Promise<StoredBook[]> => {
   const database = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = database.transaction([STORE_NAME, FILE_STORE_NAME], "readonly");
-      const bookRequest = transaction.objectStore(STORE_NAME).getAll();
-      const fileRequest = transaction.objectStore(FILE_STORE_NAME).getAll();
-      let records: StoredBook[] = [];
-      let files: StoredBookFile[] = [];
-      bookRequest.onsuccess = () => { records = bookRequest.result as StoredBook[]; };
-      fileRequest.onsuccess = () => { files = fileRequest.result as StoredBookFile[]; };
-      bookRequest.onerror = () => reject(bookRequest.error ?? new Error("Не удалось прочитать библиотеку."));
-      fileRequest.onerror = () => reject(fileRequest.error ?? new Error("Не удалось прочитать файлы книг."));
-      transaction.oncomplete = () => {
-        const filesById = new Map(files.map((entry) => [entry.id, entry.blob]));
-        resolve(records.map((book) => ({ ...book, fileBlob: filesById.get(book.id) })));
-      };
+      const transaction = database.transaction(STORE_NAME, "readonly");
+      const request = transaction.objectStore(STORE_NAME).getAll();
+      request.onsuccess = () => resolve(request.result as StoredBook[]);
+      request.onerror = () => reject(request.error ?? new Error("Не удалось прочитать библиотеку."));
       transaction.onerror = () => reject(transaction.error ?? new Error("Чтение библиотеки завершилось ошибкой."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Чтение библиотеки прервано."));
+    });
+  } finally {
+    database.close();
+  }
+};
+
+export const getStoredBookFile = async (bookId: string): Promise<Blob | undefined> => {
+  const database = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(FILE_STORE_NAME, "readonly");
+      const request = transaction.objectStore(FILE_STORE_NAME).get(bookId);
+      request.onsuccess = () => {
+        const record = request.result as StoredBookFile | undefined;
+        resolve(record?.blob);
+      };
+      request.onerror = () => reject(request.error ?? new Error("Не удалось открыть файл книги."));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Чтение файла книги завершилось ошибкой."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Чтение файла книги прервано."));
     });
   } finally {
     database.close();
