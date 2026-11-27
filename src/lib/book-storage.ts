@@ -129,7 +129,7 @@ const getQueryTrigrams = (query: string): string[] => {
   for (let index = 0; index <= characters.length - 3; index += 1) {
     tokens.add(characters.slice(index, index + 3).join(""));
   }
-  return [...tokens];
+  return [...tokens].slice(0, 64);
 };
 
 const getIndexedSearchPage = async (
@@ -229,10 +229,10 @@ export const getStoredBooksPage = async (
   const safePage = Math.max(1, Math.floor(page));
   const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
   const offset = (safePage - 1) * safePageSize;
-  const normalizedQuery = options.query?.trim().toLocaleLowerCase() ?? "";
+  const normalizedQuery = options.query?.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ") ?? "";
   const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined;
   const sortBy = options.sortBy ?? "dateAdded";
-  if (normalizedQuery.length >= 3) {
+  if (Array.from(normalizedQuery).length >= 3) {
     return getIndexedSearchPage(safePage, safePageSize, normalizedQuery, options);
   }
 
@@ -281,9 +281,9 @@ export const getStoredBooksPage = async (
 
         const book = cursor.value as StoredBook;
         const matchesQuery = !normalizedQuery ||
-          book.title.toLocaleLowerCase().includes(normalizedQuery) ||
-          book.author.toLocaleLowerCase().includes(normalizedQuery) ||
-          book.genre.toLocaleLowerCase().includes(normalizedQuery);
+          book.title.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").includes(normalizedQuery) ||
+          book.author.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").includes(normalizedQuery) ||
+          book.genre.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").includes(normalizedQuery);
         const matchesProgress =
           (options.minProgress === undefined || book.progress >= options.minProgress) &&
           (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
