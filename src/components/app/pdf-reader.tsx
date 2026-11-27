@@ -87,7 +87,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
 
   useEffect(() => {
     let cancelled = false;
-    let renderTask: { cancel: () => void } | null = null;
+    let renderTask: ReturnType<PdfPage["render"]> | null = null;
 
     const renderPage = async () => {
       const document = documentRef.current;
@@ -111,7 +111,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         if (!context) throw new Error("Не удалось подготовить область отображения PDF.");
         const renderViewport = page.getViewport({ scale: scale * pixelRatio });
         renderTask = page.render({ canvasContext: context, viewport: renderViewport });
-        await (renderTask as { promise: Promise<void> }).promise;
+        await renderTask.promise;
       } catch (cause) {
         if (!cancelled && !(cause instanceof Error && cause.name === "RenderingCancelledException")) {
           setError(cause instanceof Error ? cause.message : "Не удалось отобразить страницу PDF.");
