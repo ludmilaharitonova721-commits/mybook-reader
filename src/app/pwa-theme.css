@@ -207,6 +207,9 @@ html:not(.dark) .library-theme, html:not(.dark) .audio-theme {
   --shadow-card: 0 14px 36px rgba(67, 52, 62, .08);
 }
 .library-theme, .audio-theme {
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
   background-image:
     radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .16), transparent 34rem),
     radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .12), transparent 32rem);
