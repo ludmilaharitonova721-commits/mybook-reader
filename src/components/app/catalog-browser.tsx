@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, Search, UserRound, Tags, FileText, Eye, Star, Upload, LockKeyhole, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Search, UserRound, Tags, FileText, Eye, Star, Upload, LockKeyhole } from "lucide-react";
 import { getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub } from "@/lib/epub-parser";
 
