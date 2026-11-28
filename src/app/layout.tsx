@@ -3,10 +3,13 @@ import './globals.css'
 import { LanguageProvider } from '@/contexts/language-context'
 import { PwaRegister } from '@/components/app/pwa-register'
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === 'production' ? '/mybook-reader' : '')
+const APP_ROOT = APP_BASE_PATH ? (APP_BASE_PATH.endsWith('/') ? APP_BASE_PATH : `${APP_BASE_PATH}/`) : '/'
+
 export const metadata = {
   title: 'My Book Reader',
   description: 'Личная библиотека и удобная читалка книг.',
-  manifest: './manifest.webmanifest',
+  manifest: `${APP_ROOT}manifest.webmanifest`,
   applicationName: 'My Book Reader',
   appleWebApp: {
     capable: true,
@@ -15,10 +18,10 @@ export const metadata = {
   },
   icons: {
     icon: [
-      { url: './icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: './icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: `${APP_ROOT}icon-192.png`, sizes: '192x192', type: 'image/png' },
+      { url: `${APP_ROOT}icon-512.png`, sizes: '512x512', type: 'image/png' },
     ],
-    apple: './apple-touch-icon.png',
+    apple: `${APP_ROOT}apple-touch-icon.png`,
   },
 }
 
