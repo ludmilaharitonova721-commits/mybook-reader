@@ -147,3 +147,72 @@ html:not(.dark) body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Lavender · mint · sage · walnut — My Book Reader library palette */
+:root, html.dark {
+  color-scheme: dark;
+  --color-background: #17151d;
+  --color-foreground: #f4f0f5;
+  --color-card: #211e29;
+  --color-card-foreground: #f4f0f5;
+  --color-popover: #292532;
+  --color-popover-foreground: #f4f0f5;
+  --color-primary: #b9a6d8;
+  --color-primary-foreground: #292236;
+  --color-secondary: #303b36;
+  --color-secondary-foreground: #d9e8df;
+  --color-muted: #292631;
+  --color-muted-foreground: #b7afbd;
+  --color-accent: #34463e;
+  --color-accent-foreground: #d9eee3;
+  --color-border: rgba(207, 190, 220, .18);
+  --color-input: #25212c;
+  --color-ring: #c2addf;
+  --color-sidebar: #1c1923;
+  --color-sidebar-foreground: #f4f0f5;
+  --color-sidebar-primary: #b9a6d8;
+  --color-sidebar-primary-foreground: #292236;
+  --color-sidebar-accent: #303b36;
+  --color-sidebar-accent-foreground: #d9e8df;
+  --surface-glass: rgba(33, 30, 41, .88);
+  --shadow-card: 0 14px 36px rgba(7, 5, 12, .25);
+}
+html:not(.dark) {
+  color-scheme: light;
+  --color-background: #f7f4f0;
+  --color-foreground: #39312f;
+  --color-card: #fffdfa;
+  --color-card-foreground: #39312f;
+  --color-popover: #fffdfa;
+  --color-popover-foreground: #39312f;
+  --color-primary: #806b9f;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e6eee8;
+  --color-secondary-foreground: #40564b;
+  --color-muted: #f0edf2;
+  --color-muted-foreground: #766e77;
+  --color-accent: #e0ebe3;
+  --color-accent-foreground: #40564b;
+  --color-border: #e5dfe5;
+  --color-input: #fffdfa;
+  --color-ring: #9a83b9;
+  --color-sidebar: #f0ecef;
+  --color-sidebar-foreground: #39312f;
+  --color-sidebar-primary: #806b9f;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #e2ebe4;
+  --color-sidebar-accent-foreground: #40564b;
+  --surface-glass: rgba(255, 253, 250, .9);
+  --shadow-card: 0 14px 36px rgba(67, 52, 62, .08);
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .16), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .12), transparent 32rem);
+}
+html:not(.dark) body {
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .14), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .13), transparent 32rem);
+}
