@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper } from "lucide-react";
+import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileBottomNavigationProps {
@@ -18,6 +18,7 @@ const items = [
   { id: "favorites", label: "Любимое", icon: Heart },
   { id: "search", label: "Поиск", icon: Search },
   { id: "publications", label: "Статьи", icon: Newspaper },
+  { id: "blog", label: "Блог", icon: NotebookPen },
   { id: "settings", label: "Ещё", icon: Settings },
 ];
 
@@ -33,12 +34,11 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
       <div className="mx-auto flex max-w-xl items-center justify-around">
         {items.map(({ id, label, icon: Icon }) => {
           const active = activeSection === id;
-
           return (
             <button
               key={id}
               type="button"
-              onClick={() => id === "publications" ? window.location.assign(`${APP_BASE_PATH}/list_publication`) : onSectionChange(id)}
+              onClick={() => ['publications', 'blog'].includes(id) ? window.location.assign(`${APP_BASE_PATH}/${id === "blog" ? "blog" : "list_publication"}/`) : onSectionChange(id)}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(
