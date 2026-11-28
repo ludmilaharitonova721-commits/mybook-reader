@@ -265,10 +265,10 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     return (
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-5xl">
-          <button type="button" onClick={() => setSelectedId(null)} className="mb-6 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"><ArrowLeft className="h-4 w-4" /> Назад к каталогу</button>
-          <div className="grid gap-7 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8 md:grid-cols-[220px_minmax(0,1fr)]">
-            <div className="mx-auto w-full max-w-[220px]"><div className="aspect-[3/4] overflow-hidden rounded-2xl bg-muted shadow-md">
-              {selected.coverUrl ? <img src={selected.coverUrl} alt={"Обложка «" + selected.title + "»"} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-muted-foreground"><BookOpen className="h-14 w-14" /></div>}
+          <button type="button" onClick={() => setSelectedId(null)} className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/90 px-4 py-2 text-sm font-medium shadow-sm transition hover:border-primary/40 hover:bg-muted"><ArrowLeft className="h-4 w-4" /> Назад к каталогу</button>
+          <div className="grid gap-7 overflow-hidden rounded-[2rem] border border-border bg-gradient-to-br from-[#f0eaf6] via-[#f8f6f1] to-[#e6efe8] p-5 shadow-[0_22px_60px_rgba(67,52,62,0.09)] dark:from-[#292433] dark:via-[#25232d] dark:to-[#26352e] sm:p-8 md:grid-cols-[240px_minmax(0,1fr)]">
+            <div className="mx-auto w-full max-w-[220px]"><div className="aspect-[3/4] overflow-hidden rounded-[1.35rem] border border-white/50 bg-white/60 p-2 shadow-xl shadow-[#554566]/15 dark:border-white/10 dark:bg-black/15">
+              {selected.coverUrl ? <img src={selected.coverUrl} alt={"Обложка «" + selected.title + "»"} className="h-full w-full rounded-xl object-contain" /> : <div className="flex h-full items-center justify-center text-muted-foreground"><BookOpen className="h-14 w-14" /></div>}
             </div></div>
             <div className="min-w-0">
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">{selected.isRemote ? "Общая библиотека" : "Моя библиотека"}</p>
@@ -276,14 +276,14 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
               <p className="mt-2 text-lg text-muted-foreground">{selected.author || "Автор не указан"}</p>
               <div className="mt-4 flex flex-wrap gap-2">{(selected.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).filter(Boolean).map((item) => <span key={item} className="rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground">{item}</span>)}</div>
               <p className="mt-5 text-sm leading-7 text-muted-foreground">{selected.description || (text ? text.slice(0, 420).replace(/\s+/g, " ") + (text.length > 420 ? "…" : "") : "Описание пока не добавлено.")}</p>
-              <button type="button" disabled={busy} onClick={() => void readBook(selected)} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-50"><BookOpen className="h-4 w-4" /> {busy ? "Подождите…" : selected.sourceUrl ? "Открыть источник" : "Читать книгу"}</button>
-              {selected.isRemote && <div className="mt-4 rounded-xl border border-border p-3">
+              <button type="button" disabled={busy} onClick={() => void readBook(selected)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition hover:-translate-y-0.5 hover:opacity-95 disabled:opacity-50"><BookOpen className="h-4 w-4" /> {busy ? "Подождите…" : selected.sourceUrl ? "Открыть источник" : "Читать книгу"}</button>
+              {selected.isRemote && <div className="mt-4 rounded-2xl border border-border/80 bg-card/65 p-4 backdrop-blur-sm">
                 <div className="flex flex-wrap items-center gap-2 text-sm"><Star className="h-4 w-4 text-amber-500" /><strong>{selected.rating ? selected.rating.toFixed(2) : "Пока без оценок"}</strong><span className="text-muted-foreground">· {selected.ratingCount || 0} оценок</span><Eye className="ml-2 h-4 w-4 text-muted-foreground" /><span className="text-muted-foreground">{formatNumber(selected.views || 0)} просмотров</span></div>
                 <div className="mt-3 flex items-center gap-2"><span className="text-xs text-muted-foreground">Ваша оценка:</span>{[1,2,3,4,5].map((value) => <button key={value} type="button" onClick={() => void rateBook(value)} aria-label={"Оценить на " + value} className="rounded p-1 hover:bg-muted"><Star className={"h-5 w-5 " + (myRating >= value ? "fill-amber-400 text-amber-500" : "text-muted-foreground")} /></button>)}</div>
               </div>}
             </div>
           </div>
-          <section className="mt-6 rounded-3xl border border-border bg-card p-5 sm:p-7">
+          <section className="mt-6 rounded-[1.75rem] border border-border bg-card/90 p-5 shadow-sm sm:p-7">
             <h2 className="mb-5 text-lg font-semibold">Сведения об издании</h2>
             <dl className="grid gap-x-8 sm:grid-cols-2">{details.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-b border-border/70 py-3 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-medium">{value}</dd></div>)}</dl>
             <div className="mt-5 flex flex-wrap gap-3 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><FileText className="h-3.5 w-3.5" /> Формат: {(selected.fileFormat || "не указан").toUpperCase()}</span>{selected.sizeBytes ? <span>Размер: {(selected.sizeBytes / 1024 / 1024).toFixed(1)} МБ</span> : null}</div>
