@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
+/* My Book Reader — shared PWA Studio-inspired design tokens */
 :root {
   color-scheme: dark;
   --color-background: #0b0a16;
@@ -15,8 +16,8 @@
   --color-muted: #211e36;
   --color-muted-foreground: #a29db8;
   --color-accent: #2a2444;
-  --color-accent-foreground: #d8ccff;
-  --color-border: rgba(190, 177, 255, .16);
+  --color-accent-foreground: #e3d9ff;
+  --color-border: rgba(190, 177, 255, .17);
   --color-input: #151326;
   --color-ring: #9b7bff;
   --color-sidebar: #0d0c19;
@@ -24,7 +25,9 @@
   --color-sidebar-primary: #9b7bff;
   --color-sidebar-primary-foreground: #ffffff;
   --color-sidebar-accent: #201b3a;
-  --color-sidebar-accent-foreground: #d8ccff;
+  --color-sidebar-accent-foreground: #e3d9ff;
+  --surface-glass: rgba(21, 19, 38, .82);
+  --shadow-card: 0 12px 34px rgba(3, 2, 12, .22);
 }
 
 html:not(.dark) {
@@ -52,38 +55,76 @@ html:not(.dark) {
   --color-sidebar-primary-foreground: #ffffff;
   --color-sidebar-accent: #eee9ff;
   --color-sidebar-accent-foreground: #55458a;
+  --surface-glass: rgba(255, 255, 255, .86);
+  --shadow-card: 0 12px 34px rgba(52, 39, 86, .08);
 }
 
-html.dark { color-scheme: dark; }
-html { min-height: 100%; background: var(--color-background); }
+html, body { min-height: 100%; }
+html { background: var(--color-background); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   min-width: 320px;
+  margin: 0;
+  overflow-x: hidden;
   background-color: var(--color-background);
   background-image:
-    radial-gradient(ellipse at 82% 0%, rgb(126 93 218 / 14%), transparent 34rem),
-    radial-gradient(ellipse at 0% 100%, rgb(42 112 173 / 9%), transparent 32rem);
+    radial-gradient(ellipse at 82% 0%, rgba(126, 93, 218, .14), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(42, 112, 173, .09), transparent 32rem);
   color: var(--color-foreground);
   font-family: 'DM Sans', system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3, h4, .font-display { font-family: 'Manrope', 'DM Sans', sans-serif; }
-::selection { background: #7652c8; color: #ffffff; }
+img, svg, video, canvas { max-width: 100%; }
+img { height: auto; }
+::selection { background: #7652c8; color: #fff; }
 :focus-visible { outline: 3px solid var(--color-ring); outline-offset: 3px; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
+button { transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease; }
 
-/* Re-map the previous warm palette to the PWA Studio violet/blue theme. */
-[class*="bg-[#eee9df]"], [class*="bg-[#f7f5ef]"] { background-color: var(--color-background) !important; }
-[class*="bg-[#f8f4ec]"], [class~="bg-white"], [class*="bg-white/"] { background-color: var(--color-card) !important; }
-[class*="bg-[#e5ded2]"], [class*="bg-[#edf1e8]"] { background-color: var(--color-muted) !important; }
-[class*="bg-[#dcd4c5]"], [class*="bg-[#e9eee4]"], [class*="bg-[#eee9ff]"] { background-color: var(--color-secondary) !important; }
-[class*="bg-[#435b4b]"], [class*="bg-[#52634b]"], [class*="bg-[#33463a]"] { background-color: var(--color-primary) !important; }
-[class*="text-[#332f28]"], [class*="text-[#292b25]"], [class*="text-[#30392d]"], [class*="text-[#4d493f]"] { color: var(--color-foreground) !important; }
-[class*="text-[#5e594f]"], [class*="text-[#625b50]"], [class*="text-[#766e61]"], [class*="text-[#68705f]"], [class*="text-[#65705d]"], [class*="text-[#857b6e]"] { color: var(--color-muted-foreground) !important; }
-[class*="text-[#435b4b]"], [class*="text-[#52634b]"], [class*="text-[#71816a]"], [class*="text-[#555b4b]"] { color: var(--color-primary) !important; }
-[class*="border-[#d7cbb9]"], [class*="border-[#e7e2d7]"], [class*="border-[#e4e0d6]"], [class*="border-[#e1ded4]"], [class*="border-[#e8e3d8]"], [class*="border-[#d9dfd0]"] { border-color: var(--color-border) !important; }
+/* Keep older page components visually consistent without changing their behavior. */
+[class*="bg-[#eee9df]"], [class*="bg-[#f7f5ef]"], [class*="bg-[#f7f5f2]"],
+[class*="bg-[#f4f0e8]"], [class*="bg-[#f1eee6]"] { background-color: var(--color-background) !important; }
+[class*="bg-[#f8f4ec]"], [class~="bg-white"], [class*="bg-white/"],
+[class*="bg-[#fff]"] { background-color: var(--color-card) !important; }
+[class*="bg-[#e5ded2]"], [class*="bg-[#edf1e8]"], [class*="bg-[#e9eee4]"],
+[class*="bg-[#eee9ff]"], [class*="bg-[#f1eef8]"] { background-color: var(--color-muted) !important; }
+[class*="bg-[#dcd4c5]"], [class*="bg-[#d2ddc9]"], [class*="bg-[#e8e1d5]"],
+[class*="bg-[#e9e4f2]"] { background-color: var(--color-secondary) !important; }
+[class*="bg-[#435b4b]"], [class*="bg-[#52634b]"], [class*="bg-[#33463a]"],
+[class*="bg-[#46533f]"], [class*="bg-[#405744]"], [class*="bg-[#64745b]"] {
+  background-color: var(--color-primary) !important;
+  color: var(--color-primary-foreground) !important;
+}
+[class*="text-[#332f28]"], [class*="text-[#292b25]"], [class*="text-[#30392d]"],
+[class*="text-[#4d493f]"], [class*="text-[#39342d]"], [class*="text-[#211d32]"] {
+  color: var(--color-foreground) !important;
+}
+[class*="text-[#5e594f]"], [class*="text-[#625b50]"], [class*="text-[#766e61]"],
+[class*="text-[#68705f]"], [class*="text-[#65705d]"], [class*="text-[#857b6e]"],
+[class*="text-[#747b6d]"], [class*="text-[#7c8374]"], [class*="text-[#858c7a]"],
+[class*="text-[#89907f]"], [class*="text-[#727766]"] {
+  color: var(--color-muted-foreground) !important;
+}
+[class*="text-[#435b4b]"], [class*="text-[#52634b]"], [class*="text-[#71816a]"],
+[class*="text-[#555b4b]"], [class*="text-[#596a51]"], [class*="text-[#46533f]"] {
+  color: var(--color-primary) !important;
+}
+[class*="border-[#d7cbb9]"], [class*="border-[#e7e2d7]"], [class*="border-[#e4e0d6]"],
+[class*="border-[#e1ded4]"], [class*="border-[#e8e3d8]"], [class*="border-[#d9dfd0]"],
+[class*="border-[#d2ddca]"], [class*="border-[#dfe4d9]"], [class*="border-[#eeeae2]"] {
+  border-color: var(--color-border) !important;
+}
 
+/* Shared surfaces and form controls */
+[class*="rounded-2xl"][class*="shadow"], [class*="rounded-3xl"][class*="shadow"],
+[class*="group"][class*="overflow-hidden"] {
+  border-color: var(--color-border);
+}
 input:not([type="color"]), textarea, select, [contenteditable="true"] {
   border-color: var(--color-border);
+  border-radius: .75rem;
 }
 html.dark input:not([type="color"]), html.dark textarea, html.dark select, html.dark [contenteditable="true"] {
   background-color: var(--color-input);
@@ -95,11 +136,13 @@ html.dark header { border-color: var(--color-border); }
 html.dark main { color: var(--color-foreground); }
 html:not(.dark) body {
   background-image:
-    radial-gradient(ellipse at 82% 0%, rgb(142 112 217 / 10%), transparent 34rem),
-    radial-gradient(ellipse at 0% 100%, rgb(101 183 255 / 8%), transparent 32rem);
+    radial-gradient(ellipse at 82% 0%, rgba(142, 112, 217, .10), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(101, 183, 255, .08), transparent 32rem);
 }
 @media (max-width: 767px) {
-  body { background-image: radial-gradient(ellipse at 80% 0%, rgb(126 93 218 / 9%), transparent 22rem); }
+  body { background-image: radial-gradient(ellipse at 80% 0%, rgba(126, 93, 218, .09), transparent 22rem); }
+  main { min-width: 0; }
+  button, a { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
