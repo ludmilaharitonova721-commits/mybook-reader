@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, AudioLines, CheckCircle2, FileAudio, LockKeyhole, Plus, UploadCloud } from "lucide-react";
+import { ArrowLeft, AudioLines, CheckCircle2, Eye, EyeOff, FileAudio, LockKeyhole, Plus, UploadCloud } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 
 const API = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
@@ -13,6 +13,7 @@ const genres = ["Аудиоспектакли","Бизнес","Биографи�
 export default function AudiobooksAdminPage() {
   const [token,setToken] = useState("");
   const [password,setPassword] = useState("");
+  const [showPassword,setShowPassword] = useState(false);
   const [notice,setNotice] = useState("");
   const [busy,setBusy] = useState(false);
   const [bookId,setBookId] = useState("");
@@ -61,7 +62,7 @@ export default function AudiobooksAdminPage() {
   return <main className="min-h-screen px-4 pb-16 pt-5 text-foreground sm:px-7"><div className="mx-auto max-w-3xl">
     <header className="mb-8 flex items-center justify-between"><Link href={BASE+"/audiobooks/"} className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4"/> Каталог аудиокниг</Link><ThemeToggle/></header>
     <div className="rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8"><div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><AudioLines className="h-6 w-6"/></div><div><p className="text-xs font-semibold uppercase tracking-widest text-primary">My Book Reader</p><h1 className="text-2xl font-semibold">Управление аудиокнигами</h1></div></div>
-      {!token ? <form onSubmit={login} className="mt-7 space-y-4"><p className="text-sm text-muted-foreground">Войдите с тем же паролем владельца, который используется для авторского раздела.</p><label className="block text-sm font-medium">Пароль владельца<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"/></label><button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"><LockKeyhole className="h-4 w-4"/>{busy?"Входим…":"Войти"}</button></form> :
+      {!token ? <form onSubmit={login} className="mt-7 space-y-4"><p className="text-sm text-muted-foreground">Войдите с тем же паролем владельца, который используется для авторского раздела.</p><label className="block text-sm font-medium">Пароль владельца<div className="relative mt-2"><input type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required className="w-full rounded-xl border border-border bg-background px-4 py-3 pr-12"/><button type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} aria-pressed={showPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{showPassword ? <EyeOff className="h-5 w-5"/> : <Eye className="h-5 w-5"/>}</button></div></label><button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60"><LockKeyhole className="h-4 w-4"/>{busy?"Входим…":"Войти"}</button></form> :
       <div className="mt-7 space-y-6">
         {!saved ? <form onSubmit={createBook} className="space-y-4"><h2 className="text-lg font-semibold">1. Карточка произведения</h2>
           <label className="block text-sm">Название<input value={title} onChange={e=>setTitle(e.target.value)} required maxLength={200} className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-3"/></label>

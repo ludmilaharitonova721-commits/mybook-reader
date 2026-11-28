@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, EyeOff, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 
 type Publication = {
@@ -96,6 +96,7 @@ export default function PublicationsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [ready, setReady] = useState(false);
   const [activeCategory, setActiveCategory] = useState("Все материалы");
   const [query, setQuery] = useState("");
@@ -371,7 +372,7 @@ export default function PublicationsPage() {
         )}
 
         {notice && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-[#33463a] px-4 py-3 text-sm text-white shadow-xl">{notice}</div>}
-        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#242b25]/60 p-4 backdrop-blur-sm"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-5 shadow-xl"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Вход автора</h2><button type="button" onClick={() => setLoginOpen(false)} aria-label="Закрыть"><X className="h-5 w-5" /></button></div><label className="block text-sm">Пароль администратора<input type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required className="mt-2 w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3" /></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-lg border border-[#d7cbb9] px-3 py-2">Отмена</button><button type="submit" className="flex-1 rounded-lg bg-[#435b4b] px-3 py-2 font-semibold text-white">Войти</button></div></form></div>}
+        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#242b25]/60 p-4 backdrop-blur-sm"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-5 shadow-xl"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Вход автора</h2><button type="button" onClick={() => setLoginOpen(false)} aria-label="Закрыть"><X className="h-5 w-5" /></button></div><label className="block text-sm">Пароль администратора<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required className="w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} aria-label={showAdminPassword ? "Скрыть пароль" : "Показать пароль"} aria-pressed={showAdminPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-[#71816a] hover:text-[#435b4b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#71816a]">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-lg border border-[#d7cbb9] px-3 py-2">Отмена</button><button type="submit" className="flex-1 rounded-lg bg-[#435b4b] px-3 py-2 font-semibold text-white">Войти</button></div></form></div>}
         {editorOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#242b25]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5">
           <section className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-[1.75rem] bg-[#f8f4ec] p-5 shadow-2xl sm:rounded-[1.75rem] sm:p-7">
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#71816a]">Редактор</p><h2 className="mt-1 text-2xl font-semibold text-[#332f28]">{editingId ? "Изменить публикацию" : "Новая публикация"}</h2></div><button onClick={() => setEditorOpen(false)} aria-label="Закрыть" className="rounded-full p-2 hover:bg-[#e5ded2]"><X className="h-5 w-5" /></button></div>
