@@ -207,7 +207,7 @@ export default {
         })) }, 200, { ...cors, "cache-control": "public, max-age=60" });
       }
 
-      const audioBookMatch = path.match(/^\\/api\\/audiobooks\\/([A-Za-z0-9_-]{1,100})$/);
+      const audioBookMatch = path.match(/^\/api\/audiobooks\/([A-Za-z0-9_-]{1,100})$/);
       if (request.method === "GET" && audioBookMatch) {
         const book = await env.DB.prepare(
           "SELECT * FROM audiobooks WHERE id=? AND published=1 AND rights_confirmed=1"
@@ -236,7 +236,7 @@ export default {
         const title = cleanString(body?.title, 200);
         if (!title || body?.rightsConfirmed !== true) return json({ error: "TITLE_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 400, cors);
         const coverUrl = cleanString(body?.coverUrl, 2048);
-        if (coverUrl && !/^https:\\/\\//i.test(coverUrl)) return json({ error: "COVER_URL_MUST_BE_HTTPS" }, 400, cors);
+        if (coverUrl && !/^https:\/\//i.test(coverUrl)) return json({ error: "COVER_URL_MUST_BE_HTTPS" }, 400, cors);
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
         const published = 0;
@@ -263,7 +263,7 @@ export default {
         return json({ ok: true, published: body.published }, 200, cors);
       }
 
-      const audioChapterMatch = path.match(/^\\/api\\/admin\\/audiobooks\\/([A-Za-z0-9_-]{1,100})\\/chapters$/);
+      const audioChapterMatch = path.match(/^\/api\/admin\/audiobooks\/([A-Za-z0-9_-]{1,100})\/chapters$/);
       if (request.method === "POST" && audioChapterMatch) {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
         const bookId = audioChapterMatch[1];
@@ -322,7 +322,7 @@ export default {
         return json({ ok: true, id: chapterId, title, chapterNumber }, 201, cors);
       }
 
-      const audioStreamMatch = path.match(/^\\/api\\/audio\\/([A-Za-z0-9_-]{1,100})\\/([A-Za-z0-9_-]{1,100})$/);
+      const audioStreamMatch = path.match(/^\/api\/audio\/([A-Za-z0-9_-]{1,100})\/([A-Za-z0-9_-]{1,100})$/);
       if (request.method === "GET" && audioStreamMatch) {
         if (!env.AUDIO_BUCKET) return json({ error: "R2_AUDIO_BUCKET_NOT_CONFIGURED" }, 503, cors);
         const row = await env.DB.prepare(
