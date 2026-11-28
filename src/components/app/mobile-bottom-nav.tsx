@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, Headphones } from "lucide-react";
+import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, Headphones, Users, BookText, Tags } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileBottomNavigationProps {
@@ -13,6 +13,9 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 
 const items = [
   { id: "library", label: "Библиотека", icon: Library },
+  { id: "authors", label: "Авторы", icon: Users },
+  { id: "titles", label: "Книги", icon: BookText },
+  { id: "genres", label: "Жанры", icon: Tags },
   { id: "reading", label: "Читаю", icon: BookOpen },
   { id: "collections", label: "Подборки", icon: Bookmark },
   { id: "favorites", label: "Любимое", icon: Heart },
