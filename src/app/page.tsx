@@ -141,6 +141,7 @@ export default function HomePage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
+  const progressSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
@@ -293,9 +294,14 @@ export default function HomePage() {
       if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books) || parsed.books.length > 5000) {
         throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
       }
+      const backupIds = new Set<string>();
       const restored: StoredBook[] = parsed.books.map((book) => {
-        if (typeof book.id !== "string" || !book.id.trim() || typeof book.title !== "string" || !book.title.trim() || typeof book.author !== "string" || typeof book.genre !== "string" || typeof book.progress !== "number" || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100 || typeof book.dateAdded !== "string" || Number.isNaN(Date.parse(book.dateAdded))) {
-          throw new Error("В резервной копии обнаружена запись книги с некорректными данными.");
+        if (!book || typeof book !== "object" || typeof book.id !== "string" || !book.id.trim() || backupIds.has(book.id) || typeof book.title !== "string" || !book.title.trim() || typeof book.author !== "string" || typeof book.genre !== "string" || typeof book.progress !== "number" || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100 || typeof book.dateAdded !== "string" || Number.isNaN(Date.parse(book.dateAdded))) {
+          throw new Error("В резервной копии обнаружена запись книги с некорректными или повторяющимися данными.");
+        }
+        backupIds.add(book.id);
+        if (book.fileFormat !== undefined && !["txt", "epub", "pdf"].includes(book.fileFormat)) {
+          throw new Error("Резервная копия содержит неподдерживаемый формат книги.");
         }
         for (const encoded of [book.coverBlobBase64, book.fileBlobBase64]) {
           if (encoded !== undefined && (typeof encoded !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))) {
@@ -303,14 +309,15 @@ export default function HomePage() {
           }
         }
         const { coverBlobBase64, coverBlobType, fileBlobBase64, fileBlobType, ...metadata } = book;
-        const safeCoverType = coverBlobType?.startsWith("image/") ? coverBlobType : "";
+        const safeCoverType = typeof coverBlobType === "string" && /^image\/[a-z0-9.+-]+$/i.test(coverBlobType) ? coverBlobType : "application/octet-stream";
+        const safeFileType = typeof fileBlobType === "string" && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(fileBlobType) ? fileBlobType : "application/octet-stream";
         return {
           ...metadata,
           coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, safeCoverType) : undefined,
-          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
+          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, safeFileType) : undefined,
         };
       });
-      await saveStoredBooks(restored);
+      await saveStoredBooks(restored, { deleteFileIds: restored.filter((book) => !book.fileBlob).map((book) => book.id) });
       setCatalogPage(1);
       setCatalogRefresh((value) => value + 1);
       setActiveSection("library");
@@ -354,8 +361,13 @@ export default function HomePage() {
       }
     }
 
-    setCurrentBook(bookToOpen);
-    setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+    const safeTotalPages = Number.isSafeInteger(book.totalPages) && (book.totalPages ?? 0) > 0 ? book.totalPages! : 1;
+    const savedPage = Number.isSafeInteger(book.currentPage) && (book.currentPage ?? 0) >= 1
+      ? book.currentPage!
+      : Math.ceil(safeTotalPages * (Number.isFinite(book.progress) ? Math.min(100, Math.max(0, book.progress)) : 0) / 100);
+    const safePage = Math.min(safeTotalPages, Math.max(1, savedPage));
+    setCurrentBook({ ...bookToOpen, currentPage: safePage, totalPages: safeTotalPages, progress: Math.min(100, Math.round((safePage / safeTotalPages) * 100)) });
+    setCurrentPage(safePage);
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
@@ -468,6 +480,30 @@ export default function HomePage() {
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
   const pageDescription = activeSection === "reading" ? "Продолжите чтение с того места, где остановились" : activeSection === "favorites" ? "Книги, к которым хочется возвращаться" : "Ваша личная коллекция историй и идей";
 
+  const persistBookProgress = (book: BookData, page: number, totalPages = book.totalPages ?? 1) => {
+    const safeTotalPages = Number.isSafeInteger(totalPages) && totalPages > 0 ? totalPages : 1;
+    const safePage = Math.min(safeTotalPages, Math.max(1, Number.isSafeInteger(page) ? page : 1));
+    const progress = Math.min(100, Math.round((safePage / safeTotalPages) * 100));
+    const updatedBook = { ...book, currentPage: safePage, totalPages: safeTotalPages, progress };
+
+    setCurrentPage(safePage);
+    setCurrentBook((previous) => previous?.id === book.id ? updatedBook : previous);
+    setBooks((previous) => previous.map((item) => item.id === book.id ? updatedBook : item));
+
+    const { fileBlob: _fileBlob, ...bookMetadata } = updatedBook;
+    const record: StoredBook = {
+      ...bookMetadata,
+      coverUrl: updatedBook.coverUrl?.startsWith("blob:") ? undefined : updatedBook.coverUrl,
+      dateAdded: updatedBook.dateAdded.toISOString(),
+    };
+    progressSaveQueueRef.current = progressSaveQueueRef.current
+      .catch(() => undefined)
+      .then(() => saveStoredBooks([record]))
+      .catch((error: unknown) => {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить прогресс чтения.");
+      });
+  };
+
   const renderContent = () => {
     if (currentBook) {
       if (currentBook.fileFormat === "pdf" && currentBook.fileBlob) {
@@ -478,17 +514,8 @@ export default function HomePage() {
             author={currentBook.author}
             currentPage={currentPage}
             onBack={() => setCurrentBook(null)}
-            onPageChange={(page) => {
-              setCurrentPage(page);
-              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-              setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-            }}
-            onPageCount={(count) => {
-              setCurrentPage((page) => Math.min(Math.max(1, page), count));
-              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, totalPages: count, currentPage: Math.min(Math.max(1, book.currentPage ?? 1), count) } : book));
-              setCurrentBook((previous) => previous ? { ...previous, totalPages: count, currentPage: Math.min(Math.max(1, previous.currentPage ?? 1), count) } : previous);
-            }}
+            onPageChange={(page) => persistBookProgress(currentBook, page)}
+            onPageCount={(count) => persistBookProgress(currentBook, Math.min(currentPage, count), count)}
           />
         );
       }
@@ -514,22 +541,12 @@ export default function HomePage() {
           speechText={completeSpeechText}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
-          onChapterSelect={(page) => {
-            setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-          }}
+          onChapterSelect={(page) => persistBookProgress(currentBook, page)}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
           initialSettings={{ ...readingSettings, theme: isDarkMode ? "dark" : "light" }}
           onBack={() => setCurrentBook(null)}
-          onPageChange={(page) => {
-            setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-          }}
+          onPageChange={(page) => persistBookProgress(currentBook, page)}
         />
       );
     }
@@ -548,7 +565,7 @@ export default function HomePage() {
               <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
               <p className="mb-4 text-sm text-muted-foreground">Выберите удобный режим оформления. Светлая и тёмная темы доступны в меню приложения и сохраняют ваш выбор на этом устройстве.</p>
               <div className="flex flex-wrap gap-3" aria-label="Палитра приложения">
-                {[["Орех","#76543a"],["Шалфей","#71816a"],["Лесная зелень","#435b4b"],["Лён","#eee8dc"],["Тёплый камень","#d7cbb9"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
+                {[["Лаванда","#806b9f"],["Мята","#a8d0b6"],["Шалфей","#718b7b"],["Орех","#765b45"],["Тёплый фарфор","#f7f4f0"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs text-foreground"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
               </div>
             </section>
                         <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
@@ -616,11 +633,11 @@ export default function HomePage() {
     }
 
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 pt-20 sm:p-6 sm:pt-8 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#33463a] via-[#52634f] to-[#796047] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
-            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c5b18c]/25 blur-3xl" />
-            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a4b79a]/15 blur-2xl" />
+          <section className="relative mb-8 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#625775] via-[#657c70] to-[#765b45] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b7e2]/25 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a8d0b6]/20 blur-2xl" />
             <div className="relative z-10 max-w-2xl">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#e6eadf] backdrop-blur">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
@@ -644,9 +661,9 @@ export default function HomePage() {
               </div>
             </div>
             <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
             </div>
           </section>
 
@@ -691,7 +708,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="library-theme min-h-screen bg-background text-foreground">
       <div className="flex h-[100dvh] overflow-hidden">
         {!currentBook && (
           <div className="hidden h-full shrink-0 md:block">

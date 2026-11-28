@@ -34,6 +34,14 @@ interface BookGridProps {
 
 const PAGE_SIZE = 24;
 
+const getSafeProgress = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+
+const getSafeDate = (value: string) => {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+};
+
 export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
   const [imageLoadStates, setImageLoadStates] = useState<Record<string, 'loading' | 'loaded' | 'error'>>({});
   const [currentCatalogPage, setCurrentCatalogPage] = useState(1);
@@ -49,8 +57,8 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
       switch (sortBy) {
         case 'title': return String(a.title ?? "").localeCompare(String(b.title ?? ""));
         case 'author': return String(a.author ?? "").localeCompare(String(b.author ?? ""));
-        case 'progress': return b.progress - a.progress;
-        default: return new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();
+        case 'progress': return getSafeProgress(b.progress) - getSafeProgress(a.progress);
+        default: return getSafeDate(b.dateAdded) - getSafeDate(a.dateAdded);
       }
     });
   }, [books, searchQuery, sortBy]);
@@ -67,7 +75,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
   }, [books, filteredAndSortedBooks, isExternallyPaginated, safeCatalogPage]);
 
   const CircularProgress = ({ progress }: { progress: number }) => {
-    const safeProgress = Math.max(0, Math.min(100, progress));
+    const safeProgress = getSafeProgress(progress);
     const radius = 20;
     const circumference = 2 * Math.PI * radius;
     return <div className="relative w-12 h-12"><svg className="w-12 h-12 transform -rotate-90" viewBox="0 0 50 50"><circle cx="25" cy="25" r={radius} stroke="currentColor" strokeWidth="3" fill="transparent" className="text-muted/20" /><circle cx="25" cy="25" r={radius} stroke="currentColor" strokeWidth="3" fill="transparent" strokeDasharray={circumference} strokeDashoffset={circumference - (safeProgress / 100) * circumference} className="text-primary transition-all duration-500 ease-in-out" strokeLinecap="round" /></svg><div className="absolute inset-0 flex items-center justify-center"><span className="text-xs font-medium text-foreground">{safeProgress}%</span></div></div>;
@@ -91,7 +99,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
             {visibleBooks.map((book) => (
-              <Card key={book.id} className="group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1"><CardContent className="p-0"><div className="relative aspect-[3/4] bg-[#eee9df] overflow-hidden">
+              <Card key={book.id} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl"><CardContent className="p-0"><div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#eee8f4] via-[#f7f4ee] to-[#e4eee7] dark:from-[#30283a] dark:via-[#292532] dark:to-[#29372f]">
                 {book.coverUrl && imageLoadStates[book.id] !== 'error' ? (
                   <img
                     src={book.coverUrl}
@@ -114,12 +122,12 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
                   aria-label={`Открыть книгу «${book.title}»`}
                   className="absolute inset-0 z-10 rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 />
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#292236]/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                   <Button size="sm" onClick={() => onBookRead(book)}><BookOpen className="h-4 w-4 mr-1" />Читать</Button>
                   <Button size="sm" variant="secondary" onClick={() => onBookDetails(book)}><Info className="h-4 w-4 mr-1" />Детали</Button>
                 </div>
                 <div className="absolute top-3 right-3"><CircularProgress progress={book.progress} /></div>
-              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div></div></CardContent></Card>
+              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{getSafeProgress(book.progress)}%</span></div><Progress value={getSafeProgress(book.progress)} className="h-2" /></div></div></CardContent></Card>
             ))}
           </div>
           {totalCatalogPages > 1 && (

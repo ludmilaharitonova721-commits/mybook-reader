@@ -70,7 +70,7 @@ export default function SidebarNavigation({
         </div>
       )}
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav aria-label="Основная навигация" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-2 [scrollbar-width:thin]">
         {navigationItems.map((item) => {
           const isActive = activeSection === item.id
           const Icon = item.icon
@@ -78,6 +78,7 @@ export default function SidebarNavigation({
             <Button
               key={item.id}
               variant="ghost"
+              aria-current={isActive ? "page" : undefined}
               className={cn(
                 "w-full justify-start h-11 px-3 text-sm font-medium transition-all duration-200",
                 "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
