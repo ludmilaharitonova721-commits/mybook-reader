@@ -1,4 +1,4 @@
-name: Audiobooks API checks
+name: Reader API checks
 
 on:
   pull_request:
@@ -35,5 +35,6 @@ jobs:
           from pathlib import Path
           db = sqlite3.connect(":memory:")
           db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
-          print("Audiobook migration SQL is valid.")
+          db.executescript(Path("cloudflare/migrations/0003_shared_library.sql").read_text())
+          print("Audiobook and shared library migration SQL is valid.")
           PY
