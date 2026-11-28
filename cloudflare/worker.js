@@ -203,7 +203,7 @@ export default {
         const letter = cleanString(url.searchParams.get("letter"), 2).toLocaleUpperCase("ru");
         const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
         const rows = await env.DB.prepare(
-          "SELECT id,title,author,genre,description,publisher,publication_year,isbn,page_count,language,word_count,char_count,reading_minutes,cover_url,source_url,file_format,size_bytes,created_at,views,rating_sum,rating_count FROM library_books WHERE published=1 ORDER BY created_at DESC LIMIT 500"
+          "SELECT id,title,author,genre,description,publisher,publication_year,isbn,page_count,language,word_count,char_count,reading_minutes,cover_url,source_url,file_format,size_bytes,created_at,views,rating_sum,rating_count FROM library_books WHERE published=1 AND rights_confirmed=1 ORDER BY created_at DESC LIMIT 500"
         ).all();
         const items = (rows.results || []).filter((row) => {
           const haystack = (row.title + " " + row.author + " " + row.genre).toLocaleLowerCase("ru");
@@ -303,8 +303,9 @@ export default {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
         const body = await readJson(request);
         if (typeof body?.published !== "boolean") return json({ error: "PUBLISHED_FLAG_REQUIRED" }, 400, cors);
-        const existing = await env.DB.prepare("SELECT id,object_key,text_content,source_url FROM library_books WHERE id=?").bind(adminBookMatch[1]).first();
+        const existing = await env.DB.prepare("SELECT id,object_key,text_content,source_url,rights_confirmed FROM library_books WHERE id=?").bind(adminBookMatch[1]).first();
         if (!existing) return json({ error: "BOOK_NOT_FOUND" }, 404, cors);
+        if (body.published && Number(existing.rights_confirmed) !== 1) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
         if (body.published && !existing.object_key && !existing.text_content && !existing.source_url) return json({ error: "BOOK_SOURCE_REQUIRED" }, 400, cors);
         await env.DB.prepare("UPDATE library_books SET published=?,updated_at=? WHERE id=?").bind(body.published ? 1 : 0, new Date().toISOString(), adminBookMatch[1]).run();
         return json({ ok: true, published: body.published }, 200, cors);
