@@ -63,7 +63,7 @@ const sanitizeArticle = (html: string) => {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
   const allowed = ["P","BR","H2","H3","BLOCKQUOTE","UL","OL","LI","STRONG","B","EM","I","U","A","IMG","FIGURE","FIGCAPTION","IFRAME","HR","SPAN"];
-  const safeUrl = (value: string) => value.startsWith("https://") || value.startsWith("http://") || /^data:image\\/(?:png|jpe?g|webp);base64,/i.test(value);
+  const safeUrl = (value: string) => value.startsWith("https://") || value.startsWith("http://") || /^data:image\/(?:png|jpe?g|webp);base64,/i.test(value);
   const visit = (parent: HTMLElement) => {
     [...parent.children].forEach((el) => {
       if (!allowed.includes(el.tagName)) { el.replaceWith(...el.childNodes); return; }
@@ -155,7 +155,7 @@ export default function PublicationsPage() {
     catch { setNotice("Хранилище устройства заполнено. Экспортируйте важные тексты и освободите место."); }
   }, [items, ready]);
 
-  const published = useMemo(() => serverItems.length ? serverItems : items.filter((item) => item.status === "published" || item.published), [serverItems, items]);
+  const published = useMemo(() => apiAvailable ? serverItems : items.filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
   const allAdminItems = useMemo(() => [...serverItems, ...items.filter((item) => !serverItems.some((remote) => remote.id === item.id))], [serverItems, items]);
   const viewItems = useMemo(() => isAdmin ? (activeView === "pending" ? allAdminItems.filter((item) => item.status === "pending") : activeView === "mine" ? allAdminItems.filter((item) => item.author === "Lina Winter") : activeView === "all" ? allAdminItems : allAdminItems.filter((item) => item.status === "published" || item.published)) : (apiAvailable ? serverItems : published), [isAdmin, allAdminItems, activeView, apiAvailable, serverItems, published]);
   const visible = useMemo(() => {
@@ -305,8 +305,7 @@ export default function PublicationsPage() {
               <div className="prose prose-stone mt-8 max-w-none text-base leading-8 [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-7 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content.includes("<") ? selected.content : "<p>" + selected.content.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>") }} />
               <div className="mt-10 flex flex-wrap gap-2 border-t border-[#d7cbb9] pt-5">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><Share2 className="h-4 w-4" /> Поделиться</button>
-                <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button>
-                <button onClick={() => removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Удалить</button>
+                {isAdmin && <><button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button><button onClick={() => void removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Удалить</button></>}
               </div>
             </div>
           </article>
