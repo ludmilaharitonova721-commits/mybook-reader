@@ -618,9 +618,9 @@ export default function HomePage() {
     return (
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#33463a] via-[#52634f] to-[#796047] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
-            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c5b18c]/25 blur-3xl" />
-            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a4b79a]/15 blur-2xl" />
+          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#625775] via-[#657c70] to-[#765b45] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b7e2]/25 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a8d0b6]/20 blur-2xl" />
             <div className="relative z-10 max-w-2xl">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#e6eadf] backdrop-blur">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
