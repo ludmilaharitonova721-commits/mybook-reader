@@ -111,7 +111,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
 
   const genres = useMemo(() => [...new Set(books.flatMap((book) => (book.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "ru")), [books]);
   const matchingBooks = useMemo(() => books.filter((book) => {
-    const text = [book.title, book.author, book.genre].join(" ").toLocaleLowerCase("ru");
+    const text = [book.title, book.author, book.genre, book.description, book.publisher, book.isbn, book.language, book.publicationYear?.toString()].filter(Boolean).join(" ").toLocaleLowerCase("ru");
     if (query.trim() && !text.includes(query.trim().toLocaleLowerCase("ru"))) return false;
     if (genre && !(book.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).includes(genre)) return false;
     if (letter) {
