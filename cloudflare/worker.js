@@ -1,5 +1,5 @@
 const ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
-const MAX_BODY = 700_000;
+const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
 const json = (data, status = 200, headers = {}) =>
@@ -88,7 +88,8 @@ function validatePublication(input) {
   const content = cleanString(input?.content, 500_000);
   if (!title || !content.replace(/<[^>]*>/g, "").trim()) throw new Error("TITLE_AND_CONTENT_REQUIRED");
   const coverUrl = cleanString(input?.coverUrl, 2048);
-  if (coverUrl && !/^https:\/\//i.test(coverUrl)) throw new Error("COVER_MUST_BE_HTTPS_URL");
+  if (coverUrl && !/^https:\/\//i.test(coverUrl) && !/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(coverUrl)) throw new Error("COVER_MUST_BE_HTTPS_URL");
+  if (coverUrl.startsWith("data:") && coverUrl.length > 245_000) throw new Error("COVER_TOO_LARGE");
   return {
     title, excerpt: cleanString(input?.excerpt, 320),
     content, category: cleanString(input?.category, 80, "Статьи") || "Статьи",
@@ -197,7 +198,7 @@ export default {
       const message = error instanceof Error ? error.message : "INTERNAL_ERROR";
       if (message === "BODY_TOO_LARGE") return json({ error: message }, 413, cors);
       if (message === "INVALID_JSON") return json({ error: message }, 400, cors);
-      if (message === "TITLE_AND_CONTENT_REQUIRED" || message === "COVER_MUST_BE_HTTPS_URL") return json({ error: message }, 400, cors);
+      if (message === "TITLE_AND_CONTENT_REQUIRED" || message === "COVER_MUST_BE_HTTPS_URL" || message === "COVER_TOO_LARGE") return json({ error: message }, 400, cors);
       console.error("API error", message);
       return json({ error: "INTERNAL_ERROR" }, 500, cors);
     }
