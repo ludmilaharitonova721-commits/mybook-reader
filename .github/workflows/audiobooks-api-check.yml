@@ -1,0 +1,39 @@
+name: Audiobooks API checks
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/worker.js"
+      - "cloudflare/migrations/**"
+      - "wrangler.toml"
+      - ".github/workflows/audiobooks-api-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/worker.js"
+      - "cloudflare/migrations/**"
+      - "wrangler.toml"
+      - ".github/workflows/audiobooks-api-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Worker JavaScript syntax
+        run: node --check cloudflare/worker.js
+      - name: Validate D1 migration SQL
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(":memory:")
+          db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
+          print("Audiobook migration SQL is valid.")
+          PY

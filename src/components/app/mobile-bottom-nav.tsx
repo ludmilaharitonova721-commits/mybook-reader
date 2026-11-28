@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen } from "lucide-react";
+import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, Headphones } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileBottomNavigationProps {
@@ -19,6 +19,7 @@ const items = [
   { id: "search", label: "Поиск", icon: Search },
   { id: "publications", label: "Статьи", icon: Newspaper },
   { id: "blog", label: "Блог", icon: NotebookPen },
+  { id: "audiobooks", label: "Аудио", icon: Headphones },
   { id: "settings", label: "Ещё", icon: Settings },
 ];
 
@@ -38,7 +39,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
             <button
               key={id}
               type="button"
-              onClick={() => ['publications', 'blog'].includes(id) ? window.location.assign(`${APP_BASE_PATH}/${id === "blog" ? "blog" : "list_publication"}/`) : onSectionChange(id)}
+              onClick={() => ['publications', 'blog', 'audiobooks'].includes(id) ? window.location.assign(`${APP_BASE_PATH}/${id === "blog" ? "blog" : id === "audiobooks" ? "audiobooks" : "list_publication"}/`) : onSectionChange(id)}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(

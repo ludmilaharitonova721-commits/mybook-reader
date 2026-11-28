@@ -194,6 +194,165 @@ export default {
         return json({ ok: true }, 200, cors);
       }
 
+
+      if (request.method === "GET" && path === "/api/audiobooks") {
+        const rows = await env.DB.prepare(
+          "SELECT b.id,b.title,b.description,b.genre,b.author,b.narrator,b.cover_url,b.created_at,b.updated_at,b.views,COUNT(c.id) AS chapter_count,COALESCE(SUM(c.duration_seconds),0) AS duration_seconds FROM audiobooks b LEFT JOIN audiobook_chapters c ON c.audiobook_id=b.id WHERE b.published=1 AND b.rights_confirmed=1 GROUP BY b.id ORDER BY b.created_at DESC LIMIT 200"
+        ).all();
+        return json({ items: (rows.results || []).map((row) => ({
+          id: row.id, title: row.title, description: row.description, genre: row.genre,
+          author: row.author, narrator: row.narrator, coverUrl: row.cover_url,
+          createdAt: row.created_at, views: Number(row.views || 0),
+          chapterCount: Number(row.chapter_count || 0), durationSeconds: Number(row.duration_seconds || 0),
+        })) }, 200, { ...cors, "cache-control": "public, max-age=60" });
+      }
+
+      const audioBookMatch = path.match(/^\/api\/audiobooks\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "GET" && audioBookMatch) {
+        const book = await env.DB.prepare(
+          "SELECT * FROM audiobooks WHERE id=? AND published=1 AND rights_confirmed=1"
+        ).bind(audioBookMatch[1]).first();
+        if (!book) return json({ error: "NOT_FOUND" }, 404, cors);
+        const chapters = await env.DB.prepare(
+          "SELECT id,chapter_number,title,external_url,object_key,duration_seconds FROM audiobook_chapters WHERE audiobook_id=? ORDER BY chapter_number ASC"
+        ).bind(audioBookMatch[1]).all();
+        await env.DB.prepare("UPDATE audiobooks SET views=views+1 WHERE id=?").bind(audioBookMatch[1]).run();
+        return json({ item: {
+          id: book.id, title: book.title, description: book.description, genre: book.genre,
+          author: book.author, narrator: book.narrator, coverUrl: book.cover_url,
+          createdAt: book.created_at, views: Number(book.views || 0) + 1,
+          chapters: (chapters.results || []).map((chapter) => ({
+            id: chapter.id, chapterNumber: Number(chapter.chapter_number), title: chapter.title,
+            externalUrl: chapter.external_url || "",
+            audioUrl: chapter.object_key ? "/api/audio/" + book.id + "/" + chapter.id : "",
+            durationSeconds: Number(chapter.duration_seconds || 0),
+          })),
+        } }, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/admin/audiobooks") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        const title = cleanString(body?.title, 200);
+        if (!title || body?.rightsConfirmed !== true) return json({ error: "TITLE_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 400, cors);
+        const coverUrl = cleanString(body?.coverUrl, 2048);
+        if (coverUrl && !/^https:\/\//i.test(coverUrl)) return json({ error: "COVER_URL_MUST_BE_HTTPS" }, 400, cors);
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const published = 0;
+        await env.DB.prepare(
+          "INSERT INTO audiobooks (id,title,description,genre,author,narrator,cover_url,created_at,updated_at,published,rights_confirmed,views) VALUES (?,?,?,?,?,?,?,?,?,?,1,0)"
+        ).bind(id, title, cleanString(body.description, 4000), cleanString(body.genre, 100, "Разное"), cleanString(body.author, 160), cleanString(body.narrator, 160), coverUrl, now, now, published).run();
+        return json({ ok: true, id, published: Boolean(published) }, 201, cors);
+      }
+
+      const audioBookAdminMatch = path.match(/^\/api\/admin\/audiobooks\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "PATCH" && audioBookAdminMatch) {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        if (typeof body?.published !== "boolean") return json({ error: "PUBLISHED_FLAG_REQUIRED" }, 400, cors);
+        const existing = await env.DB.prepare("SELECT id,rights_confirmed FROM audiobooks WHERE id=?").bind(audioBookAdminMatch[1]).first();
+        if (!existing) return json({ error: "AUDIOBOOK_NOT_FOUND" }, 404, cors);
+        if (body.published && Number(existing.rights_confirmed) !== 1) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        if (body.published) {
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM audiobook_chapters WHERE audiobook_id=?").bind(audioBookAdminMatch[1]).first();
+          if (Number(count?.total || 0) < 1) return json({ error: "ADD_AT_LEAST_ONE_CHAPTER_BEFORE_PUBLISHING" }, 400, cors);
+        }
+        await env.DB.prepare("UPDATE audiobooks SET published=?,updated_at=? WHERE id=?")
+          .bind(body.published ? 1 : 0, new Date().toISOString(), audioBookAdminMatch[1]).run();
+        return json({ ok: true, published: body.published }, 200, cors);
+      }
+
+      const audioChapterMatch = path.match(/^\/api\/admin\/audiobooks\/([A-Za-z0-9_-]{1,100})\/chapters$/);
+      if (request.method === "POST" && audioChapterMatch) {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const bookId = audioChapterMatch[1];
+        const book = await env.DB.prepare("SELECT id FROM audiobooks WHERE id=?").bind(bookId).first();
+        if (!book) return json({ error: "AUDIOBOOK_NOT_FOUND" }, 404, cors);
+        const length = Number(request.headers.get("content-length") || 0);
+        if (length > 96 * 1024 * 1024) return json({ error: "AUDIO_FILE_TOO_LARGE_MAX_95_MB" }, 413, cors);
+        const form = await request.formData();
+        const title = cleanString(form.get("title"), 200);
+        const chapterNumber = Number(form.get("chapterNumber"));
+        if (!title || !Number.isInteger(chapterNumber) || chapterNumber < 1 || chapterNumber > 10000) return json({ error: "INVALID_CHAPTER_DETAILS" }, 400, cors);
+        const file = form.get("file");
+        const externalUrl = cleanString(form.get("externalUrl"), 2048);
+        let objectKey = "", contentType = "", sizeBytes = 0, external = "";
+        if (file && typeof file === "object" && "stream" in file && "size" in file) {
+          if (file.size <= 0 || file.size > 95 * 1024 * 1024) return json({ error: "AUDIO_FILE_TOO_LARGE_MAX_95_MB" }, 413, cors);
+          const extension = String(file.name || "").split(".").pop().toLowerCase();
+          const byExtension = { mp3:"audio/mpeg", m4a:"audio/mp4", mp4:"audio/mp4", aac:"audio/aac", ogg:"audio/ogg", opus:"audio/ogg", wav:"audio/wav", webm:"audio/webm", flac:"audio/flac" };
+          const rawContentType = file.type || byExtension[extension] || "";
+          const aliases = { "audio/x-m4a": "audio/mp4", "audio/x-wav": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-flac": "audio/flac", "application/ogg": "audio/ogg" };
+          contentType = aliases[rawContentType] || rawContentType;
+          const allowedTypes = ["audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/webm","audio/flac"];
+          if (!allowedTypes.includes(contentType)) return json({ error: "UNSUPPORTED_AUDIO_FORMAT" }, 415, cors);
+          if (!env.AUDIO_BUCKET) return json({ error: "R2_AUDIO_BUCKET_NOT_CONFIGURED" }, 503, cors);
+          const chapterId = crypto.randomUUID();
+          objectKey = "audiobooks/" + bookId + "/" + chapterId;
+          sizeBytes = Number(file.size);
+          await env.AUDIO_BUCKET.put(objectKey, file.stream(), {
+            httpMetadata: { contentType },
+            customMetadata: { audiobookId: bookId, chapterId },
+          });
+          const now = new Date().toISOString();
+          try {
+            await env.DB.prepare("INSERT INTO audiobook_chapters (id,audiobook_id,chapter_number,title,external_url,object_key,content_type,size_bytes,duration_seconds,created_at) VALUES (?,?,?,?,?,?,?,?,0,?)")
+              .bind(chapterId, bookId, chapterNumber, title, "", objectKey, contentType, sizeBytes, now).run();
+          } catch (error) {
+            await env.AUDIO_BUCKET.delete(objectKey);
+            throw error;
+          }
+          await env.DB.prepare("UPDATE audiobooks SET updated_at=? WHERE id=?").bind(now, bookId).run();
+          return json({ ok: true, id: chapterId, title, chapterNumber, sizeBytes }, 201, cors);
+        }
+        if (externalUrl) {
+          let parsed;
+          try { parsed = new URL(externalUrl); } catch { return json({ error: "INVALID_EXTERNAL_URL" }, 400, cors); }
+          if (parsed.protocol !== "https:" || parsed.username || parsed.password) return json({ error: "EXTERNAL_URL_MUST_BE_HTTPS" }, 400, cors);
+          external = parsed.toString();
+        } else {
+          return json({ error: "AUDIO_FILE_OR_EXTERNAL_URL_REQUIRED" }, 400, cors);
+        }
+        const chapterId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO audiobook_chapters (id,audiobook_id,chapter_number,title,external_url,object_key,content_type,size_bytes,duration_seconds,created_at) VALUES (?,?,?,?,?,'','',0,0,?)")
+          .bind(chapterId, bookId, chapterNumber, title, external, now).run();
+        await env.DB.prepare("UPDATE audiobooks SET updated_at=? WHERE id=?").bind(now, bookId).run();
+        return json({ ok: true, id: chapterId, title, chapterNumber }, 201, cors);
+      }
+
+      const audioStreamMatch = path.match(/^\/api\/audio\/([A-Za-z0-9_-]{1,100})\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "GET" && audioStreamMatch) {
+        if (!env.AUDIO_BUCKET) return json({ error: "R2_AUDIO_BUCKET_NOT_CONFIGURED" }, 503, cors);
+        const row = await env.DB.prepare(
+          "SELECT c.object_key,c.content_type,c.size_bytes FROM audiobook_chapters c JOIN audiobooks b ON b.id=c.audiobook_id WHERE c.id=? AND b.id=? AND b.published=1 AND b.rights_confirmed=1"
+        ).bind(audioStreamMatch[2], audioStreamMatch[1]).first();
+        if (!row || !row.object_key) return json({ error: "AUDIO_NOT_FOUND" }, 404, cors);
+        const total = Number(row.size_bytes || 0);
+        const rangeHeader = request.headers.get("Range") || "";
+        let object, status = 200, start = 0, end = Math.max(0, total - 1);
+        if (rangeHeader) {
+          const match = rangeHeader.match(/^bytes=(\\d+)-(\\d*)$/);
+          if (!match || !total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          start = Number(match[1]); end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+          if (start > end || start >= total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          object = await env.AUDIO_BUCKET.get(row.object_key, { range: { offset: start, length: end - start + 1 } });
+          status = 206;
+        } else {
+          object = await env.AUDIO_BUCKET.get(row.object_key);
+        }
+        if (!object) return json({ error: "AUDIO_NOT_FOUND" }, 404, cors);
+        const headers = {
+          ...cors, "Content-Type": row.content_type || "application/octet-stream",
+          "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600",
+          "Content-Length": String(status === 206 ? end - start + 1 : total),
+        };
+        if (status === 206) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + total;
+        if (object.httpEtag) headers.ETag = object.httpEtag;
+        return new Response(object.body, { status, headers });
+      }
+
       return json({ error: "NOT_FOUND" }, 404, cors);
     } catch (error) {
       const message = error instanceof Error ? error.message : "INTERNAL_ERROR";
