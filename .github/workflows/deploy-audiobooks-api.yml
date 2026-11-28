@@ -1,4 +1,4 @@
-name: Provision and deploy Audiobooks API
+name: Provision and deploy My Book Reader API
 
 on:
   workflow_dispatch:
