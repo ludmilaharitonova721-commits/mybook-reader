@@ -144,10 +144,10 @@ export default function PublicationsPage() {
 
   useEffect(() => {
     if (!editorOpen || !editorRef.current) return;
-    const item = items.find((entry) => entry.id === editingId);
+    const item = items.find((entry) => entry.id === editingId) ?? serverItems.find((entry) => entry.id === editingId);
     const value = item?.content || "";
     editorRef.current.innerHTML = value.includes("<") ? sanitizeArticle(value) : value ? "<p>" + value.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>" : "";
-  }, [editorOpen, editingId]);
+  }, [editorOpen, editingId, items, serverItems]);
 
   useEffect(() => {
     if (!ready) return;
