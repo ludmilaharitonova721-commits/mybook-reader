@@ -422,24 +422,6 @@ export const getStoredBooksPage = async (
   }
 };
 
-export const deleteStoredBookFiles = async (bookIds: string[]): Promise<void> => {
-  const ids = [...new Set(bookIds.filter((id) => typeof id === "string" && id.trim()))];
-  if (ids.length === 0) return;
-  const database = await openDatabase();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(FILE_STORE_NAME, "readwrite");
-      const store = transaction.objectStore(FILE_STORE_NAME);
-      ids.forEach((id) => store.delete(id));
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error("Не удалось удалить отсутствующие файлы из резервного восстановления."));
-      transaction.onabort = () => reject(transaction.error ?? new Error("Удаление файлов при восстановлении прервано."));
-    });
-  } finally {
-    database.close();
-  }
-};
-
 export const getStoredBookFile = async (bookId: string): Promise<Blob | undefined> => {
   const database = await openDatabase();
   try {
@@ -459,7 +441,7 @@ export const getStoredBookFile = async (bookId: string): Promise<Blob | undefine
   }
 };
 
-export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
+export const saveStoredBooks = async (books: StoredBook[], options: { deleteFileIds?: string[] } = {}): Promise<void> => {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -468,6 +450,7 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
       const fileStore = transaction.objectStore(FILE_STORE_NAME);
       const searchStore = transaction.objectStore(SEARCH_STORE_NAME);
       const searchBookIndex = searchStore.index("bookId");
+      [...new Set(options.deleteFileIds ?? [])].forEach((id) => fileStore.delete(id));
       books.forEach((book) => {
         const { fileBlob, ...metadata } = book;
         const existingBookRequest = store.get(book.id);
