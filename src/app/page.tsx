@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Plus, Search, Download, Upload } from "lucide-react";
+import { BookOpen, Plus, Search, Download, Upload, Moon, Sun } from "lucide-react";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
@@ -115,10 +115,14 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
-  const isDarkMode = false;
+  const [isDarkMode, setIsDarkMode] = useState(true);
   const handleThemeToggle = () => {
-    document.documentElement.classList.remove("dark");
-    try { window.localStorage.setItem("theme", "light"); } catch { /* ignore */ }
+    setIsDarkMode((current) => {
+      const next = !current;
+      document.documentElement.classList.toggle("dark", next);
+      try { window.localStorage.setItem("my-book-reader-theme", next ? "dark" : "light"); } catch { /* ignore */ }
+      return next;
+    });
   };
   const [books, setBooks] = useState<BookData[]>(initialBooks);
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
@@ -137,8 +141,14 @@ export default function HomePage() {
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    document.documentElement.classList.remove("dark");
-    try { window.localStorage.setItem("theme", "light"); } catch { /* ignore */ }
+    try {
+      const savedTheme = window.localStorage.getItem("my-book-reader-theme");
+      const nextDarkMode = savedTheme !== "light";
+      setIsDarkMode(nextDarkMode);
+      document.documentElement.classList.toggle("dark", nextDarkMode);
+    } catch {
+      document.documentElement.classList.add("dark");
+    }
   }, []);
 
   useEffect(() => {
@@ -490,7 +500,7 @@ export default function HomePage() {
           }}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
-          initialSettings={readingSettings}
+          initialSettings={{ ...readingSettings, theme: isDarkMode ? "dark" : "light" }}
           onBack={() => setCurrentBook(null)}
           onPageChange={(page) => {
             setCurrentPage(page);
@@ -677,6 +687,9 @@ export default function HomePage() {
               </span>
               My Book
             </div>
+            <button onClick={handleThemeToggle} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground" aria-label={isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"} type="button">
+              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <button onClick={() => setIsBookAddDialogOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground" aria-label="Добавить книгу" type="button">
               <Plus className="h-4 w-4" />
             </button>
