@@ -8,7 +8,7 @@ type BlogPost = {
   id: string;
   title: string;
   excerpt?: string;
-  content: string;
+  content?: string;
   category?: string;
   subcategory?: string;
   coverUrl?: string;
@@ -82,8 +82,8 @@ function formatDate(value?: string) {
   return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
 }
 
-function readingTime(content: string) {
-  const plain = content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+function readingTime(content?: string) {
+  const plain = (content || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   return Math.max(1, Math.ceil(plain.split(" ").filter(Boolean).length / 180));
 }
 
@@ -94,6 +94,25 @@ export default function BlogPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Все записи");
   const [selected, setSelected] = useState<BlogPost | null>(null);
+  const [postLoading, setPostLoading] = useState(false);
+  const [postError, setPostError] = useState("");
+
+  const loadPost = async (post: BlogPost) => {
+    setSelected(post);
+    setPostLoading(true);
+    setPostError("");
+    try {
+      const response = await fetch(API_URL + "/api/publications/" + encodeURIComponent(post.id), { cache: "no-store" });
+      if (!response.ok) throw new Error("Не удалось загрузить полный текст публикации.");
+      const data = await response.json();
+      if (!data.item || typeof data.item.content !== "string") throw new Error("Сервер не вернул текст публикации.");
+      setSelected({ ...post, ...data.item });
+    } catch {
+      setPostError("Не удалось загрузить полный текст. Проверьте подключение и попробуйте ещё раз.");
+    } finally {
+      setPostLoading(false);
+    }
+  };
 
   const loadPosts = async () => {
     setLoading(true);
@@ -107,7 +126,7 @@ export default function BlogPage() {
       const sharedPostId = new URLSearchParams(window.location.search).get("post");
       if (sharedPostId) {
         const sharedPost = publishedItems.find((item: BlogPost) => item.id === sharedPostId);
-        if (sharedPost) setSelected(sharedPost);
+        if (sharedPost) void loadPost(sharedPost);
       }
     } catch {
       setError("Сейчас не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.");
@@ -130,7 +149,7 @@ export default function BlogPage() {
   const rest = visible.slice(1);
 
   const openPost = (post: BlogPost) => {
-    setSelected(post);
+    void loadPost(post);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -214,7 +233,16 @@ export default function BlogPage() {
               </div>
               <h1 className="font-serif text-3xl leading-tight text-[#30392d] sm:text-5xl">{selected.title}</h1>
               {selected.excerpt && <p className="mt-5 text-lg leading-8 text-[#747b6d]">{selected.excerpt}</p>}
-              <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-2xl [&_iframe]:border-0" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
+              {postLoading ? (
+                <p className="mt-9 rounded-2xl bg-[#f4f2eb] px-5 py-6 text-sm text-[#747b6d]" role="status">Загружаем полный текст публикации…</p>
+              ) : postError ? (
+                <div className="mt-9 rounded-2xl border border-[#eadfd6] bg-[#fffaf6] px-5 py-6 text-sm text-[#7c6256]" role="alert">
+                  <p>{postError}</p>
+                  <button type="button" onClick={() => void loadPost(selected)} className="mt-3 rounded-full bg-[#52634b] px-4 py-2 font-semibold text-white">Повторить загрузку</button>
+                </div>
+              ) : (
+                <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-2xl [&_iframe]:border-0" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
+              )}
               <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeae2] pt-5 text-sm text-[#7c8374]">
                 <span>Автор: {selected.author || "Редакция"}</span>
                 <button type="button" onClick={() => void sharePost(selected)} className="inline-flex items-center gap-2 rounded-full border border-[#dfe4d9] px-4 py-2 font-medium text-[#52634b] hover:bg-[#edf1e8]"><Share2 className="h-4 w-4" /> Поделиться</button>
@@ -245,7 +273,7 @@ export default function BlogPage() {
                 <div className="flex flex-col justify-center p-6 sm:p-10">
                   <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#829078]">Главная запись · {featured.category || "Блог"}</span>
                   <h3 className="mt-4 font-serif text-3xl leading-tight text-[#30392d] sm:text-4xl">{featured.title}</h3>
-                  <p className="mt-4 line-clamp-3 text-sm leading-7 text-[#737b6b]">{featured.excerpt || featured.content.replace(/<[^>]*>/g, " ").slice(0, 220)}</p>
+                  <p className="mt-4 line-clamp-3 text-sm leading-7 text-[#737b6b]">{featured.excerpt || (featured.content || "").replace(/<[^>]*>/g, " ").slice(0, 220)}</p>
                   <div className="mt-7 flex flex-wrap items-center gap-4 text-xs text-[#8a9181]"><span>{formatDate(featured.createdAt)}</span><span>{readingTime(featured.content)} мин. чтения</span><span className="inline-flex items-center gap-1 font-semibold text-[#52634b]">Читать <ChevronRight className="h-3.5 w-3.5" /></span></div>
                 </div>
               </button>
