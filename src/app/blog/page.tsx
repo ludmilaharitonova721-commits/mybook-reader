@@ -214,7 +214,7 @@ export default function BlogPage() {
               </div>
               <h1 className="font-serif text-3xl leading-tight text-[#30392d] sm:text-5xl">{selected.title}</h1>
               {selected.excerpt && <p className="mt-5 text-lg leading-8 text-[#747b6d]">{selected.excerpt}</p>}
-              <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
+              <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-2xl [&_iframe]:border-0" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
               <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeae2] pt-5 text-sm text-[#7c8374]">
                 <span>Автор: {selected.author || "Редакция"}</span>
                 <button type="button" onClick={() => void sharePost(selected)} className="inline-flex items-center gap-2 rounded-full border border-[#dfe4d9] px-4 py-2 font-medium text-[#52634b] hover:bg-[#edf1e8]"><Share2 className="h-4 w-4" /> Поделиться</button>
