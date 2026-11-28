@@ -297,7 +297,19 @@ export default function PublicationsPage() {
     event.preventDefault();
     try {
       const response = await apiFetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: adminPassword }) });
-      if (!response.ok) { setNotice(response.status === 429 ? "Слишком много попыток. Подождите 15 минут." : "Неверный пароль."); return; }
+      if (!response.ok) {
+        const message = response.status === 429
+          ? "Слишком много попыток входа. Подождите 15 минут."
+          : response.status === 503
+            ? "Вход автора пока не настроен на сервере. Администратору нужно добавить секреты ADMIN_PASSWORD и SESSION_SECRET в настройках Cloudflare Worker."
+            : response.status >= 500
+              ? "Сервер авторизации временно недоступен. Пароль не проверен; попробуйте позже."
+              : response.status === 401
+                ? "Пароль не подошёл. Проверьте раскладку клавиатуры и попробуйте ещё раз."
+                : "Не удалось выполнить вход. Код ответа: " + response.status;
+        setNotice(message);
+        return;
+      }
       const data = await response.json();
       window.sessionStorage.setItem(TOKEN_KEY, data.token);
       const adminResponse = await apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + data.token } });
