@@ -27,7 +27,17 @@ const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 function cleanArticle(html: string) {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const allowed = ["P", "BR", "H2", "H3", "BLOCKQUOTE", "UL", "OL", "LI", "STRONG", "B", "EM", "I", "U", "A", "IMG", "FIGURE", "FIGCAPTION", "HR", "SPAN"];
+  const allowed = ["P", "BR", "H2", "H3", "BLOCKQUOTE", "UL", "OL", "LI", "STRONG", "B", "EM", "I", "U", "A", "IMG", "IFRAME", "FIGURE", "FIGCAPTION", "HR", "SPAN"];
+  const isSafeVideo = (value: string) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" &&
+        ((url.hostname === "www.youtube.com" && url.pathname.startsWith("/embed/")) ||
+         (url.hostname === "player.vimeo.com" && url.pathname.startsWith("/video/")));
+    } catch {
+      return false;
+    }
+  };
   const visit = (parent: HTMLElement) => {
     [...parent.children].forEach((element) => {
       if (!allowed.includes(element.tagName)) {
@@ -38,13 +48,27 @@ function cleanArticle(html: string) {
         const allowedAttribute =
           (element.tagName === "A" && attribute.name === "href") ||
           (element.tagName === "IMG" && ["src", "alt", "style"].includes(attribute.name)) ||
+          (element.tagName === "IFRAME" && ["src", "title"].includes(attribute.name)) ||
           (["P", "H2", "H3", "SPAN"].includes(element.tagName) && attribute.name === "style");
-        const safeLink = attribute.name !== "href" && attribute.name !== "src" || /^(https?:|data:image\/(png|jpeg|webp);base64,)/i.test(attribute.value);
-        if (!allowedAttribute || !safeLink) element.removeAttribute(attribute.name);
+        const safeResource =
+          attribute.name !== "href" && attribute.name !== "src" ||
+          (element.tagName === "IFRAME" ? isSafeVideo(attribute.value) : /^(https?:|data:image\/(png|jpeg|webp);base64,)/i.test(attribute.value));
+        if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
       });
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
         element.setAttribute("target", "_blank");
+      }
+      if (element.tagName === "IFRAME") {
+        const src = element.getAttribute("src") || "";
+        if (!isSafeVideo(src)) {
+          element.remove();
+          return;
+        }
+        element.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
+        element.setAttribute("allowfullscreen", "");
+        element.setAttribute("loading", "lazy");
+        element.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
       }
       visit(element as HTMLElement);
     });
@@ -190,7 +214,7 @@ export default function BlogPage() {
               </div>
               <h1 className="font-serif text-3xl leading-tight text-[#30392d] sm:text-5xl">{selected.title}</h1>
               {selected.excerpt && <p className="mt-5 text-lg leading-8 text-[#747b6d]">{selected.excerpt}</p>}
-              <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
+              <div className="prose prose-stone mt-9 max-w-none leading-8 prose-headings:font-serif prose-headings:text-[#30392d] prose-a:text-[#52634b] prose-img:rounded-2xl [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-2xl [&_iframe]:border-0" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
               <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeae2] pt-5 text-sm text-[#7c8374]">
                 <span>Автор: {selected.author || "Редакция"}</span>
                 <button type="button" onClick={() => void sharePost(selected)} className="inline-flex items-center gap-2 rounded-full border border-[#dfe4d9] px-4 py-2 font-medium text-[#52634b] hover:bg-[#edf1e8]"><Share2 className="h-4 w-4" /> Поделиться</button>
