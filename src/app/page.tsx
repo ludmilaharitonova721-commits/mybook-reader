@@ -500,6 +500,7 @@ export default function HomePage() {
       });
       return (
         <ReadingInterface
+          bookId={currentBook.id}
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
