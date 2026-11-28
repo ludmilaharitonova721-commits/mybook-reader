@@ -1,12 +1,13 @@
 "use client";
 
-import { BookOpen, Library, Newspaper, NotebookPen, PenSquare } from "lucide-react";
+import { BookOpen, Headphones, Library, Newspaper, NotebookPen, PenSquare } from "lucide-react";
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const links = [
   { id: "blog", label: "Блог", href: "/blog/", icon: NotebookPen },
   { id: "publications", label: "Публикации", href: "/list_publication/", icon: Newspaper },
   { id: "editor", label: "Редактор публикаций", href: "/list_publication/?editor=1", icon: PenSquare },
+  { id: "audiobooks", label: "Аудиокниги", href: "/audiobooks/", icon: Headphones },
   { id: "reader", label: "Читалка", href: "/?section=reading", icon: BookOpen },
   { id: "library", label: "Библиотека", href: "/", icon: Library },
 ];
