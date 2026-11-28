@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, AudioLines, BookOpen, Clock3, Headphones, Play, Search, SlidersHorizontal, Sparkles, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import SiteNavigation from "@/components/app/site-navigation";
 
 type Chapter = { id: string; title: string; chapterNumber: number; audioUrl?: string; externalUrl?: string; durationSeconds?: number };
 type Audiobook = { id: string; title: string; description: string; genre: string; author: string; narrator: string; coverUrl: string; durationSeconds: number; views: number; chapters?: Chapter[] };
@@ -84,6 +85,7 @@ export default function AudiobooksPage() {
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> My Book Reader</Link>
           <div className="flex items-center gap-2"><Link href="/audiobooks/admin/" className="rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted">Управление</Link><ThemeToggle /></div>
         </header>
+        <div className="mb-6 -mx-4 sm:mx-0"><SiteNavigation active="audiobooks" /></div>
 
         {!selected ? <>
           <section className="relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-br from-violet-950 via-[#34275f] to-slate-900 p-6 text-white shadow-xl sm:p-10">
