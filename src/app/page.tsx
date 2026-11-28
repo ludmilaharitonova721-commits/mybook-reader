@@ -293,9 +293,14 @@ export default function HomePage() {
       if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books) || parsed.books.length > 5000) {
         throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
       }
+      const backupIds = new Set<string>();
       const restored: StoredBook[] = parsed.books.map((book) => {
-        if (typeof book.id !== "string" || !book.id.trim() || typeof book.title !== "string" || !book.title.trim() || typeof book.author !== "string" || typeof book.genre !== "string" || typeof book.progress !== "number" || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100 || typeof book.dateAdded !== "string" || Number.isNaN(Date.parse(book.dateAdded))) {
-          throw new Error("В резервной копии обнаружена запись книги с некорректными данными.");
+        if (!book || typeof book !== "object" || typeof book.id !== "string" || !book.id.trim() || backupIds.has(book.id) || typeof book.title !== "string" || !book.title.trim() || typeof book.author !== "string" || typeof book.genre !== "string" || typeof book.progress !== "number" || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100 || typeof book.dateAdded !== "string" || Number.isNaN(Date.parse(book.dateAdded))) {
+          throw new Error("В резервной копии обнаружена запись книги с некорректными или повторяющимися данными.");
+        }
+        backupIds.add(book.id);
+        if (book.fileFormat !== undefined && !["txt", "epub", "pdf"].includes(book.fileFormat)) {
+          throw new Error("Резервная копия содержит неподдерживаемый формат книги.");
         }
         for (const encoded of [book.coverBlobBase64, book.fileBlobBase64]) {
           if (encoded !== undefined && (typeof encoded !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))) {
@@ -303,11 +308,12 @@ export default function HomePage() {
           }
         }
         const { coverBlobBase64, coverBlobType, fileBlobBase64, fileBlobType, ...metadata } = book;
-        const safeCoverType = coverBlobType?.startsWith("image/") ? coverBlobType : "";
+        const safeCoverType = typeof coverBlobType === "string" && /^image\/[a-z0-9.+-]+$/i.test(coverBlobType) ? coverBlobType : "application/octet-stream";
+        const safeFileType = typeof fileBlobType === "string" && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(fileBlobType) ? fileBlobType : "application/octet-stream";
         return {
           ...metadata,
           coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, safeCoverType) : undefined,
-          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
+          fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, safeFileType) : undefined,
         };
       });
       await saveStoredBooks(restored, { deleteFileIds: restored.filter((book) => !book.fileBlob).map((book) => book.id) });
