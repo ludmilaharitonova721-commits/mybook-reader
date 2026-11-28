@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, Search, Download, Upload, Moon, Sun } from "lucide-react";
+import CatalogBrowser from "@/components/app/catalog-browser";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
@@ -12,7 +13,7 @@ import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
-import { getStoredBooksPage, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 
 interface BookData {
@@ -54,6 +55,7 @@ const initialBooks: BookData[] = libraryData.books.map((book) => ({
   ...book,
   dateAdded: new Date(book.dateAdded),
 }));
+const catalogFallbackBooks = initialBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }));
 
 const initialCollections: CollectionData[] = libraryData.collections.map((collection) => ({
   id: collection.id,
@@ -323,8 +325,13 @@ export default function HomePage() {
 
   const handleBookRead = async (bookOrId: { id: string } | string) => {
     const id = typeof bookOrId === "string" ? bookOrId : bookOrId.id;
-    const book = books.find((item) => item.id === id);
-    if (!book) return;
+    let book = books.find((item) => item.id === id);
+    if (!book) {
+      const storedBooks = await getStoredBooks();
+      const storedBook = storedBooks.find((item) => item.id === id);
+      if (!storedBook) return;
+      book = { ...storedBook, dateAdded: new Date(storedBook.dateAdded) };
+    }
 
     let bookToOpen = book;
     if (book.fileFormat === "pdf" && !book.fileBlob) {
@@ -518,6 +525,10 @@ export default function HomePage() {
           }}
         />
       );
+    }
+
+    if (["authors", "titles", "genres"].includes(activeSection)) {
+      return <CatalogBrowser mode={activeSection as "authors" | "titles" | "genres"} fallbackBooks={catalogFallbackBooks} onReadBook={(id) => void handleBookRead(id)} />;
     }
 
     if (activeSection === "settings") {

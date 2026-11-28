@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react'
-import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus, Newspaper, NotebookPen, Headphones } from 'lucide-react'
+import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus, Newspaper, NotebookPen, Headphones, Users, BookText, Tags } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +29,9 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 
 const navigationItems: NavigationItem[] = [
   { id: 'library', labelKey: 'Библиотека', icon: Library, href: '/library' },
+  { id: 'authors', labelKey: 'Авторы', icon: Users, href: '/authors' },
+  { id: 'titles', labelKey: 'Книги по алфавиту', icon: BookText, href: '/titles' },
+  { id: 'genres', labelKey: 'Жанры', icon: Tags, href: '/genres' },
   { id: 'collections', labelKey: 'Коллекции', icon: FolderOpen, href: '/collections' },
   { id: 'reading', labelKey: 'Чтение', icon: BookOpen, href: '/reading' },
   { id: 'favorites', labelKey: 'Избранное', icon: Heart, href: '/favorites' },
