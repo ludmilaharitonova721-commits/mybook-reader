@@ -1,0 +1,9 @@
+name = "my-book-reader-api"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-28"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "my-book-reader-publications"
+database_id = "70287d8c-e63a-46b1-9a97-dd66582721c7"
