@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, Newspaper, Search, Share2, Sparkles, X } from "lucide-react";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 
 type BlogPost = {
   id: string;
@@ -128,6 +129,7 @@ export default function BlogPage() {
           <a href={appPath("/list_publication/")} className="rounded-full border border-[#d9dfd0] px-4 py-2 text-sm font-medium text-[#46533f] transition hover:bg-[#edf1e8]">
             Кабинет автора
           </a>
+          <ThemeToggle />
         </div>
       </header>
 
