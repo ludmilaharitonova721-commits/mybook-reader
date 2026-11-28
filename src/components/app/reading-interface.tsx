@@ -13,6 +13,8 @@ interface ReadingSettings {
   theme: string;
   lineHeight: number;
   margin: number;
+  pageWidth: "narrow" | "standard" | "wide";
+  textAlign: "left" | "justify";
 }
 
 interface ReadingInterfaceProps {
@@ -57,7 +59,7 @@ export default function ReadingInterface({
   onBack,
   onPageChange,
   onSettingsChange,
-  initialSettings = { fontSize: 19, fontFamily: "georgia", theme: "sepia", lineHeight: 1.8, margin: 32 },
+  initialSettings = { fontSize: 19, fontFamily: "georgia", theme: "sepia", lineHeight: 1.8, margin: 32, pageWidth: "standard", textAlign: "left" },
 }: ReadingInterfaceProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -111,6 +113,7 @@ export default function ReadingInterface({
   const family = settings.fontFamily === "inter" ? "font-sans" : settings.fontFamily === "system" ? "font-sans" : "font-serif";
   const contentColor = settings.theme === "dark" || settings.theme === "night" ? "text-inherit" : "text-[#39362f]";
   const paragraphs = content.split("\n").filter((paragraph) => paragraph.trim());
+  const pageWidthClass = settings.pageWidth === "narrow" ? "max-w-[48ch]" : settings.pageWidth === "wide" ? "max-w-[82ch]" : "max-w-[66ch]";
 
   return (
     <motion.div
@@ -157,8 +160,8 @@ export default function ReadingInterface({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className={`mx-auto w-full max-w-[66ch] ${family} ${contentColor}`}
-          style={{ fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)` }}
+          className={`mx-auto w-full ${pageWidthClass} ${family} ${contentColor}`}
+          style={{ textAlign: settings.textAlign, fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)` }}
         >
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
@@ -262,6 +265,8 @@ export default function ReadingInterface({
                 <section><p className="mb-3 text-sm font-medium">Цвет страницы</p><div className="grid grid-cols-4 gap-2">{[{ id: "light", label: "Светлая", color: "bg-[#f8f6f0]" }, { id: "sepia", label: "Сепия", color: "bg-[#f1e6d2]" }, { id: "dark", label: "Тёмная", color: "bg-[#20211f]" }, { id: "night", label: "Ночь", color: "bg-[#101310]" }].map((theme) => <button key={theme.id} type="button" onClick={() => updateSetting("theme", theme.id)} className={`relative flex flex-col items-center gap-2 rounded-xl border p-2 text-[10px] ${settings.theme === theme.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}><span className={`h-9 w-full rounded-lg border border-black/10 ${theme.color}`} />{theme.label}{settings.theme === theme.id && <Check className="absolute right-2 top-2 h-3 w-3 text-primary" />}</button>)}</div></section>
                 <section><div className="mb-3 flex items-center justify-between"><label className="text-sm font-medium">Межстрочный интервал</label><span className="text-xs text-muted-foreground">{settings.lineHeight.toFixed(1)}</span></div><input aria-label="Межстрочный интервал" type="range" min="1.3" max="2.1" step="0.1" value={settings.lineHeight} onChange={(event) => updateSetting("lineHeight", Number(event.target.value))} className="w-full accent-[#9a7858]" /></section>
                 <section><div className="mb-3 flex items-center justify-between"><label className="text-sm font-medium">Поля страницы</label><span className="text-xs text-muted-foreground">{settings.margin}px</span></div><input aria-label="Поля страницы" type="range" min="0" max="56" step="4" value={settings.margin} onChange={(event) => updateSetting("margin", Number(event.target.value))} className="w-full accent-[#9a7858]" /></section>
+                <section><p className="mb-3 text-sm font-medium">Ширина книжной страницы</p><div className="grid grid-cols-3 gap-2">{[{ id: "narrow", label: "Узкая" }, { id: "standard", label: "Обычная" }, { id: "wide", label: "Широкая" }].map((item) => <button key={item.id} type="button" onClick={() => updateSetting("pageWidth", item.id as ReadingSettings["pageWidth"])} className={`rounded-xl border px-2 py-3 text-xs ${settings.pageWidth === item.id ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>{item.label}</button>)}</div></section>
+                <section><p className="mb-3 text-sm font-medium">Выравнивание текста</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => updateSetting("textAlign", "left")} className={`rounded-xl border px-3 py-3 text-sm ${settings.textAlign === "left" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>По левому краю</button><button type="button" onClick={() => updateSetting("textAlign", "justify")} className={`rounded-xl border px-3 py-3 text-sm ${settings.textAlign === "justify" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>По ширине</button></div></section>
               </div>
               <Button className="mt-8 w-full rounded-xl" onClick={() => setSettingsOpen(false)}>Готово</Button>
             </motion.aside>
