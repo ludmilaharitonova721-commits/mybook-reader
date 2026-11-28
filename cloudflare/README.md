@@ -9,7 +9,7 @@ This folder contains the first server API implementation for the Publications se
 
 ## Important: deployment is intentionally manual
 
-The source is committed to the feature branch `feature/server-publications-api`. It has **not** been deployed to the live Worker and the migration has **not** been run against the production database. Review and apply the migration before deploying this Worker.
+The source is committed to the feature branch `feature/server-publications-api`. The D1 migration was applied manually to the production database, but the Worker source still needs to be deployed and its live routes verified. Keep the feature branch separate from `main` until those checks pass.
 
 ## 1. Back up and migrate D1
 
@@ -64,7 +64,7 @@ The `list_publication/page.tsx` branch now calls the API for public listing, aut
 ## Security notes
 
 - Mutating/admin routes require a signed, expiring bearer token.
-- Login attempts are limited using the existing `auth_attempts` table (10 attempts per IP per 15 minutes).
+- Login attempts are limited to 10 per IP per 15 minutes. The Worker creates the `auth_attempts` table automatically on the first login request, so no extra D1 migration is needed.
 - CORS only permits the configured Pages origin.
 - All D1 values are bound parameters.
 - Keep the Worker secrets private and rotate them if exposed.
