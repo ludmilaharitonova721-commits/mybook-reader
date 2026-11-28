@@ -93,7 +93,7 @@ export default function ReadingInterface({
     } catch { /* Ignore invalid or unavailable saved settings. */ }
     setSettings(restored);
     setSettingsLoadedFor(bookId);
-  }, [bookId, initialSettings]);
+  }, [bookId, initialSettings.fontSize, initialSettings.fontFamily, initialSettings.theme, initialSettings.lineHeight, initialSettings.margin, initialSettings.pageWidth, initialSettings.textAlign]);
 
   useEffect(() => {
     if (settingsLoadedFor !== bookId) return;
