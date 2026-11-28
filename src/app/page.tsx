@@ -116,6 +116,9 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
   const [isDarkMode, setIsDarkMode] = useState(true);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("section") === "reading") setActiveSection("reading");
+  }, []);
   const handleThemeToggle = () => {
     setIsDarkMode((current) => {
       const next = !current;
