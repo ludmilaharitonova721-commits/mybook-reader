@@ -91,7 +91,7 @@ const base64ToBlob = (value: string, type = "application/octet-stream"): Blob =>
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return new Blob([bytes], { type });
 };
-type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; fileBlobBase64?: string; fileBlobType?: string };
+type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; coverBlobType?: string; fileBlobBase64?: string; fileBlobType?: string };
 
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
 
@@ -256,6 +256,7 @@ export default function HomePage() {
         packaged.push({
           ...bookMetadata,
           coverBlobBase64: coverBlob ? await blobToBase64(coverBlob) : undefined,
+          coverBlobType: coverBlob?.type || undefined,
           fileBlobBase64: fileBlob ? await blobToBase64(fileBlob) : storedFileBlob ? await blobToBase64(storedFileBlob) : undefined,
           fileBlobType: fileBlob?.type ?? storedFileBlob?.type,
         });
@@ -279,18 +280,25 @@ export default function HomePage() {
     if (!file || backupBusy) return;
     setBackupBusy(true);
     try {
+      if (file.size > 300 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой (максимум 300 МБ).");
       const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[] };
-      if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books)) {
+      if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books) || parsed.books.length > 5000) {
         throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
       }
       const restored: StoredBook[] = parsed.books.map((book) => {
-        if (!book.id || !book.title || !book.author || typeof book.progress !== "number" || !book.dateAdded) {
+        if (typeof book.id !== "string" || !book.id.trim() || typeof book.title !== "string" || !book.title.trim() || typeof book.author !== "string" || typeof book.genre !== "string" || typeof book.progress !== "number" || !Number.isFinite(book.progress) || book.progress < 0 || book.progress > 100 || typeof book.dateAdded !== "string" || Number.isNaN(Date.parse(book.dateAdded))) {
           throw new Error("В резервной копии обнаружена запись книги с некорректными данными.");
         }
-        const { coverBlobBase64, fileBlobBase64, fileBlobType, ...metadata } = book;
+        for (const encoded of [book.coverBlobBase64, book.fileBlobBase64]) {
+          if (encoded !== undefined && (typeof encoded !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))) {
+            throw new Error("Резервная копия повреждена: обнаружены некорректные данные файла.");
+          }
+        }
+        const { coverBlobBase64, coverBlobType, fileBlobBase64, fileBlobType, ...metadata } = book;
+        const safeCoverType = coverBlobType?.startsWith("image/") ? coverBlobType : "";
         return {
           ...metadata,
-          coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, "image/*") : undefined,
+          coverBlob: coverBlobBase64 ? base64ToBlob(coverBlobBase64, safeCoverType) : undefined,
           fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
         };
       });
