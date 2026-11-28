@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -16,6 +16,7 @@ interface ReadingSettings {
 }
 
 interface ReadingInterfaceProps {
+  bookId?: string;
   bookTitle?: string;
   bookAuthor?: string;
   bookCover?: string;
@@ -42,6 +43,7 @@ const themeClasses: Record<string, string> = {
 };
 
 export default function ReadingInterface({
+  bookId = "current-book",
   bookTitle = "Война и мир",
   bookAuthor = "Лев Толстой",
   bookCover,
@@ -60,8 +62,20 @@ export default function ReadingInterface({
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
+  const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [note, setNote] = useState("");
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const [savedNotes, setSavedNotes] = useState<Array<{ page: number; text: string }>>([]);
   const touchStartX = useRef(0);
   const progress = Math.min(100, Math.max(0, (currentPage / totalPages) * 100));
+
+  useEffect(() => {
+    try {
+      setBookmarks(JSON.parse(localStorage.getItem(`mbr-bookmarks-${bookId}`) ?? "[]") as number[]);
+      setSavedNotes(JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]") as Array<{ page: number; text: string }>);
+    } catch { setBookmarks([]); setSavedNotes([]); }
+  }, [bookId]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
@@ -76,6 +90,19 @@ export default function ReadingInterface({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [currentPage, totalPages, onPageChange]);
+
+  const toggleBookmark = () => {
+    const next = bookmarks.includes(currentPage) ? bookmarks.filter((page) => page !== currentPage) : [...bookmarks, currentPage].sort((a, b) => a - b);
+    setBookmarks(next);
+    try { localStorage.setItem(`mbr-bookmarks-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  };
+  const saveNote = () => {
+    if (!note.trim()) return;
+    const next = [...savedNotes.filter((item) => item.page !== currentPage), { page: currentPage, text: note.trim() }].sort((a, b) => a.page - b.page);
+    setSavedNotes(next);
+    try { localStorage.setItem(`mbr-notes-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+    setNote("");
+  };
 
   const updateSetting = <K extends keyof ReadingSettings>(key: K, value: ReadingSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -105,9 +132,11 @@ export default function ReadingInterface({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => setBookmarked((value) => !value)} aria-label={bookmarked ? "Убрать закладку" : "Добавить закладку"} className="rounded-full">
-            {bookmarked ? <Bookmark className="h-4 w-4 fill-current" /> : <Bookmark className="h-4 w-4" />}
-          </Button>
+          <Button variant="ghost" size="icon" onClick={toggleBookmark} aria-label={bookmarks.includes(currentPage) ? "Убрать закладку" : "Добавить закладку"} className="rounded-full"><Bookmark className={`h-4 w-4 ${bookmarks.includes(currentPage) ? "fill-current text-primary" : ""}`} /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("toc")} aria-label="Оглавление" className="rounded-full"><List className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} aria-label="Поиск по тексту" className="rounded-full"><Search className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("notes")} aria-label="Заметки" className="rounded-full"><StickyNote className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("bookmarks")} aria-label="Все закладки" className="hidden rounded-full sm:inline-flex"><Bookmark className="h-4 w-4" /></Button>
           <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Настройки чтения" className="rounded-full"><Settings2 className="h-4 w-4" /></Button>
         </div>
       </header>
