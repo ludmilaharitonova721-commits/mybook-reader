@@ -13,8 +13,8 @@ interface ReadingSettings {
   theme: string;
   lineHeight: number;
   margin: number;
-  pageWidth: "narrow" | "standard" | "wide";
-  textAlign: "left" | "justify";
+  pageWidth?: "narrow" | "standard" | "wide";
+  textAlign?: "left" | "justify";
 }
 
 interface ReadingInterfaceProps {
