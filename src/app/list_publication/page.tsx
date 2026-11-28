@@ -135,6 +135,11 @@ export default function PublicationsPage() {
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); })
       .catch(() => setApiAvailable(false));
+    const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
+    if (savedToken) fetch(API_URL + "/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); setIsAdmin(true); })
+      .catch(() => window.sessionStorage.removeItem(TOKEN_KEY));
   }, []);
 
   useEffect(() => {
