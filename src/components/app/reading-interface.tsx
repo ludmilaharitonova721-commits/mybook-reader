@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -13,9 +13,12 @@ interface ReadingSettings {
   theme: string;
   lineHeight: number;
   margin: number;
+  pageWidth?: "narrow" | "standard" | "wide";
+  textAlign?: "left" | "justify";
 }
 
 interface ReadingInterfaceProps {
+  bookId?: string;
   bookTitle?: string;
   bookAuthor?: string;
   bookCover?: string;
@@ -42,6 +45,7 @@ const themeClasses: Record<string, string> = {
 };
 
 export default function ReadingInterface({
+  bookId = "current-book",
   bookTitle = "Война и мир",
   bookAuthor = "Лев Толстой",
   bookCover,
@@ -55,14 +59,25 @@ export default function ReadingInterface({
   onBack,
   onPageChange,
   onSettingsChange,
-  initialSettings = { fontSize: 19, fontFamily: "georgia", theme: "sepia", lineHeight: 1.8, margin: 32 },
+  initialSettings = { fontSize: 19, fontFamily: "georgia", theme: "sepia", lineHeight: 1.8, margin: 32, pageWidth: "standard", textAlign: "left" },
 }: ReadingInterfaceProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
+  const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [note, setNote] = useState("");
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const [savedNotes, setSavedNotes] = useState<Array<{ page: number; text: string }>>([]);
   const touchStartX = useRef(0);
   const progress = Math.min(100, Math.max(0, (currentPage / totalPages) * 100));
+
+  useEffect(() => {
+    try {
+      setBookmarks(JSON.parse(localStorage.getItem(`mbr-bookmarks-${bookId}`) ?? "[]") as number[]);
+      setSavedNotes(JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]") as Array<{ page: number; text: string }>);
+    } catch { setBookmarks([]); setSavedNotes([]); }
+  }, [bookId]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
@@ -78,6 +93,19 @@ export default function ReadingInterface({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [currentPage, totalPages, onPageChange]);
 
+  const toggleBookmark = () => {
+    const next = bookmarks.includes(currentPage) ? bookmarks.filter((page) => page !== currentPage) : [...bookmarks, currentPage].sort((a, b) => a - b);
+    setBookmarks(next);
+    try { localStorage.setItem(`mbr-bookmarks-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  };
+  const saveNote = () => {
+    if (!note.trim()) return;
+    const next = [...savedNotes.filter((item) => item.page !== currentPage), { page: currentPage, text: note.trim() }].sort((a, b) => a.page - b.page);
+    setSavedNotes(next);
+    try { localStorage.setItem(`mbr-notes-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+    setNote("");
+  };
+
   const updateSetting = <K extends keyof ReadingSettings>(key: K, value: ReadingSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
   };
@@ -85,6 +113,7 @@ export default function ReadingInterface({
   const family = settings.fontFamily === "inter" ? "font-sans" : settings.fontFamily === "system" ? "font-sans" : "font-serif";
   const contentColor = settings.theme === "dark" || settings.theme === "night" ? "text-inherit" : "text-[#39362f]";
   const paragraphs = content.split("\n").filter((paragraph) => paragraph.trim());
+  const pageWidthClass = settings.pageWidth === "narrow" ? "max-w-[48ch]" : settings.pageWidth === "wide" ? "max-w-[82ch]" : "max-w-[66ch]";
 
   return (
     <motion.div
@@ -106,9 +135,11 @@ export default function ReadingInterface({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => setBookmarked((value) => !value)} aria-label={bookmarked ? "Убрать закладку" : "Добавить закладку"} className="rounded-full">
-            {bookmarked ? <Bookmark className="h-4 w-4 fill-current" /> : <Bookmark className="h-4 w-4" />}
-          </Button>
+          <Button variant="ghost" size="icon" onClick={toggleBookmark} aria-label={bookmarks.includes(currentPage) ? "Убрать закладку" : "Добавить закладку"} className="rounded-full"><Bookmark className={`h-4 w-4 ${bookmarks.includes(currentPage) ? "fill-current text-primary" : ""}`} /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("toc")} aria-label="Оглавление" className="rounded-full"><List className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} aria-label="Поиск по тексту" className="rounded-full"><Search className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("notes")} aria-label="Заметки" className="rounded-full"><StickyNote className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setPanel("bookmarks")} aria-label="Все закладки" className="hidden rounded-full sm:inline-flex"><Bookmark className="h-4 w-4" /></Button>
           <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Настройки чтения" className="rounded-full"><Settings2 className="h-4 w-4" /></Button>
         </div>
       </header>
@@ -129,8 +160,8 @@ export default function ReadingInterface({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className={`mx-auto w-full max-w-[66ch] ${family} ${contentColor}`}
-          style={{ fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)` }}
+          className={`mx-auto w-full ${pageWidthClass} ${family} ${contentColor}`}
+          style={{ textAlign: settings.textAlign, fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)` }}
         >
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
@@ -193,6 +224,21 @@ export default function ReadingInterface({
       <TextToSpeechControls text={speechText?.trim() ? speechText : content} onWordHighlight={(word) => setHighlightedWord(word)} />
 
       <AnimatePresence>
+        {panel && (
+          <>
+            <motion.button aria-label="Закрыть панель" className="fixed inset-0 z-[62] bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(null)} />
+            <motion.aside role="dialog" aria-modal="true" aria-label="Инструменты чтения" className="fixed inset-x-0 bottom-0 z-[63] max-h-[78dvh] overflow-y-auto rounded-t-3xl border border-border bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-card-foreground shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(25rem,100vw)] sm:rounded-none sm:rounded-l-3xl sm:p-6" initial={{ y: "8%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: "8%", opacity: 0 }}>
+              <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">My Book Reader</p><h2 className="mt-1 text-xl font-semibold">{panel === "toc" ? "Оглавление" : panel === "search" ? "Поиск в тексте" : panel === "bookmarks" ? "Закладки" : "Заметки"}</h2></div><Button variant="ghost" size="icon" onClick={() => setPanel(null)} aria-label="Закрыть"><X className="h-4 w-4" /></Button></div>
+              {panel === "toc" && (chapters.length ? <div className="space-y-1">{chapters.map((chapter) => <button key={`${chapter.title}-${chapter.page}`} type="button" onClick={() => { onChapterSelect?.(chapter.page); setPanel(null); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition hover:bg-muted ${chapter.page === currentPage ? "bg-primary/10 text-primary" : ""}`}><span className="pr-3">{chapter.title}</span><span className="text-xs tabular-nums text-muted-foreground">{chapter.page}</span></button>)}</div> : <p className="text-sm text-muted-foreground">Для этой книги оглавление пока не найдено.</p>)}
+              {panel === "search" && <div className="space-y-3"><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Найти слово или фразу на странице…" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /><p className="text-xs text-muted-foreground">Поиск выполняется в открытом фрагменте текста.</p>{searchQuery.trim() && <div className="rounded-xl bg-muted p-3 text-sm">{content.toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()) ? <><span className="font-semibold text-primary">Найдено на странице {currentPage}.</span><p className="mt-2">{content.slice(Math.max(0, content.toLocaleLowerCase().indexOf(searchQuery.toLocaleLowerCase()) - 70), content.toLocaleLowerCase().indexOf(searchQuery.toLocaleLowerCase()) + searchQuery.length + 100)}</p></> : <span className="text-muted-foreground">В этом фрагменте совпадений нет.</span>}</div>}</div>}
+              {panel === "bookmarks" && <div className="space-y-2">{bookmarks.length ? bookmarks.map((page) => <button key={page} type="button" onClick={() => { onPageChange?.(page); setPanel(null); }} className="flex w-full items-center justify-between rounded-xl bg-muted/70 px-3 py-3 text-sm"><span className="flex items-center gap-2"><Bookmark className="h-4 w-4 text-primary" /> Страница {page}</span><ChevronRight className="h-4 w-4" /></button>) : <p className="text-sm text-muted-foreground">Закладок пока нет. Нажмите на значок закладки во время чтения.</p>}</div>}
+              {panel === "notes" && <div className="space-y-4"><div className="rounded-xl bg-muted/60 p-3"><p className="mb-2 text-xs text-muted-foreground">Заметка к странице {currentPage}</p><textarea value={note} onChange={(event) => setNote(event.target.value)} rows={4} placeholder="Запишите мысль, цитату или вопрос…" className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /><Button onClick={saveNote} disabled={!note.trim()} className="mt-2 w-full rounded-xl">Сохранить заметку</Button></div><div className="space-y-2">{savedNotes.map((item) => <div key={item.page} className="rounded-xl border border-border p-3"><button type="button" onClick={() => { onPageChange?.(item.page); setPanel(null); }} className="mb-1 text-xs font-semibold text-primary">Страница {item.page}</button><p className="whitespace-pre-wrap text-sm">{item.text}</p></div>)}</div></div>}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {settingsOpen && (
           <>
             <motion.button aria-label="Закрыть настройки" className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSettingsOpen(false)} />
@@ -219,6 +265,8 @@ export default function ReadingInterface({
                 <section><p className="mb-3 text-sm font-medium">Цвет страницы</p><div className="grid grid-cols-4 gap-2">{[{ id: "light", label: "Светлая", color: "bg-[#f8f6f0]" }, { id: "sepia", label: "Сепия", color: "bg-[#f1e6d2]" }, { id: "dark", label: "Тёмная", color: "bg-[#20211f]" }, { id: "night", label: "Ночь", color: "bg-[#101310]" }].map((theme) => <button key={theme.id} type="button" onClick={() => updateSetting("theme", theme.id)} className={`relative flex flex-col items-center gap-2 rounded-xl border p-2 text-[10px] ${settings.theme === theme.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}><span className={`h-9 w-full rounded-lg border border-black/10 ${theme.color}`} />{theme.label}{settings.theme === theme.id && <Check className="absolute right-2 top-2 h-3 w-3 text-primary" />}</button>)}</div></section>
                 <section><div className="mb-3 flex items-center justify-between"><label className="text-sm font-medium">Межстрочный интервал</label><span className="text-xs text-muted-foreground">{settings.lineHeight.toFixed(1)}</span></div><input aria-label="Межстрочный интервал" type="range" min="1.3" max="2.1" step="0.1" value={settings.lineHeight} onChange={(event) => updateSetting("lineHeight", Number(event.target.value))} className="w-full accent-[#9a7858]" /></section>
                 <section><div className="mb-3 flex items-center justify-between"><label className="text-sm font-medium">Поля страницы</label><span className="text-xs text-muted-foreground">{settings.margin}px</span></div><input aria-label="Поля страницы" type="range" min="0" max="56" step="4" value={settings.margin} onChange={(event) => updateSetting("margin", Number(event.target.value))} className="w-full accent-[#9a7858]" /></section>
+                <section><p className="mb-3 text-sm font-medium">Ширина книжной страницы</p><div className="grid grid-cols-3 gap-2">{[{ id: "narrow", label: "Узкая" }, { id: "standard", label: "Обычная" }, { id: "wide", label: "Широкая" }].map((item) => <button key={item.id} type="button" onClick={() => updateSetting("pageWidth", item.id as ReadingSettings["pageWidth"])} className={`rounded-xl border px-2 py-3 text-xs ${settings.pageWidth === item.id ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>{item.label}</button>)}</div></section>
+                <section><p className="mb-3 text-sm font-medium">Выравнивание текста</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => updateSetting("textAlign", "left")} className={`rounded-xl border px-3 py-3 text-sm ${settings.textAlign === "left" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>По левому краю</button><button type="button" onClick={() => updateSetting("textAlign", "justify")} className={`rounded-xl border px-3 py-3 text-sm ${settings.textAlign === "justify" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}>По ширине</button></div></section>
               </div>
               <Button className="mt-8 w-full rounded-xl" onClick={() => setSettingsOpen(false)}>Готово</Button>
             </motion.aside>

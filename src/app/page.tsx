@@ -95,7 +95,7 @@ const base64ToBlob = (value: string, type = "application/octet-stream"): Blob =>
 };
 type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; coverBlobType?: string; fileBlobBase64?: string; fileBlobType?: string };
 
-const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32 };
+const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32, pageWidth: "standard" as const, textAlign: "left" as const };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
   const normalized = source.replace(/\r\n?/g, "\n").trim();
@@ -500,6 +500,7 @@ export default function HomePage() {
       });
       return (
         <ReadingInterface
+          bookId={currentBook.id}
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
