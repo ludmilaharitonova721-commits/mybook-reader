@@ -27,11 +27,11 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
     <nav
       aria-label="Основная навигация"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 px-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden",
+        "fixed inset-x-0 bottom-0 z-40 overflow-x-auto overscroll-x-contain border-t border-border/70 bg-background/90 px-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden",
         className,
       )}
     >
-      <div className="mx-auto flex max-w-xl items-center justify-around">
+      <div className="mx-auto flex w-max min-w-full items-center justify-start gap-1">
         {items.map(({ id, label, icon: Icon }) => {
           const active = activeSection === id;
           return (
@@ -42,7 +42,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(
-                "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium transition-colors",
+                "flex min-w-[56px] shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium transition-colors",
                 active ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
