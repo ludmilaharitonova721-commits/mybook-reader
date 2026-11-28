@@ -57,9 +57,9 @@ Allowed statuses: `draft`, `pending`, `published`. The Worker keeps the legacy `
 
 For now `coverUrl` must be an HTTPS URL. The existing browser editor can store uploaded images as data URLs in localStorage; those data URLs must not be sent to D1. A later R2 integration should upload image files and save the resulting public/controlled HTTPS URL.
 
-## 5. Frontend integration is a separate step
+## 5. Frontend integration
 
-The current `list_publication/page.tsx` still uses localStorage. This API does not make the UI server-backed until the frontend is updated to call these routes, store the returned token only in session memory/sessionStorage, and show login/authorization states. Do not expose the owner password in client code.
+The `list_publication/page.tsx` branch now calls the API for public listing, author login, admin listing, create/update/delete, and view counts. The author token is held in `sessionStorage` for the browser session. Local browser items remain as an offline fallback/backup and are not automatically migrated to the server. Only authenticated author changes are sent to D1. Do not expose the owner password in client code.
 
 ## Security notes
 
