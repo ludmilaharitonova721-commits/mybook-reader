@@ -17,6 +17,7 @@ type CatalogBook = StoredBook & {
   views?: number;
   rating?: number;
   ratingCount?: number;
+  sizeBytes?: number;
   sourceUrl?: string;
   fileUrl?: string;
   isRemote?: boolean;
@@ -68,7 +69,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
       language: String(item.language ?? ""), coverUrl: String(item.coverUrl ?? ""),
       fileFormat: (String(item.fileFormat ?? "txt") === "pdf" || String(item.fileFormat ?? "txt") === "epub" ? String(item.fileFormat) : "txt") as StoredBook["fileFormat"],
       content: String(item.content ?? ""), views: Number(item.views ?? 0), rating: Number(item.rating ?? 0),
-      ratingCount: Number(item.ratingCount ?? 0), sourceUrl: String(item.sourceUrl ?? ""),
+      ratingCount: Number(item.ratingCount ?? 0), sizeBytes: Number(item.sizeBytes ?? 0), sourceUrl: String(item.sourceUrl ?? ""),
       fileUrl: API_URL + "/api/books/" + String(item.id) + "/file", isRemote: true,
     } satisfies CatalogBook));
     setBooks((current) => {
