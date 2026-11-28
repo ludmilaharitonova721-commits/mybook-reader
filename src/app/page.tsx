@@ -616,9 +616,9 @@ export default function HomePage() {
     }
 
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 pt-20 sm:p-6 sm:pt-8 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#625775] via-[#657c70] to-[#765b45] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+          <section className="relative mb-8 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#625775] via-[#657c70] to-[#765b45] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
             <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b7e2]/25 blur-3xl" />
             <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a8d0b6]/20 blur-2xl" />
             <div className="relative z-10 max-w-2xl">
@@ -644,9 +644,9 @@ export default function HomePage() {
               </div>
             </div>
             <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-3.5 shadow-sm backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
             </div>
           </section>
 
