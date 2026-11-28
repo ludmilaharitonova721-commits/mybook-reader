@@ -160,8 +160,8 @@ export default function ReadingInterface({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className={`mx-auto w-full ${pageWidthClass} ${family} ${contentColor}`}
-          style={{ textAlign: settings.textAlign, fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)` }}
+          className={`mx-auto w-full rounded-[1.5rem] border ${pageWidthClass} ${family} ${contentColor}`}
+          style={{ textAlign: settings.textAlign, fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)`, paddingBlock: "clamp(2.5rem, 7vh, 5rem)", backgroundColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(255,255,255,.035)" : "rgba(255,253,250,.62)", borderColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(207,190,220,.16)" : "rgba(128,107,159,.16)", boxShadow: settings.theme === "dark" || settings.theme === "night" ? "0 18px 50px rgba(0,0,0,.18)" : "0 18px 50px rgba(67,52,62,.07)" }}
         >
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
