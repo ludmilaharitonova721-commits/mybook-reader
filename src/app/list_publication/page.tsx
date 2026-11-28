@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import SiteNavigation from "@/components/app/site-navigation";
 
 type Publication = {
   id: string;
@@ -122,6 +123,8 @@ export default function PublicationsPage() {
 
   useEffect(() => {
     try {
+      const editorRequested = new URLSearchParams(window.location.search).get("editor") === "1";
+      if (editorRequested && !window.sessionStorage.getItem(TOKEN_KEY)) setLoginOpen(true);
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Publication[];
@@ -139,7 +142,7 @@ export default function PublicationsPage() {
     const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
     if (savedToken) fetch(API_URL + "/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
-      .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); setIsAdmin(true); })
+      .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); setIsAdmin(true); if (new URLSearchParams(window.location.search).get("editor") === "1") setEditorOpen(true); })
       .catch(() => window.sessionStorage.removeItem(TOKEN_KEY));
   }, []);
 
@@ -281,6 +284,7 @@ export default function PublicationsPage() {
       setServerItems(Array.isArray(adminData.items) ? adminData.items : []);
       setApiAvailable(true);
       setIsAdmin(true);
+      if (new URLSearchParams(window.location.search).get("editor") === "1") setEditorOpen(true);
       setAdminPassword("");
       setLoginOpen(false);
       setNotice("Вы вошли как автор. Управление публикациями доступно.");
@@ -314,6 +318,7 @@ export default function PublicationsPage() {
     <main className="min-h-screen bg-[#eee9df] px-4 pb-16 pt-5 text-[#332f28] sm:px-7 sm:pt-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="text-sm text-[#625b50]">{isAdmin ? <>Редактор: <strong>Lina Winter</strong></> : "Публичный каталог публикаций"}</div><div className="flex flex-wrap items-center gap-2"><ThemeToggle />{isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm font-medium text-[#435b4b]">Вход автора</button>}<a href={appPath("/")} className="inline-flex items-center gap-2 rounded-full border border-[#d7cbb9] bg-[#f8f4ec] px-4 py-2 text-sm font-medium text-[#435b4b] hover:bg-white"><ArrowLeft className="h-4 w-4" /> Вернуться к библиотеке</a></div></header>
+        <SiteNavigation active="publications" />
         <nav aria-label="Навигация публикаций" className="mb-7 flex flex-wrap gap-2 rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-3"><button onClick={() => { if (!isAdmin) { setLoginOpen(true); setNotice("Войдите как автор, чтобы создавать серверные публикации."); } else openNew(); }} className="rounded-xl bg-[#435b4b] px-4 py-2.5 text-sm font-semibold text-white"><Plus className="mr-1 inline h-4 w-4" /> Добавить публикацию</button><button onClick={() => { if (!isAdmin) { setLoginOpen(true); setNotice("Войдите как автор, чтобы просматривать материалы на одобрении."); return; } setActiveView("pending"); setSelectedId(null); setEditorOpen(false); }} className="rounded-xl px-3 py-2.5 text-sm hover:bg-[#eee9df]">Публикации для одобрения</button><button onClick={() => { if (!isAdmin) { setLoginOpen(true); setNotice("Войдите как автор, чтобы открыть свои публикации."); return; } setActiveView("mine"); setSelectedId(null); setEditorOpen(false); }} className="rounded-xl px-3 py-2.5 text-sm hover:bg-[#eee9df]">Мои публикации</button><button onClick={() => { if (!isAdmin) { setLoginOpen(true); setNotice("Войдите как автор, чтобы просматривать все публикации."); return; } setActiveView("all"); setSelectedId(null); setEditorOpen(false); }} className="rounded-xl px-3 py-2.5 text-sm hover:bg-[#eee9df]">Все публикации</button><button onClick={() => {setActiveView("online");setSelectedId(null);setEditorOpen(false);}} className="rounded-xl px-3 py-2.5 text-sm hover:bg-[#eee9df]">Публикации в сети</button></nav>
 
         {selected ? (
