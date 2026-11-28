@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+
 type ReporterProps = {
   error?: Error & { digest?: string };
   reset?: () => void;
@@ -116,7 +118,7 @@ export default function ErrorReporter({ error, reset }: ReporterProps) {
           </button>
           <button
             type="button"
-            onClick={() => { window.location.href = "/"; }}
+            onClick={() => { window.location.assign(`${APP_BASE_PATH}/`); }}
             className="ml-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-5 py-2.5 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             В библиотеку
