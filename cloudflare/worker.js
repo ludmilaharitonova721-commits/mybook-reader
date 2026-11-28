@@ -239,7 +239,7 @@ export default {
         if (coverUrl && !/^https:\\/\\//i.test(coverUrl)) return json({ error: "COVER_URL_MUST_BE_HTTPS" }, 400, cors);
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
-        const published = body.published === true ? 1 : 0;
+        const published = 0;
         await env.DB.prepare(
           "INSERT INTO audiobooks (id,title,description,genre,author,narrator,cover_url,created_at,updated_at,published,rights_confirmed,views) VALUES (?,?,?,?,?,?,?,?,?,?,1,0)"
         ).bind(id, title, cleanString(body.description, 4000), cleanString(body.genre, 100, "Разное"), cleanString(body.author, 160), cleanString(body.narrator, 160), coverUrl, now, now, published).run();
