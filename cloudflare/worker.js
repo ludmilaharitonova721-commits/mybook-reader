@@ -246,6 +246,23 @@ export default {
         return json({ ok: true, id, published: Boolean(published) }, 201, cors);
       }
 
+      const audioBookAdminMatch = path.match(/^\/api\/admin\/audiobooks\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "PATCH" && audioBookAdminMatch) {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        if (typeof body?.published !== "boolean") return json({ error: "PUBLISHED_FLAG_REQUIRED" }, 400, cors);
+        const existing = await env.DB.prepare("SELECT id,rights_confirmed FROM audiobooks WHERE id=?").bind(audioBookAdminMatch[1]).first();
+        if (!existing) return json({ error: "AUDIOBOOK_NOT_FOUND" }, 404, cors);
+        if (body.published && Number(existing.rights_confirmed) !== 1) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        if (body.published) {
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM audiobook_chapters WHERE audiobook_id=?").bind(audioBookAdminMatch[1]).first();
+          if (Number(count?.total || 0) < 1) return json({ error: "ADD_AT_LEAST_ONE_CHAPTER_BEFORE_PUBLISHING" }, 400, cors);
+        }
+        await env.DB.prepare("UPDATE audiobooks SET published=?,updated_at=? WHERE id=?")
+          .bind(body.published ? 1 : 0, new Date().toISOString(), audioBookAdminMatch[1]).run();
+        return json({ ok: true, published: body.published }, 200, cors);
+      }
+
       const audioChapterMatch = path.match(/^\\/api\\/admin\\/audiobooks\\/([A-Za-z0-9_-]{1,100})\\/chapters$/);
       if (request.method === "POST" && audioChapterMatch) {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
