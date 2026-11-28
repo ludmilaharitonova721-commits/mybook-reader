@@ -265,7 +265,9 @@ export default {
           if (file.size <= 0 || file.size > 95 * 1024 * 1024) return json({ error: "AUDIO_FILE_TOO_LARGE_MAX_95_MB" }, 413, cors);
           const extension = String(file.name || "").split(".").pop().toLowerCase();
           const byExtension = { mp3:"audio/mpeg", m4a:"audio/mp4", mp4:"audio/mp4", aac:"audio/aac", ogg:"audio/ogg", opus:"audio/ogg", wav:"audio/wav", webm:"audio/webm", flac:"audio/flac" };
-          contentType = file.type || byExtension[extension] || "";
+          const rawContentType = file.type || byExtension[extension] || "";
+          const aliases = { "audio/x-m4a": "audio/mp4", "audio/x-wav": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-flac": "audio/flac", "application/ogg": "audio/ogg" };
+          contentType = aliases[rawContentType] || rawContentType;
           const allowedTypes = ["audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/webm","audio/flac"];
           if (!allowedTypes.includes(contentType)) return json({ error: "UNSUPPORTED_AUDIO_FORMAT" }, 415, cors);
           if (!env.AUDIO_BUCKET) return json({ error: "R2_AUDIO_BUCKET_NOT_CONFIGURED" }, 503, cors);
