@@ -468,6 +468,26 @@ export default function HomePage() {
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
   const pageDescription = activeSection === "reading" ? "Продолжите чтение с того места, где остановились" : activeSection === "favorites" ? "Книги, к которым хочется возвращаться" : "Ваша личная коллекция историй и идей";
 
+  const persistBookProgress = (book: BookData, page: number, totalPages = book.totalPages ?? 1) => {
+    const safeTotalPages = Number.isSafeInteger(totalPages) && totalPages > 0 ? totalPages : 1;
+    const safePage = Math.min(safeTotalPages, Math.max(1, Number.isSafeInteger(page) ? page : 1));
+    const progress = Math.min(100, Math.round((safePage / safeTotalPages) * 100));
+    const updatedBook = { ...book, currentPage: safePage, totalPages: safeTotalPages, progress };
+
+    setCurrentPage(safePage);
+    setCurrentBook((previous) => previous?.id === book.id ? updatedBook : previous);
+    setBooks((previous) => previous.map((item) => item.id === book.id ? updatedBook : item));
+
+    const record: StoredBook = {
+      ...updatedBook,
+      coverUrl: updatedBook.coverUrl?.startsWith("blob:") ? undefined : updatedBook.coverUrl,
+      dateAdded: updatedBook.dateAdded.toISOString(),
+    };
+    void saveStoredBooks([record]).catch((error: unknown) => {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить прогресс чтения.");
+    });
+  };
+
   const renderContent = () => {
     if (currentBook) {
       if (currentBook.fileFormat === "pdf" && currentBook.fileBlob) {
@@ -478,17 +498,8 @@ export default function HomePage() {
             author={currentBook.author}
             currentPage={currentPage}
             onBack={() => setCurrentBook(null)}
-            onPageChange={(page) => {
-              setCurrentPage(page);
-              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-              setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-            }}
-            onPageCount={(count) => {
-              setCurrentPage((page) => Math.min(Math.max(1, page), count));
-              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, totalPages: count, currentPage: Math.min(Math.max(1, book.currentPage ?? 1), count) } : book));
-              setCurrentBook((previous) => previous ? { ...previous, totalPages: count, currentPage: Math.min(Math.max(1, previous.currentPage ?? 1), count) } : previous);
-            }}
+            onPageChange={(page) => persistBookProgress(currentBook, page)}
+            onPageCount={(count) => persistBookProgress(currentBook, Math.min(currentPage, count), count)}
           />
         );
       }
@@ -514,22 +525,12 @@ export default function HomePage() {
           speechText={completeSpeechText}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
-          onChapterSelect={(page) => {
-            setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-          }}
+          onChapterSelect={(page) => persistBookProgress(currentBook, page)}
           currentPage={currentPage}
           totalPages={currentBook.totalPages ?? 1}
           initialSettings={{ ...readingSettings, theme: isDarkMode ? "dark" : "light" }}
           onBack={() => setCurrentBook(null)}
-          onPageChange={(page) => {
-            setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
-          }}
+          onPageChange={(page) => persistBookProgress(currentBook, page)}
         />
       );
     }
