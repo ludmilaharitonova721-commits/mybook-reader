@@ -40,20 +40,20 @@ export default function GlobalSiteDrawer() {
         aria-expanded={open}
         aria-controls="my-book-reader-site-drawer"
         onClick={() => setOpen(value => !value)}
-        className="fixed left-3 top-3 z-[100] flex h-11 w-11 items-center justify-center rounded-xl border border-[#d9dfd2] bg-[#f8f7f2]/95 text-[#435b4b] shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#78927a]"
+        className="fixed left-3 top-3 z-[10000] flex h-11 w-11 items-center justify-center rounded-xl border border-[#d9dfd2] bg-[#f8f7f2]/95 text-[#435b4b] shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#78927a]"
       >
         {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[99]" role="presentation">
+        <div className="fixed inset-0 z-[9998] isolate" role="presentation">
           <button
             type="button"
             aria-label="Закрыть меню"
             onClick={() => setOpen(false)}
-            className="absolute inset-0 h-full w-full cursor-default bg-slate-950/45 backdrop-blur-[2px]"
+            className="absolute inset-0 z-0 h-full w-full cursor-default bg-slate-950/65 backdrop-blur-sm"
           />
-          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r border-[#dfe4d9] bg-[#f8f7f2] px-4 pb-6 pt-20 text-[#354638] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r border-[#dfe4d9] bg-[#f8f7f2] px-4 pb-6 pt-20 text-[#354638] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" style={{ backgroundColor: "#f8f7f2", color: "#354638", opacity: 1, isolation: "isolate" }}>
             <div className="mb-4 border-b border-[#dfe4d9] pb-4 dark:border-slate-700">
               <div className="text-lg font-bold tracking-wide">MY BOOK READER</div>
               <p className="mt-1 text-xs text-[#687666] dark:text-slate-400">Все разделы сайта в одном меню</p>
