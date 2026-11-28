@@ -143,6 +143,12 @@ export default function HomePage() {
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const requestedSection = new URLSearchParams(window.location.search).get("section");
+    const allowedSections = ["library", "reading", "authors", "titles", "genres", "collections", "favorites", "search", "settings"];
+    if (requestedSection && allowedSections.includes(requestedSection)) setActiveSection(requestedSection);
+  }, []);
+
+  useEffect(() => {
     try {
       const savedTheme = window.localStorage.getItem("my-book-reader-theme");
       const nextDarkMode = savedTheme !== "light";
