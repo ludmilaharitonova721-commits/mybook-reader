@@ -360,8 +360,13 @@ export default function HomePage() {
       }
     }
 
-    setCurrentBook(bookToOpen);
-    setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+    const safeTotalPages = Number.isSafeInteger(book.totalPages) && (book.totalPages ?? 0) > 0 ? book.totalPages! : 1;
+    const savedPage = Number.isSafeInteger(book.currentPage) && (book.currentPage ?? 0) >= 1
+      ? book.currentPage!
+      : Math.ceil(safeTotalPages * (Number.isFinite(book.progress) ? Math.min(100, Math.max(0, book.progress)) : 0) / 100);
+    const safePage = Math.min(safeTotalPages, Math.max(1, savedPage));
+    setCurrentBook({ ...bookToOpen, currentPage: safePage, totalPages: safeTotalPages, progress: Math.min(100, Math.round((safePage / safeTotalPages) * 100)) });
+    setCurrentPage(safePage);
   };
 
   const handleBookAdded = async (data: AddedBookData) => {
