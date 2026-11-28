@@ -150,7 +150,7 @@ html:not(.dark) body {
 
 
 /* Lavender · mint · sage · walnut — My Book Reader library palette */
-:root, html.dark {
+.library-theme, .audio-theme {
   color-scheme: dark;
   --color-background: #17151d;
   --color-foreground: #f4f0f5;
@@ -178,7 +178,7 @@ html:not(.dark) body {
   --surface-glass: rgba(33, 30, 41, .88);
   --shadow-card: 0 14px 36px rgba(7, 5, 12, .25);
 }
-html:not(.dark) {
+html:not(.dark) .library-theme, html:not(.dark) .audio-theme {
   color-scheme: light;
   --color-background: #f7f4f0;
   --color-foreground: #39312f;
@@ -206,12 +206,12 @@ html:not(.dark) {
   --surface-glass: rgba(255, 253, 250, .9);
   --shadow-card: 0 14px 36px rgba(67, 52, 62, .08);
 }
-body {
+.library-theme, .audio-theme {
   background-image:
     radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .16), transparent 34rem),
     radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .12), transparent 32rem);
 }
-html:not(.dark) body {
+html:not(.dark) .library-theme, html:not(.dark) .audio-theme {
   background-image:
     radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .14), transparent 34rem),
     radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .13), transparent 32rem);
