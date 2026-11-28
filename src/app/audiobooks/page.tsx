@@ -11,9 +11,24 @@ type Audiobook = { id: string; title: string; description: string; genre: string
 const API = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
 const genres = ["Все жанры", "Аудиоспектакли", "Бизнес", "Биографии и мемуары", "Детективы и триллеры", "Для детей и аудиосказки", "История", "Классика", "Научно-популярное", "Обучение", "Поэзия", "Приключения", "Психология и философия", "Роман и проза", "Тру-крайм", "Ужасы и мистика", "Фантастика и фэнтези", "Школьная литература", "Эзотерика", "Юмор и сатира"];
 const duration = (seconds = 0) => {
-  if (!seconds) return "Длительность не указана";
-  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60);
-  return h ? h + " ч " + String(m).padStart(2, "0") + " мин" : m + " мин";
+  if (!Number.isFinite(seconds) || seconds <= 0) return "Длительность не указана";
+  const totalMinutes = Math.floor(seconds / 60);
+  const h = Math.floor(totalMinutes / 60), m = totalMinutes % 60;
+  return h ? h + " ч " + String(m).padStart(2, "0") + " мин" : totalMinutes + " мин";
+};
+
+const readAudioProgress = (): Record<string, number> => {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem("my-book-reader-audio-progress") || "{}");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(
+      Object.entries(value).filter(([key, seconds]) =>
+        key.length > 0 && typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0
+      ).slice(0, 2000)
+    ) as Record<string, number>;
+  } catch {
+    return {};
+  }
 };
 
 export default function AudiobooksPage() {
@@ -30,7 +45,7 @@ export default function AudiobooksPage() {
   const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    try { setProgress(JSON.parse(localStorage.getItem("my-book-reader-audio-progress") || "{}")); } catch {}
+    setProgress(readAudioProgress());
     fetch(API + "/api/audiobooks")
       .then(async (r) => { if (!r.ok) throw new Error("Сервис каталога пока не подключён."); return r.json(); })
       .then((data) => { setBooks(Array.isArray(data.items) ? data.items : []); setNotice(""); })
@@ -107,7 +122,7 @@ export default function AudiobooksPage() {
               {loading ? <div className="mt-5 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Подключаем каталог…</div> : visible.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((book) => <button key={book.id} onClick={() => void openBook(book)} className="group overflow-hidden rounded-[1.4rem] border border-border bg-card text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                 <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#625775] via-[#657c70] to-[#765b45]">{book.coverUrl ? <img src={book.coverUrl} alt="" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <div className="flex h-full items-center justify-center text-white/70"><Headphones className="h-14 w-14"/></div>}<span className="absolute bottom-3 left-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur">{book.genre}</span></div>
                 <div className="p-4"><h3 className="line-clamp-2 font-semibold">{book.title}</h3><p className="mt-1 text-sm text-muted-foreground">{book.author || "Автор не указан"}</p><div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><UserRound className="h-3.5 w-3.5"/>{book.narrator || "Исполнитель не указан"}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/>{duration(book.durationSeconds)}</span></div><div className="mt-4 flex items-center justify-between text-sm font-medium text-primary"><span>Открыть книгу</span><Play className="h-4 w-4"/></div></div>
-              </button>)}</div> : <div className="mt-5 rounded-2xl border border-dashed border-border bg-card p-8 text-center"><AudioLines className="mx-auto h-10 w-10 text-primary"/><h3 className="mt-3 font-semibold">Пока нет опубликованных аудиокниг</h3><p className="mt-2 text-sm text-muted-foreground">Добавьте своё произведение или легальную ссылку через управление каталогом.</p><Link href="/audiobooks/admin/" className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Добавить аудиокнигу</Link></div>}
+              </button>)}</div> : <div className="mt-5 rounded-2xl border border-dashed border-border bg-card p-8 text-center"><AudioLines className="mx-auto h-10 w-10 text-primary"/><h3 className="mt-3 font-semibold">{books.length && (query.trim() || genre !== "Все жанры") ? "Ничего не найдено" : "Пока нет опубликованных аудиокниг"}</h3><p className="mt-2 text-sm text-muted-foreground">{books.length && (query.trim() || genre !== "Все жанры") ? "Измените поисковый запрос или выберите другой жанр." : "Добавьте своё произведение или легальную ссылку через управление каталогом."}</p>{books.length && (query.trim() || genre !== "Все жанры") ? <button type="button" onClick={() => { setQuery(""); setGenre("Все жанры"); }} className="mt-4 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Сбросить фильтры</button> : <Link href="/audiobooks/admin/" className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Добавить аудиокнигу</Link>}</div>}
             </section>
             <aside className="h-fit rounded-2xl border border-border bg-card p-5"><div className="flex items-center gap-2 font-semibold"><BookOpen className="h-5 w-5 text-primary"/> О разделе</div><p className="mt-3 text-sm leading-6 text-muted-foreground">Здесь будут собраны аудиокниги, загруженные владельцем библиотеки, и записи с разрешённых внешних источников. Каталог пополняется постепенно.</p><Link href="/audiobooks/admin/" className="mt-4 inline-flex text-sm font-semibold text-primary hover:underline">Перейти к добавлению →</Link></aside>
           </div>
