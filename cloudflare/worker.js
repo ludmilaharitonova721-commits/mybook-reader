@@ -350,6 +350,9 @@ export default {
         };
         if (status === 206) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + total;
         if (object.httpEtag) headers.ETag = object.httpEtag;
+        if (url.searchParams.get("download") === "1") {
+          headers["Content-Disposition"] = 'attachment; filename="audiobook-chapter-' + audioChapterMatch[2] + '"';
+        }
         return new Response(object.body, { status, headers });
       }
 
