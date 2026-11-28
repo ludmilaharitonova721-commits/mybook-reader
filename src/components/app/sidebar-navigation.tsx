@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react'
-import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus, Newspaper, NotebookPen } from 'lucide-react'
+import { Book, Heart, Library, Search, Settings, BookOpen, FolderOpen, Moon, Sun, User, Plus, Newspaper, NotebookPen, PenSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -30,11 +30,12 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const navigationItems: NavigationItem[] = [
   { id: 'library', labelKey: 'Библиотека', icon: Library, href: '/library' },
   { id: 'collections', labelKey: 'Коллекции', icon: FolderOpen, href: '/collections' },
-  { id: 'reading', labelKey: 'Чтение', icon: BookOpen, href: '/reading' },
+  { id: 'reading', labelKey: 'Читалка', icon: BookOpen, href: '/?section=reading' },
   { id: 'favorites', labelKey: 'Избранное', icon: Heart, href: '/favorites' },
   { id: 'search', labelKey: 'Поиск', icon: Search, href: '/search' },
-  { id: 'publications', labelKey: 'Публикации', icon: Newspaper, href: '/list_publication' },
-  { id: 'blog', labelKey: 'Блог', icon: NotebookPen, href: '/blog' },
+  { id: 'publications', labelKey: 'Публикации', icon: Newspaper, href: '/list_publication/' },
+  { id: 'editor', labelKey: 'Редактор публикаций', icon: PenSquare, href: '/list_publication/?editor=1' },
+  { id: 'blog', labelKey: 'Блог', icon: NotebookPen, href: '/blog/' },
   { id: 'settings', labelKey: 'Настройки', icon: Settings, href: '/settings' }
 ]
 
@@ -78,7 +79,7 @@ export default function SidebarNavigation({
                 "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
               )}
-              onClick={() => ['publications', 'blog'].includes(item.id) ? window.location.assign(`${APP_BASE_PATH}${item.href}/`) : onSectionChange(item.id)}
+              onClick={() => ['publications', 'editor', 'blog'].includes(item.id) ? window.location.assign(`${APP_BASE_PATH}${item.href}`) : onSectionChange(item.id)}
             >
               <Icon className="w-4 h-4 mr-3" /> {item.labelKey}
             </Button>
