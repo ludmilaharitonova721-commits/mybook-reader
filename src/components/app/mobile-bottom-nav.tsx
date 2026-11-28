@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, Headphones, Users, BookText, Tags } from "lucide-react";
+import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, PenSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileBottomNavigationProps {
@@ -21,6 +21,7 @@ const items = [
   { id: "favorites", label: "Любимое", icon: Heart },
   { id: "search", label: "Поиск", icon: Search },
   { id: "publications", label: "Статьи", icon: Newspaper },
+  { id: "editor", label: "Редактор", icon: PenSquare },
   { id: "blog", label: "Блог", icon: NotebookPen },
   { id: "audiobooks", label: "Аудио", icon: Headphones },
   { id: "settings", label: "Ещё", icon: Settings },
@@ -42,7 +43,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
             <button
               key={id}
               type="button"
-              onClick={() => ['publications', 'blog', 'audiobooks'].includes(id) ? window.location.assign(`${APP_BASE_PATH}/${id === "blog" ? "blog" : id === "audiobooks" ? "audiobooks" : "list_publication"}/`) : onSectionChange(id)}
+              onClick={() => ['publications', 'editor', 'blog', 'audiobooks'].includes(id) ? window.location.assign(`${APP_BASE_PATH}${id === "blog" ? "/blog/" : id === "audiobooks" ? "/audiobooks/" : id === "editor" ? "/list_publication/?editor=1" : "/list_publication/"}`) : onSectionChange(id)}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(
