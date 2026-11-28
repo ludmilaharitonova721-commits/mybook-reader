@@ -79,7 +79,7 @@ export default function AudiobooksPage() {
   }, [chapter, sleepMinutes]);
 
   return (
-    <main className="min-h-screen px-4 pb-28 pt-5 text-foreground sm:px-7 lg:px-10">
+    <main className="audio-theme min-h-screen px-4 pb-28 pt-5 text-foreground sm:px-7 lg:px-10">
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> My Book Reader</Link>
