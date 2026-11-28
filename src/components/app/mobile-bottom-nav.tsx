@@ -55,7 +55,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
         <div className="absolute inset-x-3 bottom-full mb-2 max-h-[min(60vh,420px)] overflow-y-auto rounded-2xl border border-border bg-background/95 p-2 shadow-2xl">
           <div className="mb-1 flex items-center justify-between px-2 py-1">
             <span className="text-sm font-semibold text-foreground">Дополнительные разделы</span>
-            <button type="button" aria-label="Закрыть меню" onClick={() => setMoreOpen(false)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted">
+            <button type="button" aria-label="Закрыть меню" onClick={() => setMoreOpen(false)} className="rounded-lg p-2 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -65,7 +65,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
                 key={id}
                 type="button"
                 onClick={() => { setMoreOpen(false); navigate(id, onSectionChange); }}
-                className={cn("flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors", activeSection === id ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")}
+                className={cn("flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", activeSection === id ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{label}</span>
@@ -84,7 +84,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
               onClick={() => { setMoreOpen(false); navigate(id, onSectionChange); }}
               aria-current={active ? "page" : undefined}
               aria-label={label}
-              className={cn("relative z-[61] pointer-events-auto flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-medium transition-colors", active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+              className={cn("relative z-[61] pointer-events-auto flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
             >
               <span className={cn("flex h-7 w-10 items-center justify-center rounded-full transition-colors", active && "bg-primary/10")}>
                 <Icon className="h-[18px] w-[18px]" />
@@ -98,7 +98,7 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
           aria-expanded={moreOpen}
           aria-label={moreOpen ? "Закрыть дополнительные разделы" : "Открыть дополнительные разделы"}
           onClick={() => setMoreOpen((open) => !open)}
-          className={cn("relative z-[61] flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-medium", moreOpen ? "text-primary" : "text-muted-foreground")}
+          className={cn("relative z-[61] flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", moreOpen ? "text-primary" : "text-muted-foreground")}
         >
           <span className={cn("flex h-7 w-10 items-center justify-center rounded-full", moreOpen && "bg-primary/10")}>
             {moreOpen ? <X className="h-[18px] w-[18px]" /> : <MoreHorizontal className="h-[18px] w-[18px]" />}
