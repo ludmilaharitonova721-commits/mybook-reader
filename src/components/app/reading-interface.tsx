@@ -59,7 +59,6 @@ export default function ReadingInterface({
 }: ReadingInterfaceProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
   const touchStartX = useRef(0);
   const progress = Math.min(100, Math.max(0, (currentPage / totalPages) * 100));
