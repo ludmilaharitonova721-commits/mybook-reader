@@ -479,13 +479,9 @@ export const saveStoredBooks = async (books: StoredBook[]): Promise<void> => {
           }
         };
         if (fileBlob) {
-          const fileRequest = fileStore.get(book.id);
-          fileRequest.onsuccess = () => {
-            const existing = fileRequest.result as StoredBookFile | undefined;
-            if (!existing || existing.blob.size !== fileBlob.size || existing.blob.type !== fileBlob.type) {
-              fileStore.put({ id: book.id, blob: fileBlob } satisfies StoredBookFile);
-            }
-          };
+          // A replacement can have the same size and MIME type as the previous file.
+          // Always write an explicitly supplied blob so imports/replacements cannot keep stale bytes.
+          fileStore.put({ id: book.id, blob: fileBlob } satisfies StoredBookFile);
         }
       });
       transaction.oncomplete = () => resolve();
