@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen } from "lucide-react";
+import { Bookmark, BookOpen, Heart, Library, Search, Settings, Newspaper, NotebookPen, PenSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MobileBottomNavigationProps {
@@ -13,11 +13,12 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 
 const items = [
   { id: "library", label: "Библиотека", icon: Library },
-  { id: "reading", label: "Читаю", icon: BookOpen },
+  { id: "reading", label: "Читалка", icon: BookOpen },
   { id: "collections", label: "Подборки", icon: Bookmark },
   { id: "favorites", label: "Любимое", icon: Heart },
   { id: "search", label: "Поиск", icon: Search },
-  { id: "publications", label: "Статьи", icon: Newspaper },
+  { id: "publications", label: "Публикации", icon: Newspaper },
+  { id: "editor", label: "Редактор", icon: PenSquare },
   { id: "blog", label: "Блог", icon: NotebookPen },
   { id: "settings", label: "Ещё", icon: Settings },
 ];
@@ -27,22 +28,22 @@ export default function MobileBottomNavigation({ activeSection, onSectionChange,
     <nav
       aria-label="Основная навигация"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/90 px-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden",
+        "fixed inset-x-0 bottom-0 z-40 overflow-x-auto border-t border-border/70 bg-background/90 px-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl md:hidden",
         className,
       )}
     >
-      <div className="mx-auto flex max-w-xl items-center justify-around">
+      <div className="mx-auto flex min-w-max items-center gap-1">
         {items.map(({ id, label, icon: Icon }) => {
           const active = activeSection === id;
           return (
             <button
               key={id}
               type="button"
-              onClick={() => ['publications', 'blog'].includes(id) ? window.location.assign(`${APP_BASE_PATH}/${id === "blog" ? "blog" : "list_publication"}/`) : onSectionChange(id)}
+              onClick={() => ['publications', 'editor', 'blog'].includes(id) ? window.location.assign(`${APP_BASE_PATH}${id === "blog" ? "/blog/" : id === "editor" ? "/list_publication/?editor=1" : "/list_publication/"}`) : onSectionChange(id)}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               className={cn(
-                "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium transition-colors",
+                "flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium transition-colors",
                 active ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
