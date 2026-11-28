@@ -85,7 +85,18 @@ export default function ReadingInterface({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSettingsOpen(false);
+      if (event.key === "Escape") {
+        setSettingsOpen(false);
+        setPanel(null);
+        return;
+      }
+      const target = event.target;
+      const isEditing = target instanceof HTMLElement && (
+        target.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+        target.getAttribute("role") === "textbox"
+      );
+      if (isEditing || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "ArrowRight" && currentPage < totalPages) onPageChange?.(currentPage + 1);
       if (event.key === "ArrowLeft" && currentPage > 1) onPageChange?.(currentPage - 1);
     };
@@ -110,7 +121,14 @@ export default function ReadingInterface({
     setSettings((current) => ({ ...current, [key]: value }));
   };
 
-  const family = settings.fontFamily === "inter" ? "font-sans" : settings.fontFamily === "system" ? "font-sans" : "font-serif";
+  const family = settings.fontFamily === "inter" || settings.fontFamily === "system" ? "font-sans" : "font-serif";
+  const fontFamilyCss = settings.fontFamily === "times"
+    ? '"Times New Roman", Times, serif'
+    : settings.fontFamily === "inter"
+      ? 'Inter, ui-sans-serif, system-ui, sans-serif'
+      : settings.fontFamily === "system"
+        ? 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+        : 'Georgia, "Times New Roman", serif';
   const contentColor = settings.theme === "dark" || settings.theme === "night" ? "text-inherit" : "text-[#39362f]";
   const paragraphs = content.split("\n").filter((paragraph) => paragraph.trim());
   const pageWidthClass = settings.pageWidth === "narrow" ? "max-w-[48ch]" : settings.pageWidth === "wide" ? "max-w-[82ch]" : "max-w-[66ch]";
@@ -161,7 +179,7 @@ export default function ReadingInterface({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
           className={`mx-auto w-full rounded-[1.5rem] border ${pageWidthClass} ${family} ${contentColor}`}
-          style={{ textAlign: settings.textAlign, fontSize: `clamp(${Math.min(settings.fontSize, 17)}px, ${settings.fontSize}px, ${settings.fontSize}px)`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)`, paddingBlock: "clamp(2.5rem, 7vh, 5rem)", backgroundColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(255,255,255,.035)" : "rgba(255,253,250,.62)", borderColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(207,190,220,.16)" : "rgba(128,107,159,.16)", boxShadow: settings.theme === "dark" || settings.theme === "night" ? "0 18px 50px rgba(0,0,0,.18)" : "0 18px 50px rgba(67,52,62,.07)" }}
+          style={{ textAlign: settings.textAlign, fontFamily: fontFamilyCss, fontSize: `${settings.fontSize}px`, lineHeight: settings.lineHeight, paddingInline: `min(${settings.margin}px, 5vw)`, paddingBlock: "clamp(2.5rem, 7vh, 5rem)", backgroundColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(255,255,255,.035)" : "rgba(255,253,250,.62)", borderColor: settings.theme === "dark" || settings.theme === "night" ? "rgba(207,190,220,.16)" : "rgba(128,107,159,.16)", boxShadow: settings.theme === "dark" || settings.theme === "night" ? "0 18px 50px rgba(0,0,0,.18)" : "0 18px 50px rgba(67,52,62,.07)" }}
         >
           <div className="mb-10 text-center">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] opacity-50">{bookTitle}</p>
