@@ -38,10 +38,10 @@ interface ReadingInterfaceProps {
 const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
 
 const themeClasses: Record<string, string> = {
-  light: "bg-[#f8f6f0] text-[#29271f]",
-  sepia: "bg-[#f1e6d2] text-[#453728]",
-  dark: "bg-[#20211f] text-[#e9e5dc]",
-  night: "bg-[#101310] text-[#c5d6b8]",
+  light: "bg-[#f7f4f0] text-[#39312f]",
+  sepia: "bg-[#f1eadc] text-[#51433b]",
+  dark: "bg-[#211e29] text-[#f1edf4]",
+  night: "bg-[#17151d] text-[#e5dced]",
 };
 
 export default function ReadingInterface({
@@ -123,7 +123,7 @@ export default function ReadingInterface({
       transition={{ duration: 0.28, ease: "easeOut" }}
       className={`reader-mobile-safe fixed inset-0 z-50 flex flex-col ${themeClasses[settings.theme] ?? themeClasses.sepia}`}
     >
-      <header className="relative z-10 flex min-h-16 items-center justify-between border-b border-black/10 bg-white/45 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-6">
+      <header className="relative z-10 flex min-h-16 items-center justify-between border-b border-current/10 bg-current/[0.035] px-3 backdrop-blur-xl sm:px-6">
         <Button variant="ghost" onClick={onBack} className="shrink-0 gap-2 rounded-full px-3" aria-label="Вернуться в библиотеку">
           <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Библиотека</span>
         </Button>
@@ -145,7 +145,7 @@ export default function ReadingInterface({
       </header>
 
       <main
-        className="reader-mobile-safe flex-1 overflow-y-auto overscroll-contain px-4 py-8 sm:px-8 sm:py-12"
+        className="reader-mobile-safe flex-1 overflow-y-auto overscroll-contain bg-black/[0.025] px-4 py-6 sm:px-8 sm:py-10"
         onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? 0; }}
         onTouchEnd={(event) => {
           const diff = touchStartX.current - (event.changedTouches[0]?.clientX ?? touchStartX.current);
@@ -178,7 +178,7 @@ export default function ReadingInterface({
         </motion.article>
       </main>
 
-      <footer className="relative z-10 border-t border-black/10 bg-white/55 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-8">
+      <footer className="relative z-10 border-t border-current/10 bg-current/[0.035] px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-xl sm:px-8">
         {chapters.length > 0 && (
           <div className="mx-auto mb-3 max-w-3xl">
             <Select
@@ -213,7 +213,7 @@ export default function ReadingInterface({
               onChange={(event) => onPageChange?.(Number(event.target.value))}
               disabled={totalPages <= 1}
               aria-label="Перейти к странице"
-              className="h-2 w-full cursor-pointer accent-[#9a7858] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-2 w-full cursor-pointer accent-[#9278b4] disabled:cursor-not-allowed disabled:opacity-50"
             />
             <div className="mt-1 flex justify-between text-[10px] opacity-45"><span>Начало</span><span>Конец</span></div>
           </div>
