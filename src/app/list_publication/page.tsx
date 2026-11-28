@@ -28,7 +28,7 @@ const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 const STORAGE_KEY = "my-book-reader-publications-v1";
 const API_URL = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 const TOKEN_KEY = "my-book-reader-admin-token";
-const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература"];
+const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
 
 const starterPublications: Publication[] = [
   {
@@ -221,15 +221,16 @@ export default function PublicationsPage() {
     };
     if (isAdmin) {
       const token = window.sessionStorage.getItem(TOKEN_KEY) || "";
+      const existsOnServer = serverItems.some((item) => item.id === next.id);
       try {
-        const response = await fetch(API_URL + (existing ? "/api/publications/" + encodeURIComponent(next.id) : "/api/admin/publications"), {
-          method: existing ? "PATCH" : "POST",
+        const response = await fetch(API_URL + (existsOnServer ? "/api/publications/" + encodeURIComponent(next.id) : "/api/admin/publications"), {
+          method: existsOnServer ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
           body: JSON.stringify({ ...next, status }),
         });
-        if (!response.ok) throw new Error(response.status === 401 ? "Сессия истекла. Войдите снова." : "Сервер не сохранил материал.");
-        const saved = existing ? next : (await response.json()).item as Publication;
-        setServerItems((prev) => existing ? prev.map((item) => item.id === next.id ? next : item) : [saved, ...prev]);
+        if (!response.ok) throw new Error(response.status === 401 ? "Сессия истекла. Войдите снова." : response.status === 404 ? "Материал не найден на сервере. Обновите список и попробуйте снова." : "Сервер не сохранил материал.");
+        const saved = existsOnServer ? next : (await response.json()).item as Publication;
+        setServerItems((prev) => existsOnServer ? prev.map((item) => item.id === next.id ? next : item) : [saved, ...prev.filter((item) => item.id !== saved.id)]);
       } catch (error) { setNotice(error instanceof Error ? error.message : "Не удалось сохранить на сервере."); return; }
     }
     setItems((previous) => existing ? previous.map((item) => item.id === existing.id ? next : item) : [next, ...previous]);
@@ -271,11 +272,22 @@ export default function PublicationsPage() {
     try {
       const response = await fetch(API_URL + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: adminPassword }) });
       if (!response.ok) { setNotice(response.status === 429 ? "Слишком много попыток. Подождите 15 минут." : "Неверный пароль."); return; }
-      const data = await response.json(); window.sessionStorage.setItem(TOKEN_KEY, data.token); setAdminPassword(""); setIsAdmin(true); setLoginOpen(false);
+      const data = await response.json();
+      window.sessionStorage.setItem(TOKEN_KEY, data.token);
       const adminResponse = await fetch(API_URL + "/api/admin/publications", { headers: { Authorization: "Bearer " + data.token } });
       if (!adminResponse.ok) throw new Error("Не удалось получить публикации автора.");
-      const adminData = await adminResponse.json(); setServerItems(Array.isArray(adminData.items) ? adminData.items : []); setApiAvailable(true); setNotice("Вы вошли как автор. Управление публикациями доступно.");
-    } catch { setNotice("Не удалось подключиться к API. Проверьте Worker."); }
+      const adminData = await adminResponse.json();
+      setServerItems(Array.isArray(adminData.items) ? adminData.items : []);
+      setApiAvailable(true);
+      setIsAdmin(true);
+      setAdminPassword("");
+      setLoginOpen(false);
+      setNotice("Вы вошли как автор. Управление публикациями доступно.");
+    } catch {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+      setIsAdmin(false);
+      setNotice("Не удалось завершить вход. Проверьте пароль и доступность Worker.");
+    }
   };
   const logoutAdmin = () => { window.sessionStorage.removeItem(TOKEN_KEY); setIsAdmin(false); setNotice("Вы вышли из редакторской панели."); };
   const openArticle = async (item: Publication) => {
