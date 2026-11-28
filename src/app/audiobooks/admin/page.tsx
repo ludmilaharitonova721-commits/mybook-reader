@@ -42,6 +42,15 @@ export default function AudiobooksAdminPage() {
     try { const r=await fetch(API+"/api/admin/audiobooks",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({title,author,narrator,genre,description,coverUrl,published,rightsConfirmed:rights})}); const d=await r.json(); if(!r.ok) throw new Error(d.error||"Не удалось создать карточку"); setBookId(d.id);setSaved(true);setNotice("Карточка аудиокниги создана. Теперь добавьте главы."); }
     catch(err){setNotice(err instanceof Error?err.message:"Ошибка сохранения");}finally{setBusy(false);}
   };
+  const togglePublish = async () => {
+    if (!bookId) return;
+    setBusy(true); setNotice("");
+    try {
+      const r = await fetch(API + "/api/admin/audiobooks/" + encodeURIComponent(bookId), { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ published: !published }) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error === "ADD_AT_LEAST_ONE_CHAPTER_BEFORE_PUBLISHING" ? "Сначала добавьте хотя бы одну главу." : d.error || "Не удалось изменить публикацию.");
+      setPublished(Boolean(d.published)); setNotice(d.published ? "Аудиокнига опубликована в каталоге." : "Аудиокнига снята с публикации.");
+    } catch (err) { setNotice(err instanceof Error ? err.message : "Ошибка публикации."); } finally { setBusy(false); }
+  };
   const addChapter = async (e: FormEvent) => {
     e.preventDefault(); if(!bookId)return; if(!file && !externalUrl.trim()){setNotice("Выберите аудиофайл или укажите внешнюю HTTPS-ссылку.");return;} if(externalUrl && !/^https:\/\//i.test(externalUrl)){setNotice("Внешний источник должен начинаться с https://");return;}
     setBusy(true);setNotice("");
@@ -69,6 +78,7 @@ export default function AudiobooksAdminPage() {
           <div className="text-center text-xs text-muted-foreground">или</div><label className="block text-sm">Легальная внешняя HTTPS-ссылка<input value={externalUrl} onChange={e=>setExternalUrl(e.target.value)} placeholder="https://…" className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-3"/></label>
           <button disabled={busy||(!file&&!externalUrl)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><FileAudio className="h-4 w-4"/>{busy?"Добавляем…":"Добавить главу"}</button>
           <p className="text-xs text-muted-foreground">После добавления главы можно добавить следующую, изменив номер. Сохраните карточку и главы по очереди.</p>
+          <button type="button" onClick={()=>void togglePublish()} disabled={busy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{published?"Снять с публикации":"Опубликовать аудиокнигу"}</button>
           <button type="button" onClick={()=>{setSaved(false);setBookId("");setTitle("");setAuthor("");setNarrator("");setDescription("");setCoverUrl("");setRights(false);setPublished(false);setChapterTitle("");setChapterNumber("1");setExternalUrl("");setFile(null);}} className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Добавить ещё одну аудиокнигу</button>
         </form>}
       </div>}
