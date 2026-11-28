@@ -195,6 +195,187 @@ export default {
       }
 
 
+      // Shared online book library
+      if (request.method === "GET" && path === "/api/books") {
+        const query = cleanString(url.searchParams.get("q"), 160).toLocaleLowerCase("ru");
+        const author = cleanString(url.searchParams.get("author"), 160);
+        const genre = cleanString(url.searchParams.get("genre"), 100);
+        const letter = cleanString(url.searchParams.get("letter"), 2).toLocaleUpperCase("ru");
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+        const rows = await env.DB.prepare(
+          "SELECT id,title,author,genre,description,publisher,publication_year,isbn,page_count,language,word_count,char_count,reading_minutes,cover_url,source_url,file_format,size_bytes,created_at,views,rating_sum,rating_count FROM library_books WHERE published=1 ORDER BY created_at DESC LIMIT 500"
+        ).all();
+        const items = (rows.results || []).filter((row) => {
+          const haystack = (row.title + " " + row.author + " " + row.genre).toLocaleLowerCase("ru");
+          return (!query || haystack.includes(query))
+            && (!author || row.author === author)
+            && (!genre || row.genre.split(/[,;]+/).map((value) => value.trim()).includes(genre))
+            && (!letter || (url.searchParams.get("by") === "author" ? row.author : row.title).trim().charAt(0).toLocaleUpperCase("ru") === letter);
+        }).slice(0, limit).map((row) => ({
+          id: row.id, title: row.title, author: row.author, genre: row.genre,
+          description: row.description, publisher: row.publisher, publicationYear: row.publication_year,
+          isbn: row.isbn, pageCount: row.page_count, language: row.language,
+          wordCount: Number(row.word_count || 0), charCount: Number(row.char_count || 0),
+          readingMinutes: Number(row.reading_minutes || 0), coverUrl: row.cover_url,
+          sourceUrl: row.source_url, fileFormat: row.file_format, sizeBytes: Number(row.size_bytes || 0),
+          createdAt: row.created_at, views: Number(row.views || 0),
+          rating: Number(row.rating_count || 0) ? Number((row.rating_sum / row.rating_count).toFixed(2)) : 0,
+          ratingCount: Number(row.rating_count || 0), hasFile: Boolean(row.object_key || row.text_content || row.source_url),
+        }));
+        return json({ items }, 200, { ...cors, "cache-control": "public, max-age=60" });
+      }
+
+      if (request.method === "GET" && path === "/api/admin/books") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const rows = await env.DB.prepare("SELECT * FROM library_books ORDER BY updated_at DESC LIMIT 300").all();
+        return json({ items: (rows.results || []).map((row) => ({
+          id: row.id, title: row.title, author: row.author, genre: row.genre, description: row.description,
+          publisher: row.publisher, publicationYear: row.publication_year, isbn: row.isbn,
+          pageCount: row.page_count, language: row.language, coverUrl: row.cover_url,
+          fileFormat: row.file_format, createdAt: row.created_at, updatedAt: row.updated_at,
+          published: Number(row.published) === 1, views: Number(row.views || 0),
+          rating: Number(row.rating_count || 0) ? Number((row.rating_sum / row.rating_count).toFixed(2)) : 0,
+          ratingCount: Number(row.rating_count || 0),
+        })) }, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/admin/books") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const length = Number(request.headers.get("content-length") || 0);
+        if (length > 96 * 1024 * 1024) return json({ error: "BOOK_FILE_TOO_LARGE_MAX_95_MB" }, 413, cors);
+        const form = await request.formData();
+        const title = cleanString(form.get("title"), 240);
+        const author = cleanString(form.get("author"), 180);
+        const genre = cleanString(form.get("genre"), 140, "Разное") || "Разное";
+        const rightsConfirmed = form.get("rightsConfirmed") === "true";
+        if (!title || !rightsConfirmed) return json({ error: "TITLE_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 400, cors);
+        const coverUrl = cleanString(form.get("coverUrl"), 2048);
+        if (coverUrl && !/^https:\/\//i.test(coverUrl)) return json({ error: "COVER_URL_MUST_BE_HTTPS" }, 400, cors);
+        const sourceUrl = cleanString(form.get("sourceUrl"), 2048);
+        if (sourceUrl) {
+          let parsed;
+          try { parsed = new URL(sourceUrl); } catch { return json({ error: "INVALID_SOURCE_URL" }, 400, cors); }
+          if (parsed.protocol !== "https:" || parsed.username || parsed.password) return json({ error: "SOURCE_URL_MUST_BE_HTTPS" }, 400, cors);
+        }
+        const description = cleanString(form.get("description"), 5000);
+        const publisher = cleanString(form.get("publisher"), 180);
+        const yearValue = cleanString(form.get("publicationYear"), 4);
+        const publicationYear = yearValue && /^\d{4}$/.test(yearValue) ? Number(yearValue) : null;
+        const isbn = cleanString(form.get("isbn"), 32);
+        const pageValue = Number(form.get("pageCount") || 0);
+        const pageCount = Number.isInteger(pageValue) && pageValue > 0 && pageValue <= 100000 ? pageValue : null;
+        const language = cleanString(form.get("language"), 80);
+        const file = form.get("file");
+        let objectKey = "", contentType = "", fileFormat = "", sizeBytes = 0, textContent = "";
+        if (file && typeof file === "object" && "stream" in file && "size" in file && file.size > 0) {
+          if (file.size > 95 * 1024 * 1024) return json({ error: "BOOK_FILE_TOO_LARGE_MAX_95_MB" }, 413, cors);
+          const extension = String(file.name || "").split(".").pop().toLowerCase();
+          const types = { pdf: "application/pdf", epub: "application/epub+zip", txt: "text/plain; charset=utf-8" };
+          if (!Object.hasOwn(types, extension)) return json({ error: "SUPPORTED_BOOK_FORMATS_PDF_EPUB_TXT" }, 415, cors);
+          contentType = types[extension];
+          fileFormat = extension;
+          if (!env.LIBRARY_BUCKET) return json({ error: "R2_LIBRARY_BUCKET_NOT_CONFIGURED" }, 503, cors);
+          const id = crypto.randomUUID();
+          objectKey = "library/" + id + "/book." + extension;
+          sizeBytes = Number(file.size);
+          await env.LIBRARY_BUCKET.put(objectKey, file.stream(), { httpMetadata: { contentType }, customMetadata: { bookId: id, originalName: cleanString(file.name, 180) } });
+          const now = new Date().toISOString();
+          try {
+            await env.DB.prepare("INSERT INTO library_books (id,title,author,genre,description,publisher,publication_year,isbn,page_count,language,cover_url,source_url,object_key,content_type,file_format,size_bytes,rights_confirmed,published,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,1,?,?)")
+              .bind(id, title, author, genre, description, publisher, publicationYear, isbn, pageCount, language, coverUrl, "", objectKey, contentType, fileFormat, sizeBytes, now, now).run();
+          } catch (error) { await env.LIBRARY_BUCKET.delete(objectKey); throw error; }
+          return json({ ok: true, id, published: true, fileFormat, sizeBytes }, 201, cors);
+        }
+        textContent = cleanString(form.get("textContent"), 500000);
+        if (!textContent && !sourceUrl) return json({ error: "BOOK_FILE_OR_TEXT_OR_HTTPS_SOURCE_REQUIRED" }, 400, cors);
+        const words = textContent ? textContent.trim().split(/\s+/u).length : 0;
+        const chars = textContent.length;
+        fileFormat = textContent ? "txt" : "link";
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO library_books (id,title,author,genre,description,publisher,publication_year,isbn,page_count,language,word_count,char_count,reading_minutes,cover_url,source_url,file_format,text_content,rights_confirmed,published,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,1,?,?)")
+          .bind(id, title, author, genre, description, publisher, publicationYear, isbn, pageCount, language, words, chars, words ? Math.ceil(words / 200) : 0, coverUrl, sourceUrl, fileFormat, textContent, now, now).run();
+        return json({ ok: true, id, published: true, fileFormat }, 201, cors);
+      }
+
+      const adminBookMatch = path.match(/^\/api\/admin\/books\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "PATCH" && adminBookMatch) {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        if (typeof body?.published !== "boolean") return json({ error: "PUBLISHED_FLAG_REQUIRED" }, 400, cors);
+        const existing = await env.DB.prepare("SELECT id,object_key,text_content,source_url FROM library_books WHERE id=?").bind(adminBookMatch[1]).first();
+        if (!existing) return json({ error: "BOOK_NOT_FOUND" }, 404, cors);
+        if (body.published && !existing.object_key && !existing.text_content && !existing.source_url) return json({ error: "BOOK_SOURCE_REQUIRED" }, 400, cors);
+        await env.DB.prepare("UPDATE library_books SET published=?,updated_at=? WHERE id=?").bind(body.published ? 1 : 0, new Date().toISOString(), adminBookMatch[1]).run();
+        return json({ ok: true, published: body.published }, 200, cors);
+      }
+
+      const publicBookMatch = path.match(/^\/api\/books\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "GET" && publicBookMatch) {
+        const row = await env.DB.prepare("SELECT * FROM library_books WHERE id=? AND published=1 AND rights_confirmed=1").bind(publicBookMatch[1]).first();
+        if (!row) return json({ error: "NOT_FOUND" }, 404, cors);
+        await env.DB.prepare("UPDATE library_books SET views=views+1 WHERE id=?").bind(publicBookMatch[1]).run();
+        const ratings = await env.DB.prepare("SELECT rating FROM library_book_ratings WHERE book_id=? ORDER BY created_at DESC LIMIT 20").bind(publicBookMatch[1]).all();
+        return json({ item: {
+          id: row.id, title: row.title, author: row.author, genre: row.genre, description: row.description,
+          publisher: row.publisher, publicationYear: row.publication_year, isbn: row.isbn,
+          pageCount: row.page_count, language: row.language, wordCount: Number(row.word_count || 0),
+          charCount: Number(row.char_count || 0), readingMinutes: Number(row.reading_minutes || 0),
+          coverUrl: row.cover_url, sourceUrl: row.source_url, fileFormat: row.file_format,
+          createdAt: row.created_at, views: Number(row.views || 0) + 1,
+          rating: Number(row.rating_count || 0) ? Number((row.rating_sum / row.rating_count).toFixed(2)) : 0,
+          ratingCount: Number(row.rating_count || 0), content: row.text_content || "",
+          hasFile: Boolean(row.object_key || row.text_content || row.source_url),
+        } }, 200, cors);
+      }
+
+      const publicBookFileMatch = path.match(/^\/api\/books\/([A-Za-z0-9_-]{1,100})\/file$/);
+      if (request.method === "GET" && publicBookFileMatch) {
+        const row = await env.DB.prepare("SELECT object_key,content_type,size_bytes,title,text_content,source_url FROM library_books WHERE id=? AND published=1 AND rights_confirmed=1").bind(publicBookFileMatch[1]).first();
+        if (!row) return json({ error: "NOT_FOUND" }, 404, cors);
+        if (row.source_url) return Response.redirect(row.source_url, 302);
+        if (row.text_content) return new Response(row.text_content, { status: 200, headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": "inline; filename*=UTF-8''book.txt" } });
+        if (!row.object_key || !env.LIBRARY_BUCKET) return json({ error: "BOOK_FILE_NOT_FOUND" }, 404, cors);
+        const total = Number(row.size_bytes || 0);
+        const rangeHeader = request.headers.get("Range") || "";
+        let object, status = 200, start = 0, end = Math.max(0, total - 1);
+        if (rangeHeader) {
+          const rangeMatch = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
+          if (!rangeMatch || !total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          start = Number(rangeMatch[1]); end = rangeMatch[2] ? Math.min(Number(rangeMatch[2]), total - 1) : total - 1;
+          if (start > end || start >= total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          object = await env.LIBRARY_BUCKET.get(row.object_key, { range: { offset: start, length: end - start + 1 } });
+          status = 206;
+        } else object = await env.LIBRARY_BUCKET.get(row.object_key);
+        if (!object) return json({ error: "BOOK_FILE_NOT_FOUND" }, 404, cors);
+        const headers = { ...cors, "Content-Type": row.content_type || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600", "Content-Length": String(status === 206 ? end - start + 1 : total) };
+        if (status === 206) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + total;
+        if (object.httpEtag) headers.ETag = object.httpEtag;
+        headers["Content-Disposition"] = "inline";
+        return new Response(object.body, { status, headers });
+      }
+
+      if (request.method === "POST" && path.match(/^\/api\/books\/[A-Za-z0-9_-]{1,100}\/rating$/)) {
+        const ratingMatch = path.match(/^\/api\/books\/([A-Za-z0-9_-]{1,100})\/rating$/);
+        const body = await readJson(request);
+        const rating = Number(body?.rating);
+        const visitorKey = cleanString(body?.visitorKey, 100);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5 || visitorKey.length < 16) return json({ error: "INVALID_RATING" }, 400, cors);
+        const exists = await env.DB.prepare("SELECT id FROM library_books WHERE id=? AND published=1 AND rights_confirmed=1").bind(ratingMatch[1]).first();
+        if (!exists) return json({ error: "BOOK_NOT_FOUND" }, 404, cors);
+        const old = await env.DB.prepare("SELECT id,rating FROM library_book_ratings WHERE book_id=? AND visitor_key=?").bind(ratingMatch[1], visitorKey).first();
+        const now = new Date().toISOString();
+        if (old) {
+          await env.DB.prepare("UPDATE library_books SET rating_sum=rating_sum-?+? WHERE id=?").bind(Number(old.rating), rating, ratingMatch[1]).run();
+          await env.DB.prepare("UPDATE library_book_ratings SET rating=?,updated_at=? WHERE id=?").bind(rating, now, old.id).run();
+        } else {
+          await env.DB.prepare("INSERT INTO library_book_ratings (id,book_id,visitor_key,rating,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), ratingMatch[1], visitorKey, rating, now, now).run();
+          await env.DB.prepare("UPDATE library_books SET rating_sum=rating_sum+?,rating_count=rating_count+1 WHERE id=?").bind(rating, ratingMatch[1]).run();
+        }
+        const updated = await env.DB.prepare("SELECT rating_sum,rating_count FROM library_books WHERE id=?").bind(ratingMatch[1]).first();
+        return json({ ok: true, rating: Number((updated.rating_sum / updated.rating_count).toFixed(2)), ratingCount: Number(updated.rating_count) }, 200, cors);
+      }
+
       if (request.method === "GET" && path === "/api/audiobooks") {
         const rows = await env.DB.prepare(
           "SELECT b.id,b.title,b.description,b.genre,b.author,b.narrator,b.cover_url,b.created_at,b.updated_at,b.views,COUNT(c.id) AS chapter_count,COALESCE(SUM(c.duration_seconds),0) AS duration_seconds FROM audiobooks b LEFT JOIN audiobook_chapters c ON c.audiobook_id=b.id WHERE b.published=1 AND b.rights_confirmed=1 GROUP BY b.id ORDER BY b.created_at DESC LIMIT 200"
