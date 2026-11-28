@@ -52,7 +52,7 @@ function cleanArticle(html: string) {
           (["P", "H2", "H3", "SPAN"].includes(element.tagName) && attribute.name === "style");
         const safeResource =
           attribute.name !== "href" && attribute.name !== "src" ||
-          (element.tagName === "IFRAME" ? isSafeVideo(attribute.value) : /^(https?:|data:image\\/(png|jpeg|webp);base64,)/i.test(attribute.value));
+          (element.tagName === "IFRAME" ? isSafeVideo(attribute.value) : /^(https?:|data:image\/(png|jpeg|webp);base64,)/i.test(attribute.value));
         if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
       });
       if (element.tagName === "A") {
