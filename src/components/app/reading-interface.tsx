@@ -62,6 +62,7 @@ export default function ReadingInterface({
   initialSettings = { fontSize: 19, fontFamily: "georgia", theme: "sepia", lineHeight: 1.8, margin: 32, pageWidth: "standard", textAlign: "left" },
 }: ReadingInterfaceProps) {
   const [settings, setSettings] = useState(initialSettings);
+  const [settingsLoadedFor, setSettingsLoadedFor] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
   const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
@@ -71,6 +72,33 @@ export default function ReadingInterface({
   const [savedNotes, setSavedNotes] = useState<Array<{ page: number; text: string }>>([]);
   const touchStartX = useRef(0);
   const progress = Math.min(100, Math.max(0, (currentPage / totalPages) * 100));
+
+  useEffect(() => {
+    let restored = initialSettings;
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(`mbr-reading-settings-${bookId}`) ?? "null");
+      if (stored && typeof stored === "object") {
+        const value = stored as Record<string, unknown>;
+        restored = {
+          ...initialSettings,
+          fontSize: typeof value.fontSize === "number" && Number.isFinite(value.fontSize) ? Math.min(28, Math.max(14, value.fontSize)) : initialSettings.fontSize,
+          fontFamily: ["georgia", "times", "inter", "system"].includes(String(value.fontFamily)) ? String(value.fontFamily) : initialSettings.fontFamily,
+          theme: ["light", "sepia", "dark", "night"].includes(String(value.theme)) ? String(value.theme) : initialSettings.theme,
+          lineHeight: typeof value.lineHeight === "number" && Number.isFinite(value.lineHeight) ? Math.min(2.1, Math.max(1.3, value.lineHeight)) : initialSettings.lineHeight,
+          margin: typeof value.margin === "number" && Number.isFinite(value.margin) ? Math.min(56, Math.max(0, value.margin)) : initialSettings.margin,
+          pageWidth: ["narrow", "standard", "wide"].includes(String(value.pageWidth)) ? value.pageWidth as ReadingSettings["pageWidth"] : initialSettings.pageWidth,
+          textAlign: value.textAlign === "justify" || value.textAlign === "left" ? value.textAlign : initialSettings.textAlign,
+        };
+      }
+    } catch { /* Ignore invalid or unavailable saved settings. */ }
+    setSettings(restored);
+    setSettingsLoadedFor(bookId);
+  }, [bookId, initialSettings]);
+
+  useEffect(() => {
+    if (settingsLoadedFor !== bookId) return;
+    try { localStorage.setItem(`mbr-reading-settings-${bookId}`, JSON.stringify(settings)); } catch { /* Storage may be unavailable. */ }
+  }, [bookId, settings, settingsLoadedFor]);
 
   useEffect(() => {
     try {
