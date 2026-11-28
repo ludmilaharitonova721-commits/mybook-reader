@@ -171,23 +171,23 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   }, [onPageChange, pageCount]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#252525] text-white">
-      <header className="flex min-h-14 items-center gap-3 border-b border-white/10 bg-[#181818] px-3 sm:px-5">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#17151d] text-[#f1edf4]">
+      <header className="flex min-h-14 items-center gap-3 border-b border-[#cbb8e2]/15 bg-[#211e29] px-3 sm:px-5">
         <Button variant="ghost" size="icon" onClick={onBack} aria-label="Вернуться в библиотеку"><ArrowLeft className="h-5 w-5" /></Button>
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{title}</p><p className="truncate text-xs text-white/55">{author}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{title}</p><p className="truncate text-xs text-[#c5bacd]">{author}</p></div>
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(1))))} aria-label="Уменьшить масштаб"><ZoomOut className="h-4 w-4" /></Button>
         <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(1))))} aria-label="Увеличить масштаб"><ZoomIn className="h-4 w-4" /></Button>
       </header>
       <main ref={containerRef} className="flex min-h-0 flex-1 items-start justify-center overflow-auto p-4 sm:p-6">
-        {loading ? <p className="m-auto text-sm text-white/70">Открываем PDF…</p> : error ? <div role="alert" className="m-auto max-w-lg rounded-xl border border-red-400/30 bg-red-950/40 p-5 text-sm text-red-100">{error}<p className="mt-2 text-xs text-red-100/70">Исходный файл остаётся в библиотеке. Попробуйте открыть его ещё раз.</p></div> : <canvas ref={canvasRef} className="max-w-none bg-white shadow-2xl" aria-label={`Страница ${currentPage} из ${pageCount}`} />}
+        {loading ? <p className="m-auto text-sm text-[#d8cfdf]">Открываем PDF…</p> : error ? <div role="alert" className="m-auto max-w-lg rounded-xl border border-red-400/30 bg-red-950/40 p-5 text-sm text-red-100">{error}<p className="mt-2 text-xs text-red-100/70">Исходный файл остаётся в библиотеке. Попробуйте открыть его ещё раз.</p></div> : <canvas ref={canvasRef} className="max-w-none bg-white shadow-2xl" aria-label={`Страница ${currentPage} из ${pageCount}`} />}
       </main>
-      <footer className="border-t border-white/10 bg-[#181818] px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 sm:px-6">
+      <footer className="border-t border-[#cbb8e2]/15 bg-[#211e29] px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => changePage(currentPage - 1)} disabled={currentPage <= 1 || loading} aria-label="Предыдущая страница"><ChevronLeft className="h-5 w-5" /></Button>
-          <input aria-label="Номер страницы" type="number" min={1} max={pageCount || 1} value={currentPage} onChange={(event) => changePage(Number(event.target.value))} disabled={!pageCount} className="w-16 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-center text-sm tabular-nums" />
+          <input aria-label="Номер страницы" type="number" min={1} max={pageCount || 1} value={currentPage} onChange={(event) => changePage(Number(event.target.value))} disabled={!pageCount} className="w-16 rounded-lg border border-[#cbb8e2]/20 bg-[#292532] px-2 py-1.5 text-center text-sm tabular-nums text-[#f1edf4]" />
           <span className="text-xs text-white/60">из {pageCount || "—"}</span>
-          <input aria-label="Перейти к странице" type="range" min={1} max={Math.max(1, pageCount)} step={1} value={Math.min(currentPage, Math.max(1, pageCount))} onChange={(event) => changePage(Number(event.target.value))} disabled={!pageCount} className="min-w-0 flex-1 accent-white" />
+          <input aria-label="Перейти к странице" type="range" min={1} max={Math.max(1, pageCount)} step={1} value={Math.min(currentPage, Math.max(1, pageCount))} onChange={(event) => changePage(Number(event.target.value))} disabled={!pageCount} className="min-w-0 flex-1 accent-[#b9a6d8]" />
           <Button variant="ghost" size="icon" onClick={() => changePage(currentPage + 1)} disabled={!pageCount || currentPage >= pageCount} aria-label="Следующая страница"><ChevronRight className="h-5 w-5" /></Button>
         </div>
       </footer>
