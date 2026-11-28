@@ -8,7 +8,6 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 type Chapter = { id: string; title: string; chapterNumber: number; audioUrl?: string; externalUrl?: string; durationSeconds?: number };
 type Audiobook = { id: string; title: string; description: string; genre: string; author: string; narrator: string; coverUrl: string; durationSeconds: number; views: number; chapters?: Chapter[] };
 const API = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const genres = ["Все жанры", "Аудиоспектакли", "Бизнес", "Биографии и мемуары", "Детективы и триллеры", "Для детей и аудиосказки", "История", "Классика", "Научно-популярное", "Обучение", "Поэзия", "Приключения", "Психология и философия", "Роман и проза", "Тру-крайм", "Ужасы и мистика", "Фантастика и фэнтези", "Школьная литература", "Эзотерика", "Юмор и сатира"];
 const duration = (seconds = 0) => {
   if (!seconds) return "Длительность не указана";
@@ -59,8 +58,8 @@ export default function AudiobooksPage() {
     <main className="min-h-screen px-4 pb-28 pt-5 text-foreground sm:px-7 lg:px-10">
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 flex items-center justify-between gap-3">
-          <Link href={BASE + "/"} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> My Book Reader</Link>
-          <div className="flex items-center gap-2"><Link href={BASE + "/audiobooks/admin/"} className="rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted">Управление</Link><ThemeToggle /></div>
+          <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> My Book Reader</Link>
+          <div className="flex items-center gap-2"><Link href="/audiobooks/admin/" className="rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted">Управление</Link><ThemeToggle /></div>
         </header>
 
         {!selected ? <>
