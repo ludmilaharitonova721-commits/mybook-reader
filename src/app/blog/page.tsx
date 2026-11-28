@@ -287,7 +287,7 @@ export default function BlogPage() {
                   <div className="p-5">
                     <div className="text-xs font-semibold uppercase tracking-wider text-[#829078]">{post.category || "Без рубрики"} · {formatDate(post.createdAt)}</div>
                     <h3 className="mt-3 font-serif text-2xl leading-snug text-[#30392d]">{post.title}</h3>
-                    <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#737b6b]">{post.excerpt || post.content.replace(/<[^>]*>/g, " ").slice(0, 150)}</p>
+                    <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#737b6b]">{post.excerpt || (post.content || "").replace(/<[^>]*>/g, " ").slice(0, 150)}</p>
                     <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#52634b]">Читать запись <ChevronRight className="h-4 w-4" /></span>
                   </div>
                 </button>
