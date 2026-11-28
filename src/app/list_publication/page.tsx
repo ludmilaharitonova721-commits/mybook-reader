@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 
 type Publication = {
   id: string;
