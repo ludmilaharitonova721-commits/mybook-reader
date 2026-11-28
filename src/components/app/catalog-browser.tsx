@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BookOpen, Search, UserRound, Tags, CalendarDays, Clock3, FileText, Languages } from "lucide-react";
+import { ArrowLeft, BookOpen, Search, UserRound, Tags, FileText } from "lucide-react";
 import { getStoredBooks, type StoredBook } from "@/lib/book-storage";
 
 type CatalogMode = "authors" | "titles" | "genres";
