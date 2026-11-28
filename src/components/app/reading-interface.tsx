@@ -104,22 +104,27 @@ export default function ReadingInterface({
     try {
       const storedBookmarks: unknown = JSON.parse(localStorage.getItem(`mbr-bookmarks-${bookId}`) ?? "[]");
       const storedNotes: unknown = JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]");
+      const safeTotalPages = Number.isSafeInteger(totalPages) && totalPages > 0 ? totalPages : 1;
       setBookmarks(Array.isArray(storedBookmarks)
-        ? [...new Set(storedBookmarks.filter((page): page is number => typeof page === "number" && Number.isSafeInteger(page) && page >= 1))].slice(0, 2000).sort((a, b) => a - b)
+        ? [...new Set(storedBookmarks.filter((page): page is number =>
+            typeof page === "number" && Number.isSafeInteger(page) && page >= 1 && page <= safeTotalPages
+          ))].slice(0, 2000).sort((a, b) => a - b)
         : []);
       setSavedNotes(Array.isArray(storedNotes)
         ? storedNotes.filter((item): item is { page: number; text: string } =>
             Boolean(item) && typeof item === "object" &&
             Number.isSafeInteger((item as { page?: unknown }).page) &&
             Number((item as { page: number }).page) >= 1 &&
-            typeof (item as { text?: unknown }).text === "string"
+            Number((item as { page: number }).page) <= safeTotalPages &&
+            typeof (item as { text?: unknown }).text === "string" &&
+            (item as { text: string }).text.length <= 10000
           ).slice(0, 2000).sort((a, b) => a.page - b.page)
         : []);
     } catch {
       setBookmarks([]);
       setSavedNotes([]);
     }
-  }, [bookId]);
+  }, [bookId, totalPages]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
@@ -147,13 +152,16 @@ export default function ReadingInterface({
   }, [currentPage, totalPages, onPageChange]);
 
   const toggleBookmark = () => {
-    const next = bookmarks.includes(currentPage) ? bookmarks.filter((page) => page !== currentPage) : [...bookmarks, currentPage].sort((a, b) => a - b);
+    const next = bookmarks.includes(currentPage)
+      ? bookmarks.filter((page) => page !== currentPage)
+      : [...bookmarks, currentPage].sort((a, b) => a - b).slice(0, 2000);
     setBookmarks(next);
     try { localStorage.setItem(`mbr-bookmarks-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
   };
   const saveNote = () => {
-    if (!note.trim()) return;
-    const next = [...savedNotes.filter((item) => item.page !== currentPage), { page: currentPage, text: note.trim() }].sort((a, b) => a.page - b.page);
+    const text = note.trim();
+    if (!text || text.length > 10000 || !Number.isSafeInteger(currentPage) || currentPage < 1 || currentPage > totalPages) return;
+    const next = [...savedNotes.filter((item) => item.page !== currentPage), { page: currentPage, text }].sort((a, b) => a.page - b.page).slice(0, 2000);
     setSavedNotes(next);
     try { localStorage.setItem(`mbr-notes-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
     setNote("");
