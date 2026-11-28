@@ -141,6 +141,7 @@ export default function HomePage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
+  const progressSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
@@ -495,9 +496,12 @@ export default function HomePage() {
       coverUrl: updatedBook.coverUrl?.startsWith("blob:") ? undefined : updatedBook.coverUrl,
       dateAdded: updatedBook.dateAdded.toISOString(),
     };
-    void saveStoredBooks([record]).catch((error: unknown) => {
-      setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить прогресс чтения.");
-    });
+    progressSaveQueueRef.current = progressSaveQueueRef.current
+      .catch(() => undefined)
+      .then(() => saveStoredBooks([record]))
+      .catch((error: unknown) => {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось сохранить прогресс чтения.");
+      });
   };
 
   const renderContent = () => {
