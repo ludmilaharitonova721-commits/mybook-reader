@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, Newspaper, Search, Share2, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import SiteNavigation from "@/components/app/site-navigation";
 
 type BlogPost = {
   id: string;
@@ -138,6 +139,8 @@ export default function BlogPage() {
           <ThemeToggle />
         </div>
       </header>
+
+      <SiteNavigation active="blog" />
 
       <section className="relative overflow-hidden bg-[#e9eee4]">
         <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full bg-[#d2ddc9] opacity-70 blur-2xl" />
