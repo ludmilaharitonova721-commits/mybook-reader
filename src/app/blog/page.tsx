@@ -78,7 +78,13 @@ export default function BlogPage() {
       const response = await fetch(API_URL + "/api/publications", { cache: "no-store" });
       if (!response.ok) throw new Error("Не удалось загрузить записи блога.");
       const data = await response.json();
-      setPosts(Array.isArray(data.items) ? data.items.filter((item: BlogPost) => item.status === "published" || item.published) : []);
+      const publishedItems = Array.isArray(data.items) ? data.items.filter((item: BlogPost) => item.status === "published" || item.published) : [];
+      setPosts(publishedItems);
+      const sharedPostId = new URLSearchParams(window.location.search).get("post");
+      if (sharedPostId) {
+        const sharedPost = publishedItems.find((item: BlogPost) => item.id === sharedPostId);
+        if (sharedPost) setSelected(sharedPost);
+      }
     } catch {
       setError("Сейчас не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.");
     } finally {
