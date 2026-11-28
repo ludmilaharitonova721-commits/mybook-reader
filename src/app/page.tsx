@@ -528,7 +528,7 @@ export default function HomePage() {
             <p className="mb-8 text-muted-foreground">Настройте приложение под себя.</p>
             <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
-              <p className="mb-4 text-sm text-muted-foreground">Постоянная мягкая дневная палитра: орех, тёплая бумага и шалфей. Тёмная тема убрана — глаза отдыхают в спокойных природных оттенках.</p>
+              <p className="mb-4 text-sm text-muted-foreground">Выберите удобный режим оформления. Светлая и тёмная темы доступны в меню приложения и сохраняют ваш выбор на этом устройстве.</p>
               <div className="flex flex-wrap gap-3" aria-label="Палитра приложения">
                 {[["Орех","#76543a"],["Шалфей","#71816a"],["Лесная зелень","#435b4b"],["Лён","#eee8dc"],["Тёплый камень","#d7cbb9"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
               </div>
