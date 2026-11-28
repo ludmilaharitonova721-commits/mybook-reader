@@ -91,7 +91,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
             {visibleBooks.map((book) => (
-              <Card key={book.id} className="group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1"><CardContent className="p-0"><div className="relative aspect-[3/4] bg-[#eee9df] overflow-hidden">
+              <Card key={book.id} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl"><CardContent className="p-0"><div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#eee8f4] via-[#f7f4ee] to-[#e4eee7] dark:from-[#30283a] dark:via-[#292532] dark:to-[#29372f]">
                 {book.coverUrl && imageLoadStates[book.id] !== 'error' ? (
                   <img
                     src={book.coverUrl}
@@ -114,7 +114,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
                   aria-label={`Открыть книгу «${book.title}»`}
                   className="absolute inset-0 z-10 rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 />
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#292236]/75 opacity-0 backdrop-blur-[2px] transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                   <Button size="sm" onClick={() => onBookRead(book)}><BookOpen className="h-4 w-4 mr-1" />Читать</Button>
                   <Button size="sm" variant="secondary" onClick={() => onBookDetails(book)}><Info className="h-4 w-4 mr-1" />Детали</Button>
                 </div>
