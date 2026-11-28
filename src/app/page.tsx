@@ -310,7 +310,7 @@ export default function HomePage() {
           fileBlob: fileBlobBase64 ? base64ToBlob(fileBlobBase64, fileBlobType || "application/octet-stream") : undefined,
         };
       });
-      await saveStoredBooks(restored);
+      await saveStoredBooks(restored, { deleteFileIds: restored.filter((book) => !book.fileBlob).map((book) => book.id) });
       setCatalogPage(1);
       setCatalogRefresh((value) => value + 1);
       setActiveSection("library");
