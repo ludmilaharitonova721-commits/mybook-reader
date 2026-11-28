@@ -132,6 +132,7 @@ export default {
 
       if (request.method === "POST" && path === "/api/auth/login") {
         if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "AUTH_NOT_CONFIGURED" }, 503, cors);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, attempted_at TEXT NOT NULL)").run();
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         if (await isRateLimited(env.DB, ip)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
         const body = await readJson(request);
