@@ -478,8 +478,9 @@ export default function HomePage() {
     setCurrentBook((previous) => previous?.id === book.id ? updatedBook : previous);
     setBooks((previous) => previous.map((item) => item.id === book.id ? updatedBook : item));
 
+    const { fileBlob: _fileBlob, ...bookMetadata } = updatedBook;
     const record: StoredBook = {
-      ...updatedBook,
+      ...bookMetadata,
       coverUrl: updatedBook.coverUrl?.startsWith("blob:") ? undefined : updatedBook.coverUrl,
       dateAdded: updatedBook.dateAdded.toISOString(),
     };
