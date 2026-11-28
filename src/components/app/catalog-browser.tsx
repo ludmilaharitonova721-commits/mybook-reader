@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, Search, UserRound, Tags, FileText, Eye, Star, Upload, LockKeyhole, CheckCircle2 } from "lucide-react";
 import { getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
+import { parseEpub } from "@/lib/epub-parser";
 
 type CatalogMode = "authors" | "titles" | "genres";
 type CatalogBook = StoredBook & {
@@ -214,10 +215,11 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
       if (!response.ok) throw new Error("Не удалось загрузить файл книги.");
       const blob = await response.blob();
       const format = book.fileFormat === "pdf" || book.fileFormat === "epub" ? book.fileFormat : "txt";
+      const parsed = format === "epub" ? await parseEpub(new File([blob], book.title + ".epub", { type: "application/epub+zip" })) : undefined;
       await saveStoredBooks([{
-        id: book.id, title: book.title, author: book.author, genre: book.genre, progress: 0,
-        dateAdded: book.dateAdded, fileFormat: format, fileBlob: blob, coverUrl: book.coverUrl,
-        content: format === "txt" ? await blob.text() : undefined,
+        id: book.id, title: parsed?.title || book.title, author: parsed?.author || book.author, genre: book.genre, progress: 0,
+        dateAdded: book.dateAdded, fileFormat: format, fileBlob: format === "pdf" ? blob : undefined, coverUrl: book.coverUrl,
+        content: format === "txt" ? await blob.text() : undefined, chapters: parsed?.chapters,
         totalPages: book.pageCount,
       }]);
       onReadBook(book.id);
