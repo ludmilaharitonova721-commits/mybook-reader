@@ -41,14 +41,14 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
   const filteredAndSortedBooks = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
     const filtered = books.filter((book) =>
-      book.title.toLocaleLowerCase().includes(normalizedQuery) ||
-      book.author.toLocaleLowerCase().includes(normalizedQuery) ||
-      book.genre.toLocaleLowerCase().includes(normalizedQuery)
+      String(book.title ?? "").toLocaleLowerCase().includes(normalizedQuery) ||
+      String(book.author ?? "").toLocaleLowerCase().includes(normalizedQuery) ||
+      String(book.genre ?? "").toLocaleLowerCase().includes(normalizedQuery)
     );
     return [...filtered].sort((a, b) => {
       switch (sortBy) {
-        case 'title': return a.title.localeCompare(b.title);
-        case 'author': return a.author.localeCompare(b.author);
+        case 'title': return String(a.title ?? "").localeCompare(String(b.title ?? ""));
+        case 'author': return String(a.author ?? "").localeCompare(String(b.author ?? ""));
         case 'progress': return b.progress - a.progress;
         default: return new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();
       }
@@ -119,7 +119,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
                   <Button size="sm" variant="secondary" onClick={() => onBookDetails(book)}><Info className="h-4 w-4 mr-1" />Детали</Button>
                 </div>
                 <div className="absolute top-3 right-3"><CircularProgress progress={book.progress} /></div>
-              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title}</h3><p className="text-sm text-muted-foreground mt-1">{book.author}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div></div></CardContent></Card>
+              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div></div></CardContent></Card>
             ))}
           </div>
           {totalCatalogPages > 1 && (
