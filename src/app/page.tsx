@@ -700,7 +700,7 @@ export default function HomePage() {
         )}
 
         {!currentBook && (
-          <header className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-xl md:hidden">
+          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-xl md:hidden">
             <div className="flex items-center gap-2 font-semibold">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                 <BookOpen className="h-4 w-4" />
