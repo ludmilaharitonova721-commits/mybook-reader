@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, PenSquare, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, LogIn, Home } from "lucide-react";
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
