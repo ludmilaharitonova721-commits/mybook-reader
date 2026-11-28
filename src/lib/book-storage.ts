@@ -13,6 +13,12 @@ export interface StoredBook {
   content?: string;
   totalPages?: number;
   chapters?: Array<{ title: string; content: string }>;
+  description?: string;
+  publisher?: string;
+  publicationYear?: number;
+  isbn?: string;
+  pageCount?: number;
+  language?: string;
 }
 
 interface StoredBookFile {
