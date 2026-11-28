@@ -23,7 +23,7 @@ export default function SiteNavigation({ active }: { active?: string }) {
               key={id}
               href={APP_BASE_PATH + href}
               aria-current={selected ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm ${selected ? "bg-primary text-primary-foreground shadow-sm" : "border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"}`}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-4 sm:text-sm ${selected ? "bg-primary text-primary-foreground shadow-sm" : "border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"}`}
             >
               <Icon className="h-4 w-4" />
               <span>{label}</span>
