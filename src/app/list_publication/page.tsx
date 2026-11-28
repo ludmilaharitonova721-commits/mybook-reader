@@ -211,7 +211,7 @@ export default function PublicationsPage() {
     if (!title.trim() || !plainText) { setNotice("Заполните название и содержание публикации."); return; }
     const now = new Date().toISOString();
     const existing = items.find((item) => item.id === editingId) ?? serverItems.find((item) => item.id === editingId);
-    const status = publish ? "published" : submitForApproval ? "pending" : (existing?.status ?? "draft");
+    const status = publish ? "published" : submitForApproval ? "pending" : "draft";
     const cleanContent = (editorRef.current?.innerHTML || content).trim();
     const next: Publication = {
       id: existing?.id ?? (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())),
@@ -278,6 +278,16 @@ export default function PublicationsPage() {
     } catch { setNotice("Не удалось подключиться к API. Проверьте Worker."); }
   };
   const logoutAdmin = () => { window.sessionStorage.removeItem(TOKEN_KEY); setIsAdmin(false); setNotice("Вы вышли из редакторской панели."); };
+  const openArticle = async (item: Publication) => {
+    setSelectedId(item.id);
+    window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id));
+    if (apiAvailable && serverItems.some((entry) => entry.id === item.id)) {
+      try {
+        const response = await fetch(API_URL + "/api/publications/" + encodeURIComponent(item.id));
+        if (response.ok) { const data = await response.json(); if (data.item) setServerItems((prev) => prev.map((entry) => entry.id === item.id ? data.item : entry)); }
+      } catch { /* article remains readable from cached list */ }
+    }
+  };
   const sharePublication = async (item: Publication) => {
     const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
     try {
@@ -332,7 +342,7 @@ export default function PublicationsPage() {
                   <h2 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{featured.title}</h2>
                   <p className="mt-3 max-w-2xl text-sm leading-7 text-white/90">{featured.excerpt}</p>
                   <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-white/80"><span>{featured.author}</span><span>{dateLabel(featured.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {featured.views}</span></div>
-                  <button onClick={() => { setSelectedId(featured.id); window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(featured.id)); }} className="mt-6 inline-flex w-fit items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/25">Читать публикацию <ChevronRight className="h-4 w-4" /></button>
+                  <button onClick={() => void openArticle(featured)} className="mt-6 inline-flex w-fit items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/25">Читать публикацию <ChevronRight className="h-4 w-4" /></button>
                 </div>
               </section>
             ) : <div className="rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-8 text-center text-[#766e61]">По этому запросу публикаций не найдено.</div>}
@@ -340,7 +350,7 @@ export default function PublicationsPage() {
             <div className="grid gap-5">
               {otherItems.map((item) => <article key={item.id} className="relative min-h-[300px] overflow-hidden rounded-[1.5rem] border border-[#d7cbb9] bg-[#f8f4ec] shadow-sm transition hover:shadow-md">
                 {item.coverUrl ? <img src={item.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 flex h-full items-center justify-center bg-gradient-to-br from-[#e5ded2] to-[#dcd4c5]"><BookOpen className="h-12 w-12 text-[#71816a]/60" /></div>}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1e2822]/95 via-[#1e2822]/70 to-transparent p-5 pt-20 text-white"><span className="text-xs font-semibold text-[#e1e9d9]">{item.category}</span><h3 className="mt-2 text-xl font-semibold leading-snug">{item.title}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-white/85">{item.excerpt}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75"><span>{dateLabel(item.createdAt)}</span><span>{item.author}</span><span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {item.views}</span></div><button onClick={() => { setSelectedId(item.id); window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id)); }} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-white hover:underline">Читать <ChevronRight className="h-4 w-4" /></button></div>
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1e2822]/95 via-[#1e2822]/70 to-transparent p-5 pt-20 text-white"><span className="text-xs font-semibold text-[#e1e9d9]">{item.category}</span><h3 className="mt-2 text-xl font-semibold leading-snug">{item.title}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-white/85">{item.excerpt}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75"><span>{dateLabel(item.createdAt)}</span><span>{item.author}</span><span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {item.views}</span></div><button onClick={() => void openArticle(item)} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-white hover:underline">Читать <ChevronRight className="h-4 w-4" /></button></div>
               </article>)}
             </div>
             <section className="mt-10 rounded-2xl border border-[#d7cbb9] bg-[#e5ded2]/70 p-5 text-sm leading-6 text-[#625b50]"><strong className="text-[#435b4b]">Сервер публикаций.</strong> {apiAvailable ? "Публичные публикации загружаются из серверной базы." : "Сервер временно недоступен; отображаются локальные материалы."} {isAdmin && "Вы вошли как автор: изменения отправляются в серверную базу."}</section>
