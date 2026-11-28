@@ -69,6 +69,7 @@ export default function AudiobooksAdminPage() {
           <div className="text-center text-xs text-muted-foreground">или</div><label className="block text-sm">Легальная внешняя HTTPS-ссылка<input value={externalUrl} onChange={e=>setExternalUrl(e.target.value)} placeholder="https://…" className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-3"/></label>
           <button disabled={busy||(!file&&!externalUrl)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"><FileAudio className="h-4 w-4"/>{busy?"Добавляем…":"Добавить главу"}</button>
           <p className="text-xs text-muted-foreground">После добавления главы можно добавить следующую, изменив номер. Сохраните карточку и главы по очереди.</p>
+          <button type="button" onClick={()=>{setSaved(false);setBookId("");setTitle("");setAuthor("");setNarrator("");setDescription("");setCoverUrl("");setRights(false);setPublished(false);setChapterTitle("");setChapterNumber("1");setExternalUrl("");setFile(null);}} className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Добавить ещё одну аудиокнигу</button>
         </form>}
       </div>}
       {notice&&<div role="status" className="mt-5 rounded-xl border border-border bg-muted/50 p-3 text-sm">{notice}</div>}
