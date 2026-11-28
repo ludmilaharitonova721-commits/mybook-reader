@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, PenSquare, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, LogIn, Home } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, LogIn, Home } from "lucide-react";
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const items = [
@@ -23,12 +23,22 @@ export default function GlobalSiteDrawer() {
   const [open, setOpen] = useState(false);
   const href = (path: string) => `${APP_BASE_PATH}${path}`;
 
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
+
   return (
     <>
       <button
         type="button"
         aria-label={open ? "Закрыть меню сайта" : "Открыть меню сайта"}
         aria-expanded={open}
+        aria-controls="my-book-reader-site-drawer"
         onClick={() => setOpen(value => !value)}
         className="fixed left-3 top-3 z-[100] flex h-11 w-11 items-center justify-center rounded-xl border border-[#d9dfd2] bg-[#f8f7f2]/95 text-[#435b4b] shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#78927a]"
       >
@@ -36,9 +46,14 @@ export default function GlobalSiteDrawer() {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[99]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" />
-          <aside aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r border-[#dfe4d9] bg-[#f8f7f2] px-4 pb-6 pt-20 text-[#354638] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-[99]" role="presentation">
+          <button
+            type="button"
+            aria-label="Закрыть меню"
+            onClick={() => setOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default bg-slate-950/45 backdrop-blur-[2px]"
+          />
+          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r border-[#dfe4d9] bg-[#f8f7f2] px-4 pb-6 pt-20 text-[#354638] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
             <div className="mb-4 border-b border-[#dfe4d9] pb-4 dark:border-slate-700">
               <div className="text-lg font-bold tracking-wide">MY BOOK READER</div>
               <p className="mt-1 text-xs text-[#687666] dark:text-slate-400">Все разделы сайта в одном меню</p>
