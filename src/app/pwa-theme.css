@@ -1,0 +1,106 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: dark;
+  --color-background: #0b0a16;
+  --color-foreground: #f5f2ff;
+  --color-card: #151326;
+  --color-card-foreground: #f5f2ff;
+  --color-popover: #1b1930;
+  --color-popover-foreground: #f5f2ff;
+  --color-primary: #9b7bff;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #24213a;
+  --color-secondary-foreground: #ddd6f5;
+  --color-muted: #211e36;
+  --color-muted-foreground: #a29db8;
+  --color-accent: #2a2444;
+  --color-accent-foreground: #d8ccff;
+  --color-border: rgba(190, 177, 255, .16);
+  --color-input: #151326;
+  --color-ring: #9b7bff;
+  --color-sidebar: #0d0c19;
+  --color-sidebar-foreground: #f5f2ff;
+  --color-sidebar-primary: #9b7bff;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #201b3a;
+  --color-sidebar-accent-foreground: #d8ccff;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+  --color-background: #f4f2fa;
+  --color-foreground: #211d32;
+  --color-card: #ffffff;
+  --color-card-foreground: #211d32;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #211d32;
+  --color-primary: #7652c8;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #ece8f7;
+  --color-secondary-foreground: #373149;
+  --color-muted: #f1eef8;
+  --color-muted-foreground: #716b84;
+  --color-accent: #eee9ff;
+  --color-accent-foreground: #55458a;
+  --color-border: #e4deef;
+  --color-input: #f7f5fc;
+  --color-ring: #8c70d9;
+  --color-sidebar: #faf9ff;
+  --color-sidebar-foreground: #4a4560;
+  --color-sidebar-primary: #7652c8;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #eee9ff;
+  --color-sidebar-accent-foreground: #55458a;
+}
+
+html.dark { color-scheme: dark; }
+html { min-height: 100%; background: var(--color-background); }
+body {
+  min-width: 320px;
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgb(126 93 218 / 14%), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgb(42 112 173 / 9%), transparent 32rem);
+  color: var(--color-foreground);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+h1, h2, h3, h4, .font-display { font-family: 'Manrope', 'DM Sans', sans-serif; }
+::selection { background: #7652c8; color: #ffffff; }
+:focus-visible { outline: 3px solid var(--color-ring); outline-offset: 3px; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
+
+/* Re-map the previous warm palette to the PWA Studio violet/blue theme. */
+[class*="bg-[#eee9df]"], [class*="bg-[#f7f5ef]"] { background-color: var(--color-background) !important; }
+[class*="bg-[#f8f4ec]"], [class~="bg-white"], [class*="bg-white/"] { background-color: var(--color-card) !important; }
+[class*="bg-[#e5ded2]"], [class*="bg-[#edf1e8]"] { background-color: var(--color-muted) !important; }
+[class*="bg-[#dcd4c5]"], [class*="bg-[#e9eee4]"], [class*="bg-[#eee9ff]"] { background-color: var(--color-secondary) !important; }
+[class*="bg-[#435b4b]"], [class*="bg-[#52634b]"], [class*="bg-[#33463a]"] { background-color: var(--color-primary) !important; }
+[class*="text-[#332f28]"], [class*="text-[#292b25]"], [class*="text-[#30392d]"], [class*="text-[#4d493f]"] { color: var(--color-foreground) !important; }
+[class*="text-[#5e594f]"], [class*="text-[#625b50]"], [class*="text-[#766e61]"], [class*="text-[#68705f]"], [class*="text-[#65705d]"], [class*="text-[#857b6e]"] { color: var(--color-muted-foreground) !important; }
+[class*="text-[#435b4b]"], [class*="text-[#52634b]"], [class*="text-[#71816a]"], [class*="text-[#555b4b]"] { color: var(--color-primary) !important; }
+[class*="border-[#d7cbb9]"], [class*="border-[#e7e2d7]"], [class*="border-[#e4e0d6]"], [class*="border-[#e1ded4]"], [class*="border-[#e8e3d8]"], [class*="border-[#d9dfd0]"] { border-color: var(--color-border) !important; }
+
+input:not([type="color"]), textarea, select, [contenteditable="true"] {
+  border-color: var(--color-border);
+}
+html.dark input:not([type="color"]), html.dark textarea, html.dark select, html.dark [contenteditable="true"] {
+  background-color: var(--color-input);
+  color: var(--color-foreground);
+}
+html.dark input::placeholder, html.dark textarea::placeholder { color: var(--color-muted-foreground); }
+html.dark .prose, html.dark .prose :where(p, li, blockquote, h1, h2, h3, strong) { color: var(--color-foreground); }
+html.dark header { border-color: var(--color-border); }
+html.dark main { color: var(--color-foreground); }
+html:not(.dark) body {
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgb(142 112 217 / 10%), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgb(101 183 255 / 8%), transparent 32rem);
+}
+@media (max-width: 767px) {
+  body { background-image: radial-gradient(ellipse at 80% 0%, rgb(126 93 218 / 9%), transparent 22rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
