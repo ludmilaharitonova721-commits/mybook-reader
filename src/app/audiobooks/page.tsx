@@ -41,7 +41,7 @@ export default function AudiobooksPage() {
     setSelected(book); setChapter(null);
     try {
       const r = await fetch(API + "/api/audiobooks/" + encodeURIComponent(book.id));
-      if (r.ok) { const data = await r.json(); setSelected(data.item || book); }
+      if (r.ok) { const data = await r.json(); const item = data.item || book; setSelected({ ...item, chapters: (item.chapters || []).map((entry: Chapter) => ({ ...entry, audioUrl: entry.audioUrl?.startsWith("/") ? API + entry.audioUrl : entry.audioUrl })) }); }
     } catch {}
   };
   const playChapter = (item: Chapter) => {
