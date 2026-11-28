@@ -77,7 +77,7 @@ export default function ReadingInterface({
       const storedBookmarks: unknown = JSON.parse(localStorage.getItem(`mbr-bookmarks-${bookId}`) ?? "[]");
       const storedNotes: unknown = JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]");
       setBookmarks(Array.isArray(storedBookmarks)
-        ? [...new Set(storedBookmarks.filter((page): page is number => Number.isSafeInteger(page) && page >= 1))].slice(0, 2000).sort((a, b) => a - b)
+        ? [...new Set(storedBookmarks.filter((page): page is number => typeof page === "number" && Number.isSafeInteger(page) && page >= 1))].slice(0, 2000).sort((a, b) => a - b)
         : []);
       setSavedNotes(Array.isArray(storedNotes)
         ? storedNotes.filter((item): item is { page: number; text: string } =>
