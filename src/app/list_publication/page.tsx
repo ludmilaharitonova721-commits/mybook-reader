@@ -28,7 +28,28 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
 const STORAGE_KEY = "my-book-reader-publications-v1";
-const API_URL = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
+const API_URLS = [
+  "https://my-book-reader-api.ludmilaharitonova72.workers.dev",
+  "https://my-book-reader-api.ludmilaharitonova721.workers.dev",
+];
+let activeApiUrl = API_URLS[0];
+
+// Try the configured Worker hostname first and the documented account hostname as
+// a fallback. A DNS/CORS/network failure must not prevent the author from using
+// the editor's local drafts.
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  let lastError: unknown;
+  for (const baseUrl of [activeApiUrl, ...API_URLS.filter((url) => url !== activeApiUrl)]) {
+    try {
+      const response = await fetch(baseUrl + path, init);
+      activeApiUrl = baseUrl;
+      return response;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Не удалось связаться с сервером публикаций.");
+}
 const TOKEN_KEY = "my-book-reader-admin-token";
 const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
 
@@ -136,12 +157,12 @@ export default function PublicationsPage() {
     } catch {
       setNotice("Не удалось прочитать сохранённые материалы на этом устройстве.");
     } finally { setReady(true); }
-    fetch(API_URL + "/api/publications")
+    apiFetch("/api/publications")
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); })
       .catch(() => setApiAvailable(false));
     const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
-    if (savedToken) fetch(API_URL + "/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
+    if (savedToken) apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); setIsAdmin(true); if (new URLSearchParams(window.location.search).get("editor") === "1") setEditorOpen(true); })
       .catch(() => window.sessionStorage.removeItem(TOKEN_KEY));
@@ -228,7 +249,7 @@ export default function PublicationsPage() {
       const token = window.sessionStorage.getItem(TOKEN_KEY) || "";
       const existsOnServer = serverItems.some((item) => item.id === next.id);
       try {
-        const response = await fetch(API_URL + (existsOnServer ? "/api/publications/" + encodeURIComponent(next.id) : "/api/admin/publications"), {
+        const response = await apiFetch((existsOnServer ? "/api/publications/" + encodeURIComponent(next.id) : "/api/admin/publications"), {
           method: existsOnServer ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
           body: JSON.stringify({ ...next, status }),
@@ -265,7 +286,7 @@ export default function PublicationsPage() {
     if (serverItems.some((item) => item.id === id)) {
       if (!isAdmin) { setNotice("Удалять серверные публикации может только автор после входа."); return; }
       const token = window.sessionStorage.getItem(TOKEN_KEY) || "";
-      try { const response = await fetch(API_URL + "/api/publications/" + encodeURIComponent(id), { method: "DELETE", headers: { Authorization: "Bearer " + token } }); if (!response.ok) throw new Error(); setServerItems((prev) => prev.filter((item) => item.id !== id)); }
+      try { const response = await apiFetch("/api/publications/" + encodeURIComponent(id), { method: "DELETE", headers: { Authorization: "Bearer " + token } }); if (!response.ok) throw new Error(); setServerItems((prev) => prev.filter((item) => item.id !== id)); }
       catch { setNotice("Не удалось удалить публикацию с сервера."); return; }
     }
     setItems((previous) => previous.filter((item) => item.id !== id));
@@ -275,11 +296,11 @@ export default function PublicationsPage() {
   const loginAdmin = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      const response = await fetch(API_URL + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: adminPassword }) });
+      const response = await apiFetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: adminPassword }) });
       if (!response.ok) { setNotice(response.status === 429 ? "Слишком много попыток. Подождите 15 минут." : "Неверный пароль."); return; }
       const data = await response.json();
       window.sessionStorage.setItem(TOKEN_KEY, data.token);
-      const adminResponse = await fetch(API_URL + "/api/admin/publications", { headers: { Authorization: "Bearer " + data.token } });
+      const adminResponse = await apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + data.token } });
       if (!adminResponse.ok) throw new Error("Не удалось получить публикации автора.");
       const adminData = await adminResponse.json();
       setServerItems(Array.isArray(adminData.items) ? adminData.items : []);
@@ -289,10 +310,13 @@ export default function PublicationsPage() {
       setAdminPassword("");
       setLoginOpen(false);
       setNotice("Вы вошли как автор. Управление публикациями доступно.");
-    } catch {
+    } catch (error) {
       window.sessionStorage.removeItem(TOKEN_KEY);
       setIsAdmin(false);
-      setNotice("Не удалось завершить вход. Проверьте пароль и доступность Worker.");
+      const networkFailure = error instanceof TypeError;
+      setNotice(networkFailure
+        ? "Сервер публикаций недоступен по обоим адресам. Проверьте соединение или настройки Worker/CORS; локальные черновики сохранены."
+        : error instanceof Error ? error.message : "Не удалось завершить вход. Проверьте доступность Worker.");
     }
   };
   const logoutAdmin = () => { window.sessionStorage.removeItem(TOKEN_KEY); setIsAdmin(false); setNotice("Вы вышли из редакторской панели."); };
@@ -301,7 +325,7 @@ export default function PublicationsPage() {
     window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id));
     if (apiAvailable && serverItems.some((entry) => entry.id === item.id)) {
       try {
-        const response = await fetch(API_URL + "/api/publications/" + encodeURIComponent(item.id));
+        const response = await apiFetch("/api/publications/" + encodeURIComponent(item.id));
         if (response.ok) { const data = await response.json(); if (data.item) setServerItems((prev) => prev.map((entry) => entry.id === item.id ? data.item : entry)); }
       } catch { /* article remains readable from cached list */ }
     }
