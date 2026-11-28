@@ -70,6 +70,7 @@ export default function ReadingInterface({
   const [note, setNote] = useState("");
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [savedNotes, setSavedNotes] = useState<Array<{ page: number; text: string }>>([]);
+  const [annotationsLoadedFor, setAnnotationsLoadedFor] = useState<string | null>(null);
   const touchStartX = useRef(0);
   const progress = Math.min(100, Math.max(0, (currentPage / totalPages) * 100));
 
@@ -101,6 +102,9 @@ export default function ReadingInterface({
   }, [bookId, settings, settingsLoadedFor]);
 
   useEffect(() => {
+    setAnnotationsLoadedFor(null);
+    setPanel(null);
+    setNote("");
     try {
       const storedBookmarks: unknown = JSON.parse(localStorage.getItem(`mbr-bookmarks-${bookId}`) ?? "[]");
       const storedNotes: unknown = JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]");
@@ -124,6 +128,7 @@ export default function ReadingInterface({
       setBookmarks([]);
       setSavedNotes([]);
     }
+    setAnnotationsLoadedFor(bookId);
   }, [bookId, totalPages]);
 
   useEffect(() => {
@@ -152,6 +157,7 @@ export default function ReadingInterface({
   }, [currentPage, totalPages, onPageChange]);
 
   const toggleBookmark = () => {
+    if (annotationsLoadedFor !== bookId) return;
     const next = bookmarks.includes(currentPage)
       ? bookmarks.filter((page) => page !== currentPage)
       : [...bookmarks, currentPage].sort((a, b) => a - b).slice(0, 2000);
@@ -159,6 +165,7 @@ export default function ReadingInterface({
     try { localStorage.setItem(`mbr-bookmarks-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
   };
   const saveNote = () => {
+    if (annotationsLoadedFor !== bookId) return;
     const text = note.trim();
     if (!text || text.length > 10000 || !Number.isSafeInteger(currentPage) || currentPage < 1 || currentPage > totalPages) return;
     const next = [...savedNotes.filter((item) => item.page !== currentPage), { page: currentPage, text }].sort((a, b) => a.page - b.page).slice(0, 2000);
@@ -300,7 +307,7 @@ export default function ReadingInterface({
               {panel === "toc" && (chapters.length ? <div className="space-y-1">{chapters.map((chapter) => <button key={`${chapter.title}-${chapter.page}`} type="button" onClick={() => { onChapterSelect?.(chapter.page); setPanel(null); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm transition hover:bg-muted ${chapter.page === currentPage ? "bg-primary/10 text-primary" : ""}`}><span className="pr-3">{chapter.title}</span><span className="text-xs tabular-nums text-muted-foreground">{chapter.page}</span></button>)}</div> : <p className="text-sm text-muted-foreground">Для этой книги оглавление пока не найдено.</p>)}
               {panel === "search" && <div className="space-y-3"><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Найти слово или фразу на странице…" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /><p className="text-xs text-muted-foreground">Поиск выполняется в открытом фрагменте текста.</p>{searchQuery.trim() && <div className="rounded-xl bg-muted p-3 text-sm">{content.toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()) ? <><span className="font-semibold text-primary">Найдено на странице {currentPage}.</span><p className="mt-2">{content.slice(Math.max(0, content.toLocaleLowerCase().indexOf(searchQuery.toLocaleLowerCase()) - 70), content.toLocaleLowerCase().indexOf(searchQuery.toLocaleLowerCase()) + searchQuery.length + 100)}</p></> : <span className="text-muted-foreground">В этом фрагменте совпадений нет.</span>}</div>}</div>}
               {panel === "bookmarks" && <div className="space-y-2">{bookmarks.length ? bookmarks.map((page) => <button key={page} type="button" onClick={() => { onPageChange?.(page); setPanel(null); }} className="flex w-full items-center justify-between rounded-xl bg-muted/70 px-3 py-3 text-sm"><span className="flex items-center gap-2"><Bookmark className="h-4 w-4 text-primary" /> Страница {page}</span><ChevronRight className="h-4 w-4" /></button>) : <p className="text-sm text-muted-foreground">Закладок пока нет. Нажмите на значок закладки во время чтения.</p>}</div>}
-              {panel === "notes" && <div className="space-y-4"><div className="rounded-xl bg-muted/60 p-3"><p className="mb-2 text-xs text-muted-foreground">Заметка к странице {currentPage}</p><textarea value={note} onChange={(event) => setNote(event.target.value)} rows={4} placeholder="Запишите мысль, цитату или вопрос…" className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /><Button onClick={saveNote} disabled={!note.trim()} className="mt-2 w-full rounded-xl">Сохранить заметку</Button></div><div className="space-y-2">{savedNotes.map((item) => <div key={item.page} className="rounded-xl border border-border p-3"><div className="mb-2 flex items-center justify-between gap-2"><button type="button" onClick={() => { onPageChange?.(item.page); setNote(item.text); }} className="text-xs font-semibold text-primary">Страница {item.page} · Изменить</button><button type="button" aria-label={`Удалить заметку со страницы ${item.page}`} onClick={() => { const next = savedNotes.filter((entry) => entry.page !== item.page); setSavedNotes(next); try { localStorage.setItem(`mbr-notes-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ } }} className="rounded-lg px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Удалить</button></div><p className="whitespace-pre-wrap text-sm">{item.text}</p></div>)}</div></div>}
+              {panel === "notes" && <div className="space-y-4"><div className="rounded-xl bg-muted/60 p-3"><p className="mb-2 text-xs text-muted-foreground">Заметка к странице {currentPage}</p><textarea value={note} onChange={(event) => setNote(event.target.value)} rows={4} placeholder="Запишите мысль, цитату или вопрос…" className="w-full resize-y rounded-lg border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" /><Button onClick={saveNote} disabled={!note.trim()} className="mt-2 w-full rounded-xl">Сохранить заметку</Button></div><div className="space-y-2">{savedNotes.map((item) => <div key={item.page} className="rounded-xl border border-border p-3"><div className="mb-2 flex items-center justify-between gap-2"><button type="button" onClick={() => { onPageChange?.(item.page); setNote(item.text); }} className="text-xs font-semibold text-primary">Страница {item.page} · Изменить</button><button type="button" aria-label={`Удалить заметку со страницы ${item.page}`} onClick={() => { if (annotationsLoadedFor !== bookId) return; const next = savedNotes.filter((entry) => entry.page !== item.page); setSavedNotes(next); try { localStorage.setItem(`mbr-notes-${bookId}`, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ } }} className="rounded-lg px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Удалить</button></div><p className="whitespace-pre-wrap text-sm">{item.text}</p></div>)}</div></div>}
             </motion.aside>
           </>
         )}
