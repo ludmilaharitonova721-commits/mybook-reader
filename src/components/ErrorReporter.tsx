@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type ReporterProps = {
   error?: Error & { digest?: string };
