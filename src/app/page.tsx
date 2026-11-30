@@ -469,6 +469,11 @@ export default function HomePage() {
       totalPages: book.totalPages,
       chapters: book.chapters,
     }]);
+    if (data.collection && data.collection !== "main") {
+      setCollections((previous) => previous.map((collection) => collection.id === data.collection
+        ? { ...collection, books: [...collection.books, { id: book.id, title: book.title, author: book.author, cover: book.coverUrl, status: "want-to-read" }], bookIds: [...(collection.bookIds ?? []), book.id] }
+        : collection));
+    }
     setCatalogPage(1);
     setCatalogRefresh((value) => value + 1);
     setActiveSection("library");
