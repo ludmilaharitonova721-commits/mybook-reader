@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, LogIn, Home } from "lucide-react";
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const items = [
   { label: "Главная", href: "/", icon: Home },
   { label: "Моя библиотека", href: "/?section=library", icon: Library },
