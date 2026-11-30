@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === 'production' ? '/mybook-reader' : '')
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 const APP_ROOT = APP_BASE_PATH ? (APP_BASE_PATH.endsWith('/') ? APP_BASE_PATH : `${APP_BASE_PATH}/`) : '/'
 
 export function PwaRegister() {
