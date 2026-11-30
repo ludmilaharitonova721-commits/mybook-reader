@@ -31,12 +31,14 @@ interface BookData {
   content?: string;
   totalPages?: number;
   chapters?: EpubChapter[];
+  isFavorite?: boolean;
 }
 
 interface AddedBookData {
   title: string;
   author: string;
   genre?: string;
+  collection?: string;
   coverImage?: File;
   bookFile?: File;
 }
@@ -128,6 +130,7 @@ export default function HomePage() {
   };
   const [books, setBooks] = useState<BookData[]>(initialBooks);
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
+  const [collectionsReady, setCollectionsReady] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"dateAdded" | "title" | "author" | "progress">("dateAdded");
   const [catalogPage, setCatalogPage] = useState(1);
@@ -141,6 +144,29 @@ export default function HomePage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("my-book-reader-collections-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.every((item) => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.books))) setCollections(parsed);
+      }
+    } catch {
+      // Retain bundled starter collections if stored data is unavailable or invalid.
+    } finally {
+      setCollectionsReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!collectionsReady) return;
+    try {
+      window.localStorage.setItem("my-book-reader-collections-v1", JSON.stringify(collections));
+    } catch {
+      setStorageMessage("Не удалось сохранить коллекции. Возможно, хранилище браузера заполнено.");
+    }
+  }, [collections, collectionsReady]);
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
@@ -185,7 +211,7 @@ export default function HomePage() {
           const progressOptions = activeSection === "reading"
             ? { minProgress: 1, maxProgressExclusive: 100 }
             : activeSection === "favorites"
-              ? { minProgress: 51 }
+              ? { favoritesOnly: true }
               : {};
           const result = await getStoredBooksPage(catalogPage, 24, {
             query: searchQuery,
@@ -236,6 +262,7 @@ export default function HomePage() {
       content: book.content,
       totalPages: book.totalPages,
       chapters: book.chapters,
+      isFavorite: book.isFavorite,
     }));
     void saveStoredBooks(records).then(() => {
       setStorageMessage("Библиотека сохранена на этом устройстве.");
@@ -269,7 +296,7 @@ export default function HomePage() {
           fileBlobType: fileBlob?.type ?? storedFileBlob?.type,
         });
       }
-      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged };
+      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged, collections };
       const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
@@ -289,7 +316,7 @@ export default function HomePage() {
     setBackupBusy(true);
     try {
       if (file.size > 300 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой (максимум 300 МБ).");
-      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[] };
+      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[]; collections?: CollectionData[] };
       if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books) || parsed.books.length > 5000) {
         throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
       }
@@ -311,6 +338,9 @@ export default function HomePage() {
         };
       });
       await saveStoredBooks(restored);
+      if (Array.isArray(parsed.collections) && parsed.collections.length <= 1000 && parsed.collections.every((item) => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.books))) {
+        setCollections(parsed.collections);
+      }
       setCatalogPage(1);
       setCatalogRefresh((value) => value + 1);
       setActiveSection("library");
@@ -327,6 +357,24 @@ export default function HomePage() {
     setCurrentBook(null);
     setCatalogPage(1);
     setActiveSection(section);
+  };
+
+  const handleFavoriteToggle = (bookId: string) => {
+    const selected = books.find((book) => book.id === bookId);
+    if (activeSection === "favorites" && selected?.isFavorite) {
+      void saveStoredBooks([{ ...selected, isFavorite: false, dateAdded: selected.dateAdded.toISOString() }]).catch((error: unknown) => {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось обновить избранное.");
+      });
+      setBooks((current) => current.filter((book) => book.id !== bookId));
+      setCatalogTotal((total) => {
+        const nextTotal = Math.max(0, total - 1);
+        const lastPage = Math.max(1, Math.ceil(nextTotal / 24));
+        if (catalogPage > lastPage) setCatalogPage(lastPage);
+        return nextTotal;
+      });
+      return;
+    }
+    setBooks((current) => current.map((book) => book.id === bookId ? { ...book, isFavorite: !book.isFavorite } : book));
   };
 
   const handleBookRead = async (bookOrId: { id: string } | string) => {
@@ -422,6 +470,11 @@ export default function HomePage() {
       totalPages: book.totalPages,
       chapters: book.chapters,
     }]);
+    if (data.collection && data.collection !== "main") {
+      setCollections((previous) => previous.map((collection) => collection.id === data.collection
+        ? { ...collection, books: [...collection.books, { id: book.id, title: book.title, author: book.author, cover: book.coverUrl, status: "want-to-read" }], bookIds: [...(collection.bookIds ?? []), book.id] }
+        : collection));
+    }
     setCatalogPage(1);
     setCatalogRefresh((value) => value + 1);
     setActiveSection("library");
@@ -577,8 +630,7 @@ export default function HomePage() {
           <BookCollectionManager
             initialCollections={collections}
             onCollectionCreate={(collection) => setCollections((previous) => [...previous, collection])}
-            onCollectionSelect={() => setActiveSection("library")}
-            onBookAdd={() => setIsBookAddDialogOpen(true)}
+            onBookAdd={(collectionId, book) => setCollections((previous) => previous.map((collection) => collection.id === collectionId ? { ...collection, books: [...collection.books, book], bookIds: [...(collection.bookIds ?? []), book.id] } : collection))}
           />
         </main>
       );
@@ -678,6 +730,7 @@ export default function HomePage() {
             books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
+            onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
