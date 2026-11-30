@@ -63,7 +63,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     const openPdf = async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+        const appBasePath = process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "";
+        pdfjs.GlobalWorkerOptions.workerSrc = `${appBasePath}/pdf.worker.min.mjs`;
         if (cancelled) return;
 
         // Read only the byte ranges requested by PDF.js instead of copying the
