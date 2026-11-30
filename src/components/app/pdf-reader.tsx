@@ -63,7 +63,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     const openPdf = async () => {
       try {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        const appBasePath = process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "";
+        const appBasePath = window.location.pathname === "/mybook-reader" || window.location.pathname.startsWith("/mybook-reader/") ? "/mybook-reader" : "";
         pdfjs.GlobalWorkerOptions.workerSrc = `${appBasePath}/pdf.worker.min.mjs`;
         if (cancelled) return;
 
