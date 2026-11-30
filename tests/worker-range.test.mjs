@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const workerSource = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
-const productionPattern = "const match = rangeHeader.match(/^bytes=(\\\\d+)-(\\\\d*)$/);";
-const rangePattern = /^bytes=(\\d+)-(\\d*)$/;
+const productionPattern = "const match = rangeHeader.match(/^bytes=(\\d+)-(\\d*)$/);";
+const rangePattern = /^bytes=(\d+)-(\d*)$/;
 
 test("production Worker uses a valid byte-range matcher", () => {
   assert.ok(workerSource.includes(productionPattern), "Worker Range matcher should match decimal byte offsets");
