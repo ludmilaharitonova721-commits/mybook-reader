@@ -361,6 +361,9 @@ export default function HomePage() {
   const handleFavoriteToggle = (bookId: string) => {
     const selected = books.find((book) => book.id === bookId);
     if (activeSection === "favorites" && selected?.isFavorite) {
+      void saveStoredBooks([{ ...selected, isFavorite: false, dateAdded: selected.dateAdded.toISOString() }]).catch((error: unknown) => {
+        setStorageMessage(error instanceof Error ? error.message : "Не удалось обновить избранное.");
+      });
       setBooks((current) => current.filter((book) => book.id !== bookId));
       setCatalogTotal((total) => {
         const nextTotal = Math.max(0, total - 1);
