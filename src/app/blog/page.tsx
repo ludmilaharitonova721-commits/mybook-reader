@@ -32,7 +32,7 @@ function safeInlineStyle(value: string) {
     if (separator < 1) return "";
     const property = rule.slice(0, separator).trim().toLowerCase();
     const content = rule.slice(separator + 1).trim();
-    if (!allowed.has(property) || !content || content.toLowerCase().includes("url(") || content.toLowerCase().includes("expression") || content.toLowerCase().includes("javascript:") || content.toLowerCase().includes("@import") || content.includes("\\\\") || !/^[#(),.%a-zA-Z0-9\\s-]+$/.test(content)) return "";
+    if (!allowed.has(property) || !content || content.toLowerCase().includes("url(") || content.toLowerCase().includes("expression") || content.toLowerCase().includes("javascript:") || content.toLowerCase().includes("@import") || content.includes(String.fromCharCode(92)) || !/^[#(),.%a-zA-Z0-9\s-]+$/.test(content)) return "";
     return property + ": " + content;
   }).filter(Boolean).join("; ");
 }
