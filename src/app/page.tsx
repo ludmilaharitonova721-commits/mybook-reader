@@ -129,6 +129,7 @@ export default function HomePage() {
   };
   const [books, setBooks] = useState<BookData[]>(initialBooks);
   const [collections, setCollections] = useState<CollectionData[]>(initialCollections);
+  const [collectionsReady, setCollectionsReady] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"dateAdded" | "title" | "author" | "progress">("dateAdded");
   const [catalogPage, setCatalogPage] = useState(1);
@@ -142,6 +143,29 @@ export default function HomePage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("my-book-reader-collections-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setCollections(parsed);
+      }
+    } catch {
+      // Retain bundled starter collections if stored data is unavailable or invalid.
+    } finally {
+      setCollectionsReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!collectionsReady) return;
+    try {
+      window.localStorage.setItem("my-book-reader-collections-v1", JSON.stringify(collections));
+    } catch {
+      setStorageMessage("Не удалось сохранить коллекции. Возможно, хранилище браузера заполнено.");
+    }
+  }, [collections, collectionsReady]);
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
