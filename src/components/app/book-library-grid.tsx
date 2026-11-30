@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
-import { Search, Plus, BookOpen, Info, ImageIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Plus, BookOpen, Info, ImageIcon, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 
 interface Book {
   id: string;
@@ -14,6 +14,7 @@ interface Book {
   author: string;
   genre: string;
   progress: number;
+  isFavorite?: boolean;
   coverUrl?: string;
   dateAdded: string;
 }
@@ -22,6 +23,7 @@ interface BookGridProps {
   books: Book[];
   onBookRead: (book: Book) => void;
   onBookDetails: (book: Book) => void;
+  onFavoriteToggle: (bookId: string) => void;
   onBookAdd: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
@@ -34,7 +36,7 @@ interface BookGridProps {
 
 const PAGE_SIZE = 24;
 
-export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
+export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onFavoriteToggle, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
   const [imageLoadStates, setImageLoadStates] = useState<Record<string, 'loading' | 'loaded' | 'error'>>({});
   const [currentCatalogPage, setCurrentCatalogPage] = useState(1);
 
@@ -118,6 +120,7 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
                   <Button size="sm" onClick={() => onBookRead(book)}><BookOpen className="h-4 w-4 mr-1" />Читать</Button>
                   <Button size="sm" variant="secondary" onClick={() => onBookDetails(book)}><Info className="h-4 w-4 mr-1" />Детали</Button>
                 </div>
+                <button type="button" onClick={(event) => { event.stopPropagation(); onFavoriteToggle(book.id); }} aria-label={book.isFavorite ? `Убрать книгу «${book.title}» из избранного` : `Добавить книгу «${book.title}» в избранное`} aria-pressed={Boolean(book.isFavorite)} className="absolute left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-sm backdrop-blur transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Heart className={`h-5 w-5 ${book.isFavorite ? 'fill-current' : ''}`} /></button>
                 <div className="absolute top-3 right-3"><CircularProgress progress={book.progress} /></div>
               </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div></div></CardContent></Card>
             ))}
