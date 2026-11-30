@@ -130,6 +130,7 @@ export default function PublicationsPage() {
   const [apiAvailable, setApiAvailable] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("mila997@yandex.ru");
   const [adminPassword, setAdminPassword] = useState("");
   const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [ready, setReady] = useState(false);
@@ -309,16 +310,16 @@ export default function PublicationsPage() {
   const loginAdmin = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      const response = await apiFetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: adminPassword }) });
+      const response = await apiFetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
       if (!response.ok) {
         const message = response.status === 429
           ? "Слишком много попыток входа. Подождите 15 минут."
           : response.status === 503
-            ? "Вход автора пока не настроен на сервере. Администратору нужно добавить секреты ADMIN_PASSWORD и SESSION_SECRET в настройках Cloudflare Worker."
+            ? "Вход владельца ещё не настроен. В Cloudflare Worker должны быть заданы секреты ADMIN_EMAIL, ADMIN_PASSWORD и SESSION_SECRET."
             : response.status >= 500
               ? "Сервер авторизации временно недоступен. Пароль не проверен; попробуйте позже."
               : response.status === 401
-                ? "Пароль не подошёл. Проверьте раскладку клавиатуры и попробуйте ещё раз."
+                ? "Почта или пароль не подошли. Проверьте адрес и раскладку клавиатуры."
                 : "Не удалось выполнить вход. Код ответа: " + response.status;
         setNotice(message);
         return;
@@ -442,7 +443,7 @@ export default function PublicationsPage() {
         )}
 
         {notice && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-[#33463a] px-4 py-3 text-sm text-white shadow-xl">{notice}</div>}
-        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#242b25]/60 p-4 backdrop-blur-sm"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-5 shadow-xl"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Вход автора</h2><button type="button" onClick={() => setLoginOpen(false)} aria-label="Закрыть"><X className="h-5 w-5" /></button></div><label className="block text-sm">Пароль администратора<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required className="w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} aria-label={showAdminPassword ? "Скрыть пароль" : "Показать пароль"} aria-pressed={showAdminPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-[#71816a] hover:text-[#435b4b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#71816a]">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-lg border border-[#d7cbb9] px-3 py-2">Отмена</button><button type="submit" className="flex-1 rounded-lg bg-[#435b4b] px-3 py-2 font-semibold text-white">Войти</button></div></form></div>}
+        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#242b25]/60 p-4 backdrop-blur-sm"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-5 shadow-xl"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Вход владельца</h2><button type="button" onClick={() => setLoginOpen(false)} aria-label="Закрыть"><X className="h-5 w-5" /></button></div><label className="mb-4 block text-sm">Электронная почта<input type="email" autoComplete="username" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required className="mt-2 w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3" /></label><label className="block text-sm">Пароль<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required className="w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} aria-label={showAdminPassword ? "Скрыть пароль" : "Показать пароль"} aria-pressed={showAdminPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-[#71816a] hover:text-[#435b4b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#71816a]">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-lg border border-[#d7cbb9] px-3 py-2">Отмена</button><button type="submit" className="flex-1 rounded-lg bg-[#435b4b] px-3 py-2 font-semibold text-white">Войти</button></div></form></div>}
         {editorOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#242b25]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5">
           <section className="publication-editor-shell max-h-[96dvh] w-full max-w-5xl overflow-y-auto rounded-t-[1.75rem] bg-card p-5 text-card-foreground shadow-2xl sm:rounded-[1.75rem] sm:p-7">
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#71816a]">Редактор</p><h2 className="mt-1 text-2xl font-semibold text-[#332f28]">{editingId ? "Изменить публикацию" : "Новая публикация"}</h2></div><button onClick={() => setEditorOpen(false)} aria-label="Закрыть" className="rounded-full p-2 hover:bg-[#e5ded2]"><X className="h-5 w-5" /></button></div>

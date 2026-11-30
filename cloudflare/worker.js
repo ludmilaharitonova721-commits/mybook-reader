@@ -131,16 +131,18 @@ export default {
       if (!env.DB) return json({ error: "DATABASE_BINDING_MISSING" }, 500, cors);
 
       if (request.method === "POST" && path === "/api/auth/login") {
-        if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "AUTH_NOT_CONFIGURED" }, 503, cors);
+        if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "AUTH_NOT_CONFIGURED" }, 503, cors);
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, attempted_at TEXT NOT NULL)").run();
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         if (await isRateLimited(env.DB, ip)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
         const body = await readJson(request);
-        const valid = safeEqual(String(body?.password || ""), env.ADMIN_PASSWORD);
+        const email = cleanString(body?.email, 254).toLowerCase();
+        const validEmail = safeEqual(email, String(env.ADMIN_EMAIL).trim().toLowerCase());
+        const validPassword = safeEqual(String(body?.password || ""), env.ADMIN_PASSWORD);
         await recordAttempt(env.DB, ip);
-        if (!valid) return json({ error: "INVALID_CREDENTIALS" }, 401, cors);
+        if (!validEmail || !validPassword) return json({ error: "INVALID_CREDENTIALS" }, 401, cors);
         const token = await issueToken(env.SESSION_SECRET);
-        return json({ token, expiresIn: SESSION_TTL_SECONDS }, 200, cors);
+        return json({ token, expiresIn: SESSION_TTL_SECONDS, user: { name: "Lina", email, role: "owner" } }, 200, cors);
       }
 
       if (request.method === "GET" && path === "/api/publications") {
