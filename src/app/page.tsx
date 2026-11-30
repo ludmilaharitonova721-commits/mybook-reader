@@ -31,6 +31,7 @@ interface BookData {
   content?: string;
   totalPages?: number;
   chapters?: EpubChapter[];
+  isFavorite?: boolean;
 }
 
 interface AddedBookData {
@@ -185,7 +186,7 @@ export default function HomePage() {
           const progressOptions = activeSection === "reading"
             ? { minProgress: 1, maxProgressExclusive: 100 }
             : activeSection === "favorites"
-              ? { minProgress: 51 }
+              ? { favoritesOnly: true }
               : {};
           const result = await getStoredBooksPage(catalogPage, 24, {
             query: searchQuery,
@@ -236,6 +237,7 @@ export default function HomePage() {
       content: book.content,
       totalPages: book.totalPages,
       chapters: book.chapters,
+      isFavorite: book.isFavorite,
     }));
     void saveStoredBooks(records).then(() => {
       setStorageMessage("Библиотека сохранена на этом устройстве.");
@@ -327,6 +329,11 @@ export default function HomePage() {
     setCurrentBook(null);
     setCatalogPage(1);
     setActiveSection(section);
+  };
+
+  const handleFavoriteToggle = (bookId: string) => {
+    setBooks((current) => current.map((book) => book.id === bookId ? { ...book, isFavorite: !book.isFavorite } : book));
+    setCatalogRefresh((current) => current + 1);
   };
 
   const handleBookRead = async (bookOrId: { id: string } | string) => {
@@ -678,6 +685,7 @@ export default function HomePage() {
             books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
+            onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
