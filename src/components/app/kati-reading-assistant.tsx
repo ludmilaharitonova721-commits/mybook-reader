@@ -17,7 +17,7 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => SpeechRecognitionLike;
 };
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const destinations = {
   library: APP_BASE_PATH + "/",
   reader: APP_BASE_PATH + "/?section=reading",
@@ -56,6 +56,7 @@ export default function KatiReadingAssistant() {
 
   useEffect(() => () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    recognitionRef.current?.stop();
   }, []);
 
   const speak = (text: string) => {
