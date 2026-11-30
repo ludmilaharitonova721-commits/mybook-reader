@@ -30,6 +30,8 @@ jobs:
         run: npm run lint
       - name: Cloudflare Worker syntax
         run: node --check cloudflare/worker.js
+      - name: Worker Range regression tests
+        run: node --test tests/worker-range.test.mjs
       - name: Static production build
         run: npm run build
         env:
