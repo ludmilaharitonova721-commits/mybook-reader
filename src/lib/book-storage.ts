@@ -4,6 +4,7 @@ export interface StoredBook {
   author: string;
   genre: string;
   progress: number;
+  isFavorite?: boolean;
   currentPage?: number;
   coverUrl?: string;
   coverBlob?: Blob;
