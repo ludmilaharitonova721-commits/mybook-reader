@@ -359,8 +359,18 @@ export default function HomePage() {
   };
 
   const handleFavoriteToggle = (bookId: string) => {
+    const selected = books.find((book) => book.id === bookId);
+    if (activeSection === "favorites" && selected?.isFavorite) {
+      setBooks((current) => current.filter((book) => book.id !== bookId));
+      setCatalogTotal((total) => {
+        const nextTotal = Math.max(0, total - 1);
+        const lastPage = Math.max(1, Math.ceil(nextTotal / 24));
+        if (catalogPage > lastPage) setCatalogPage(lastPage);
+        return nextTotal;
+      });
+      return;
+    }
     setBooks((current) => current.map((book) => book.id === bookId ? { ...book, isFavorite: !book.isFavorite } : book));
-    setCatalogRefresh((current) => current + 1);
   };
 
   const handleBookRead = async (bookOrId: { id: string } | string) => {
