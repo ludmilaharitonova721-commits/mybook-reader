@@ -2,7 +2,7 @@
 
 import { BookOpen, Headphones, Library, Newspaper, NotebookPen, PenSquare } from "lucide-react";
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const links = [
   { id: "blog", label: "Блог", href: "/blog/", icon: NotebookPen },
   { id: "publications", label: "Публикации", href: "/list_publication/", icon: Newspaper },
