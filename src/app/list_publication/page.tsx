@@ -89,7 +89,7 @@ function safeInlineStyle(value: string) {
     if (separator < 1) return "";
     const property = rule.slice(0, separator).trim().toLowerCase();
     const content = rule.slice(separator + 1).trim();
-    if (!allowed.has(property) || !content || /url\\s*\\(|expression|javascript:|@import|\\\\/i.test(content) || !/^[#(),.%\\w\\s-]+$/.test(content)) return "";
+    if (!allowed.has(property) || !content || content.toLowerCase().includes("url(") || content.toLowerCase().includes("expression") || content.toLowerCase().includes("javascript:") || content.toLowerCase().includes("@import") || content.includes("\\\\") || !/^[#(),.%a-zA-Z0-9\\s-]+$/.test(content)) return "";
     return property + ": " + content;
   }).filter(Boolean).join("; ");
 }
@@ -107,7 +107,8 @@ const sanitizeArticle = (html: string) => {
           || (el.tagName === "IMG" && ["src","alt","style"].includes(attr.name))
           || (el.tagName === "IFRAME" && ["src","title","allow","allowfullscreen","style"].includes(attr.name))
           || (["P","H2","H3","SPAN"].includes(el.tagName) && attr.name === "style");
-        if (attr.name === "style" && ok) { const cleaned = safeInlineStyle(attr.value); if (cleaned) el.setAttribute("style", cleaned); else el.removeAttribute("style"); }\n        else if (!ok || (["href","src"].includes(attr.name) && !safeUrl(attr.value))) el.removeAttribute(attr.name);
+        if (attr.name === "style" && ok) { const cleaned = safeInlineStyle(attr.value); if (cleaned) el.setAttribute("style", cleaned); else el.removeAttribute("style"); }
+        else if (!ok || (["href","src"].includes(attr.name) && !safeUrl(attr.value))) el.removeAttribute(attr.name);
       });
       if (el.tagName === "A") { el.setAttribute("rel","noopener noreferrer"); el.setAttribute("target","_blank"); }
       if (el.tagName === "IFRAME") {
