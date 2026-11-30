@@ -11,10 +11,8 @@ jobs:
     name: Deploy to Cloudflare Workers
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature branch
+      - name: Check out current default branch
         uses: actions/checkout@v4
-        with:
-          ref: feature/server-publications-api
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
