@@ -342,6 +342,20 @@ export default function PublicationsPage() {
       } catch { /* article remains readable from cached list */ }
     }
   };
+  const socialShareUrl = (platform: string, item: Publication) => {
+    const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
+    const text = item.title + (item.excerpt ? " — " + item.excerpt : "");
+    const targets: Record<string, string> = {
+      vk: "https://vk.com/share.php?url=" + encodeURIComponent(url) + "&title=" + encodeURIComponent(item.title),
+      telegram: "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text),
+      pinterest: "https://www.pinterest.com/pin/create/button/?url=" + encodeURIComponent(url) + "&description=" + encodeURIComponent(text) + (item.coverUrl ? "&media=" + encodeURIComponent(item.coverUrl) : ""),
+      linkedin: "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(url),
+      whatsapp: "https://wa.me/?text=" + encodeURIComponent(text + " " + url),
+      x: "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url),
+    };
+    return targets[platform] || url;
+  };
+
   const sharePublication = async (item: Publication) => {
     const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
     try {
@@ -370,6 +384,8 @@ export default function PublicationsPage() {
               <div className="prose prose-stone mt-8 max-w-none text-base leading-8 [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-7 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content.includes("<") ? selected.content : "<p>" + selected.content.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>") }} />
               <div className="mt-10 flex flex-wrap gap-2 border-t border-[#d7cbb9] pt-5">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><Share2 className="h-4 w-4" /> Поделиться</button>
+                <span className="w-full pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Поделиться в соцсетях</span>
+                {[{ id: "vk", label: "ВКонтакте" }, { id: "telegram", label: "Telegram" }, { id: "pinterest", label: "Pinterest" }, { id: "linkedin", label: "LinkedIn" }, { id: "whatsapp", label: "WhatsApp" }, { id: "x", label: "X" }].map((target) => <a key={target.id} href={socialShareUrl(target.id, selected)} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:bg-accent">{target.label}</a>)}
                 {isAdmin && <><button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-[#d7cbb9] px-4 py-2 text-sm hover:bg-[#eee9df]"><FilePenLine className="h-4 w-4" /> Редактировать</button><button onClick={() => void removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Удалить</button></>}
               </div>
             </div>
@@ -415,7 +431,7 @@ export default function PublicationsPage() {
         {notice && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-[#33463a] px-4 py-3 text-sm text-white shadow-xl">{notice}</div>}
         {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#242b25]/60 p-4 backdrop-blur-sm"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-[#d7cbb9] bg-[#f8f4ec] p-5 shadow-xl"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold">Вход автора</h2><button type="button" onClick={() => setLoginOpen(false)} aria-label="Закрыть"><X className="h-5 w-5" /></button></div><label className="block text-sm">Пароль администратора<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required className="w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} aria-label={showAdminPassword ? "Скрыть пароль" : "Показать пароль"} aria-pressed={showAdminPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-[#71816a] hover:text-[#435b4b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#71816a]">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-4 flex gap-2"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-lg border border-[#d7cbb9] px-3 py-2">Отмена</button><button type="submit" className="flex-1 rounded-lg bg-[#435b4b] px-3 py-2 font-semibold text-white">Войти</button></div></form></div>}
         {editorOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#242b25]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5">
-          <section className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-[1.75rem] bg-[#f8f4ec] p-5 shadow-2xl sm:rounded-[1.75rem] sm:p-7">
+          <section className="publication-editor-shell max-h-[96dvh] w-full max-w-5xl overflow-y-auto rounded-t-[1.75rem] bg-card p-5 text-card-foreground shadow-2xl sm:rounded-[1.75rem] sm:p-7">
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-[#71816a]">Редактор</p><h2 className="mt-1 text-2xl font-semibold text-[#332f28]">{editingId ? "Изменить публикацию" : "Новая публикация"}</h2></div><button onClick={() => setEditorOpen(false)} aria-label="Закрыть" className="rounded-full p-2 hover:bg-[#e5ded2]"><X className="h-5 w-5" /></button></div>
             <div className="space-y-5">
               <section className="rounded-xl border border-[#d7cbb9] bg-[#eee9df]/70 p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-[#71816a]">Общее</h3><label className="block text-sm font-medium text-[#4d493f]">Название публикации<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} placeholder="Название вашей статьи" className="mt-1.5 w-full rounded-lg border border-[#d7cbb9] bg-white px-3 py-3 outline-none focus:border-[#71816a]" /></label><label className="mt-4 block text-sm font-medium text-[#4d493f]">Содержание</label></section>
@@ -444,7 +460,7 @@ export default function PublicationsPage() {
                     <button type="button" onClick={addCaption} className="rounded-lg border bg-white px-3 py-2 text-xs">Подпись</button>
                     <button type="button" onClick={() => formatText("removeFormat")} className="rounded-lg border bg-white px-3 py-2 text-xs">Очистить стиль</button>
                   </div>
-                  <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Содержимое публикации" onInput={(e) => setContent(e.currentTarget.innerHTML)} className="mt-2 min-h-[280px] rounded-lg border border-[#d7cbb9] bg-white px-4 py-4 text-base font-normal leading-8 outline-none focus:border-[#71816a] [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" />
+                  <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Содержимое публикации" onInput={(e) => setContent(e.currentTarget.innerHTML)} className="publication-rich-editor mt-2 min-h-[420px] rounded-lg border border-border bg-background px-5 py-5 text-base font-normal leading-8 outline-none [&_img]:h-auto [&_img]:max-w-full [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-[#766e61] [&_iframe]:w-full" />
                   <p className="mt-2 px-1 text-xs font-normal text-[#766e61]">Выделите фрагмент и примените форматирование. Фото и видео вставляются по ссылке; подпись редактируется прямо в статье.</p>
                 </div>
               </div>
