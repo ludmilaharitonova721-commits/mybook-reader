@@ -32,7 +32,7 @@ function safeInlineStyle(value: string) {
     if (separator < 1) return "";
     const property = rule.slice(0, separator).trim().toLowerCase();
     const content = rule.slice(separator + 1).trim();
-    if (!allowed.has(property) || !content || /url\\s*\\(|expression|javascript:|@import|\\\\/i.test(content) || !/^[#(),.%\\w\\s-]+$/.test(content)) return "";
+    if (!allowed.has(property) || !content || content.toLowerCase().includes("url(") || content.toLowerCase().includes("expression") || content.toLowerCase().includes("javascript:") || content.toLowerCase().includes("@import") || content.includes("\\\\") || !/^[#(),.%a-zA-Z0-9\\s-]+$/.test(content)) return "";
     return property + ": " + content;
   }).filter(Boolean).join("; ");
 }
@@ -66,7 +66,8 @@ function cleanArticle(html: string) {
         const safeResource =
           attribute.name !== "href" && attribute.name !== "src" ||
           (element.tagName === "IFRAME" ? isSafeVideo(attribute.value) : /^(https?:|data:image\/(png|jpeg|webp);base64,)/i.test(attribute.value));
-        if (attribute.name === "style" && allowedAttribute) { const cleaned = safeInlineStyle(attribute.value); if (cleaned) element.setAttribute("style", cleaned); else element.removeAttribute("style"); }\n        else if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
+        if (attribute.name === "style" && allowedAttribute) { const cleaned = safeInlineStyle(attribute.value); if (cleaned) element.setAttribute("style", cleaned); else element.removeAttribute("style"); }
+        else if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
       });
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
