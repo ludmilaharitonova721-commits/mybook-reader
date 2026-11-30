@@ -216,6 +216,7 @@ export interface StoredBookPageOptions {
   sortBy?: "dateAdded" | "title" | "author" | "progress";
   minProgress?: number;
   maxProgressExclusive?: number;
+  favoritesOnly?: boolean;
 }
 
 function getSearchTrigrams(book: Pick<StoredBook, "title" | "author" | "genre">): string[] {
@@ -293,7 +294,8 @@ const getIndexedSearchPage = async (
               const matchesProgress =
                 (options.minProgress === undefined || book.progress >= options.minProgress) &&
                 (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
-              if (exactMatch && matchesProgress) matchingBooks.push(book);
+              const matchesFavorite = !options.favoritesOnly || book.isFavorite === true;
+              if (exactMatch && matchesProgress && matchesFavorite) matchingBooks.push(book);
             }
             loaded += 1;
             if (loaded === candidates.length) {
@@ -340,7 +342,7 @@ export const getStoredBooksPage = async (
   const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
   const offset = (safePage - 1) * safePageSize;
   const normalizedQuery = options.query?.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ") ?? "";
-  const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined;
+  const hasProgressFilter = options.minProgress !== undefined || options.maxProgressExclusive !== undefined || options.favoritesOnly === true;
   const sortBy = options.sortBy ?? "dateAdded";
   if (Array.from(normalizedQuery).length >= 3 && await isSearchIndexReady()) {
     return getIndexedSearchPage(safePage, safePageSize, normalizedQuery, options);
@@ -397,8 +399,9 @@ export const getStoredBooksPage = async (
         const matchesProgress =
           (options.minProgress === undefined || book.progress >= options.minProgress) &&
           (options.maxProgressExclusive === undefined || book.progress < options.maxProgressExclusive);
+        const matchesFavorite = !options.favoritesOnly || book.isFavorite === true;
 
-        if (matchesQuery && matchesProgress) {
+        if (matchesQuery && matchesProgress && matchesFavorite) {
           if (needsFullScan) total += 1;
           if (matched >= offset && books.length < safePageSize) books.push(book);
           matched += 1;
