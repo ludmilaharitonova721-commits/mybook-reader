@@ -38,6 +38,7 @@ interface AddedBookData {
   title: string;
   author: string;
   genre?: string;
+  collection?: string;
   coverImage?: File;
   bookFile?: File;
 }
