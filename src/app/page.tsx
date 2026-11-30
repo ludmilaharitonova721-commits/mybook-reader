@@ -621,8 +621,7 @@ export default function HomePage() {
           <BookCollectionManager
             initialCollections={collections}
             onCollectionCreate={(collection) => setCollections((previous) => [...previous, collection])}
-            onCollectionSelect={() => setActiveSection("library")}
-            onBookAdd={() => setIsBookAddDialogOpen(true)}
+            onBookAdd={(collectionId, book) => setCollections((previous) => previous.map((collection) => collection.id === collectionId ? { ...collection, books: [...collection.books, book], bookIds: [...(collection.bookIds ?? []), book.id] } : collection))}
           />
         </main>
       );
