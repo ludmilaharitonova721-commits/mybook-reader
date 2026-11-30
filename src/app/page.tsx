@@ -149,7 +149,7 @@ export default function HomePage() {
       const saved = window.localStorage.getItem("my-book-reader-collections-v1");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setCollections(parsed);
+        if (Array.isArray(parsed) && parsed.every((item) => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.books))) setCollections(parsed);
       }
     } catch {
       // Retain bundled starter collections if stored data is unavailable or invalid.
