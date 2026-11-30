@@ -170,7 +170,6 @@ body { font-feature-settings: "kern" 1, "liga" 1; }
 ::selection { background: color-mix(in srgb, var(--color-primary) 35%, transparent); color: var(--color-foreground); }
 :focus-visible { outline-color: var(--color-ring); }
 a { text-underline-offset: .2em; }
-button, input, textarea, select { font: inherit; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 main .rounded-2xl.border, main .rounded-3xl.border {
   border-color: var(--color-border);
