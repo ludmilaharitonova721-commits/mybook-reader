@@ -25,6 +25,18 @@ const API_URL = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
+function safeInlineStyle(value: string) {
+  const allowed = new Set(["color", "background-color", "text-align", "font-size", "font-family", "font-weight", "font-style", "text-decoration", "max-width", "width", "height", "aspect-ratio", "border-radius", "margin", "padding"]);
+  return value.split(";").map((rule) => {
+    const separator = rule.indexOf(":");
+    if (separator < 1) return "";
+    const property = rule.slice(0, separator).trim().toLowerCase();
+    const content = rule.slice(separator + 1).trim();
+    if (!allowed.has(property) || !content || /url\\s*\\(|expression|javascript:|@import|\\\\/i.test(content) || !/^[#(),.%\\w\\s-]+$/.test(content)) return "";
+    return property + ": " + content;
+  }).filter(Boolean).join("; ");
+}
+
 function cleanArticle(html: string) {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -54,7 +66,7 @@ function cleanArticle(html: string) {
         const safeResource =
           attribute.name !== "href" && attribute.name !== "src" ||
           (element.tagName === "IFRAME" ? isSafeVideo(attribute.value) : /^(https?:|data:image\/(png|jpeg|webp);base64,)/i.test(attribute.value));
-        if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
+        if (attribute.name === "style" && allowedAttribute) { const cleaned = safeInlineStyle(attribute.value); if (cleaned) element.setAttribute("style", cleaned); else element.removeAttribute("style"); }\n        else if (!allowedAttribute || !safeResource) element.removeAttribute(attribute.name);
       });
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
