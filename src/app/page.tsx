@@ -295,7 +295,7 @@ export default function HomePage() {
           fileBlobType: fileBlob?.type ?? storedFileBlob?.type,
         });
       }
-      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged };
+      const payload = { app: "My Book Reader", backupVersion: 1, createdAt: new Date().toISOString(), books: packaged, collections };
       const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
@@ -315,7 +315,7 @@ export default function HomePage() {
     setBackupBusy(true);
     try {
       if (file.size > 300 * 1024 * 1024) throw new Error("Файл резервной копии слишком большой (максимум 300 МБ).");
-      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[] };
+      const parsed = JSON.parse(await file.text()) as { app?: string; backupVersion?: number; books?: LibraryBackupBook[]; collections?: CollectionData[] };
       if (parsed.app !== "My Book Reader" || parsed.backupVersion !== 1 || !Array.isArray(parsed.books) || parsed.books.length > 5000) {
         throw new Error("Файл не является резервной копией My Book Reader поддерживаемого формата.");
       }
@@ -337,6 +337,9 @@ export default function HomePage() {
         };
       });
       await saveStoredBooks(restored);
+      if (Array.isArray(parsed.collections) && parsed.collections.length <= 1000 && parsed.collections.every((item) => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.books))) {
+        setCollections(parsed.collections);
+      }
       setCatalogPage(1);
       setCatalogRefresh((value) => value + 1);
       setActiveSection("library");
