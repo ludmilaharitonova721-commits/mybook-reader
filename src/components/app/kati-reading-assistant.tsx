@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { BookOpen, Headphones, Library, MessageCircle, Mic2, Minimize2, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { MessageCircle, Minimize2, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 
 type Message = { id: number; from: "kati" | "visitor"; text: string; href?: string; linkLabel?: string };
 
@@ -29,7 +29,6 @@ const quickQuestions = ["Где найти книги?", "Как слушать 
 export default function KatiReadingAssistant() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [speaking, setSpeaking] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     { id: 1, from: "kati", text: "Привет! Я Кати 💜 Добро пожаловать в My Book Reader! Помогу освоиться и найти нужный раздел. Что будем искать?" },
   ]);
@@ -50,9 +49,6 @@ export default function KatiReadingAssistant() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "ru-RU";
     utterance.rate = 0.98;
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(utterance);
   };
 
@@ -76,14 +72,14 @@ export default function KatiReadingAssistant() {
   return (
     <div className="fixed bottom-5 right-5 z-[80] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6" data-kati-assistant>
       {open && (
-        <section aria-label="Помощница Кати" className="flex w-[min( min( calc(100vw - 2rem), 24rem), 24rem)] max-h-[min( min(70vh, 38rem), 38rem)] flex-col overflow-hidden rounded-[1.5rem] border border-violet-200/70 bg-white shadow-[0_24px_80px_rgba(45,25,90,.28)] dark:border-violet-400/30 dark:bg-[#171329]">
+        <section aria-label="Помощница Кати" className="flex w-[min(24rem,calc(100vw-2rem))] max-h-[min(70vh,38rem)] flex-col overflow-hidden rounded-[1.5rem] border border-violet-200/70 bg-white shadow-[0_24px_80px_rgba(45,25,90,.28)] dark:border-violet-400/30 dark:bg-[#171329]">
           <header className="flex items-center gap-3 bg-gradient-to-r from-[#34205e] via-[#542c91] to-[#7c3db6] px-4 py-3 text-white">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/50 bg-white/15 text-xl shadow-inner" aria-hidden="true">💜</div>
             <div className="min-w-0 flex-1">
               <p className="font-semibold leading-tight">Кати</p>
               <p className="text-xs text-violet-100">Помощница My Book Reader</p>
             </div>
-            <button type="button" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); }} className="rounded-full p-2 text-white/90 hover:bg-white/15" aria-label="Остановить озвучивание"><VolumeX className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { window.speechSynthesis?.cancel(); }} className="rounded-full p-2 text-white/90 hover:bg-white/15" aria-label="Остановить озвучивание"><VolumeX className="h-4 w-4" /></button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 text-white/90 hover:bg-white/15" aria-label="Свернуть Кати"><Minimize2 className="h-4 w-4" /></button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 text-white/90 hover:bg-white/15" aria-label="Закрыть помощницу"><X className="h-4 w-4" /></button>
           </header>
