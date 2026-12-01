@@ -53,7 +53,8 @@ interface CollectionData {
   createdAt: Date;
 }
 
-\nfunction parseFb2Text(xml: string) {
+
+function parseFb2Text(xml: string) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.querySelector("parsererror") || !doc.querySelector("FictionBook")) throw new Error("FB2 повреждён или не распознан.");
   const title = doc.querySelector("book-title")?.textContent?.trim() || "";
@@ -439,7 +440,9 @@ export default function HomePage() {
   const handleBookAdded = async (data: AddedBookData) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
-    const isPdf = extension === "pdf";\n    const isFb2 = extension === "fb2";\n    const isRtf = extension === "rtf";
+    const isPdf = extension === "pdf";
+    const isFb2 = extension === "fb2";
+    const isRtf = extension === "rtf";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
