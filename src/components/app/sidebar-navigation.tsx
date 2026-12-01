@@ -52,8 +52,8 @@ export default function SidebarNavigation({
   user = { name: 'Пользователь', email: 'user@example.com' }
 }: SidebarNavigationProps) {
   return (
-    <div className="w-[280px] h-full bg-sidebar border-r border-sidebar-border flex flex-col">
-      <div className="p-6 border-b border-sidebar-border">
+    <div className="flex h-full w-[280px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar">
+      <div className="shrink-0 border-b border-sidebar-border bg-sidebar/90 p-6">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
             <Book className="w-5 h-5 text-primary-foreground" />
@@ -70,7 +70,7 @@ export default function SidebarNavigation({
         </div>
       )}
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav aria-label="Разделы приложения" className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
         {navigationItems.map((item) => {
           const isActive = activeSection === item.id
           const Icon = item.icon
@@ -79,7 +79,7 @@ export default function SidebarNavigation({
               key={item.id}
               variant="ghost"
               className={cn(
-                "w-full justify-start h-11 px-3 text-sm font-medium transition-all duration-200",
+                "h-11 w-full justify-start rounded-xl px-3 text-sm font-medium transition-all duration-200",
                 "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
               )}
@@ -91,7 +91,7 @@ export default function SidebarNavigation({
         })}
       </nav>
 
-      <div className="p-4 border-t border-sidebar-border space-y-4">
+      <div className="shrink-0 space-y-3 border-t border-sidebar-border bg-sidebar/90 p-4">
         <Button variant="ghost" size="sm" className="w-full justify-start h-10 px-3" onClick={onThemeToggle}>
           {isDarkMode ? <><Sun className="w-4 h-4 mr-3" /> Светлая тема</> : <><Moon className="w-4 h-4 mr-3" /> Темная тема</>}
         </Button>
