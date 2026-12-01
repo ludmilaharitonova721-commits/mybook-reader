@@ -15,7 +15,7 @@ import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
-import { parseDocx } from "@/lib/docx-parser";
+import { parseDocx, type DocxBlock } from "@/lib/docx-parser";
 
 interface BookData {
   id: string;
@@ -31,6 +31,7 @@ interface BookData {
   dateAdded: Date;
   content?: string;
   ocrText?: string;
+  docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
   isFavorite?: boolean;
@@ -340,6 +341,7 @@ export default function HomePage() {
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
       ocrText: book.ocrText,
+      docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
       isFavorite: book.isFavorite,
@@ -534,6 +536,7 @@ export default function HomePage() {
         : undefined,
       coverBlob: data.coverImage ?? parsedEpub?.coverBlob,
       content: bookContent,
+      docxBlocks: parsedDocx?.blocks,
       chapters,
       fileBlob: isPdf ? data.bookFile : undefined,
       fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
