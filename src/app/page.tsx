@@ -317,7 +317,7 @@ export default function HomePage() {
           });
           if (cancelled) return;
           const restored = await Promise.all(result.books.map(restoreBook));
-          if (activeSection === "library" && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
+          if ((activeSection === "library" || activeSection === "reading") && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
           } else {
