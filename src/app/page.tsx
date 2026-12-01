@@ -851,7 +851,11 @@ export default function HomePage() {
           />
         </div>
       </main>
-    );<div className="min-h-screen bg-background text-foreground">
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
       <div className="flex h-[100dvh] overflow-hidden">
         {!currentBook && (
           <div className="hidden h-full shrink-0 md:block">
