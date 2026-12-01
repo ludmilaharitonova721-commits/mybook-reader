@@ -355,6 +355,7 @@ export default function HomePage() {
       coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
       coverBlob: book.coverBlob,
       fileBlob: book.fileBlob,
+      docxBlocks: book.docxBlocks,
       fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
@@ -488,18 +489,39 @@ export default function HomePage() {
     }
 
     let bookToOpen = book;
-    if (book.fileFormat === "pdf" && !book.fileBlob) {
-      try {
+    try {
+      // Files are kept separately from book metadata. Restore the original file
+      // for every supported format so older/incomplete library records can be repaired.
+      if (book.fileFormat && !book.fileBlob) {
         const fileBlob = await getStoredBookFile(book.id);
-        if (!fileBlob) {
-          setStorageMessage("Файл PDF не найден в локальном хранилище. Возможно, его нужно добавить заново.");
-          return;
-        }
-        bookToOpen = { ...book, fileBlob };
-      } catch (error) {
-        setStorageMessage(error instanceof Error ? error.message : "Не удалось открыть файл книги.");
+        if (fileBlob) bookToOpen = { ...book, fileBlob };
+      }
+
+      if (bookToOpen.fileFormat === "epub" && !bookToOpen.chapters?.length && bookToOpen.fileBlob) {
+        const parsed = await parseEpub(bookToOpen.fileBlob);
+        bookToOpen = { ...bookToOpen, title: parsed.title || bookToOpen.title, author: parsed.author || bookToOpen.author, chapters: parsed.chapters };
+      } else if (bookToOpen.fileFormat === "docx" && !bookToOpen.content && bookToOpen.fileBlob) {
+        const parsed = await parseDocx(bookToOpen.fileBlob);
+        bookToOpen = { ...bookToOpen, content: parsed.content, docxBlocks: parsed.blocks };
+      } else if ((bookToOpen.fileFormat === "fb2" || bookToOpen.fileFormat === "rtf" || bookToOpen.fileFormat === "txt") && !bookToOpen.content && bookToOpen.fileBlob) {
+        const rawText = await bookToOpen.fileBlob.text();
+        const content = bookToOpen.fileFormat === "fb2"
+          ? parseFb2Text(rawText).content
+          : bookToOpen.fileFormat === "rtf" ? rtfToText(rawText) : rawText;
+        bookToOpen = { ...bookToOpen, content };
+      }
+
+      if (bookToOpen.fileFormat !== "pdf" && !bookToOpen.content?.trim() && !bookToOpen.chapters?.some((chapter) => chapter.content.trim())) {
+        setStorageMessage("В записи библиотеки нет текста этой книги. Если файл был добавлен до обновления, добавьте его ещё раз.");
         return;
       }
+      if (bookToOpen.fileFormat === "pdf" && !bookToOpen.fileBlob) {
+        setStorageMessage("Исходный PDF не найден в хранилище этого устройства. Добавьте файл PDF заново.");
+        return;
+      }
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось подготовить книгу к чтению.");
+      return;
     }
 
     setCurrentBook(bookToOpen);
@@ -558,7 +580,7 @@ export default function HomePage() {
       content: bookContent,
       docxBlocks: parsedDocx?.blocks,
       chapters,
-      fileBlob: isPdf ? data.bookFile : undefined,
+      fileBlob: data.bookFile,
       fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
@@ -573,6 +595,7 @@ export default function HomePage() {
       coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
       coverBlob: book.coverBlob,
       fileBlob: book.fileBlob,
+      docxBlocks: book.docxBlocks,
       fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,

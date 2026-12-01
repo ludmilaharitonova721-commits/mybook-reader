@@ -39,8 +39,6 @@ interface ReadingInterfaceProps {
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 
-const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
-
 const themeClasses: Record<string, string> = {
   light: "bg-[#faf9ff] text-[#2d2540]",
   sepia: "bg-[#f1edfb] text-[#40334f]",
@@ -53,7 +51,7 @@ export default function ReadingInterface({
   bookTitle = "Война и мир",
   bookAuthor = "Лев Толстой",
   bookCover,
-  content = sampleContent,
+  content = "",
   docxBlocks,
   speechText,
   chapterTitle,
