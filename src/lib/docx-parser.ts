@@ -154,11 +154,17 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
     });
     return runs.map((run) => {
       const properties = descendants(run, "rpr")[0];
-      const has = (name: string) => Boolean(properties && descendants(properties, name).some((item) => item.getAttribute("val") !== "0" && item.getAttribute("val") !== "false"));
+      const has = (name: string) => Boolean(properties && descendants(properties, name).some((item) => {
+        const value = item.getAttribute("val") ?? item.getAttribute("w:val");
+        return value !== "0" && value !== "false";
+      }));
       return { text: elementText(run), bold: has("b"), italic: has("i"), underline: has("u") };
     }).filter((run) => run.text.length > 0);
   };
-  const paragraphStyle = (paragraph: Element) => descendants(paragraph, "pstyle")[0]?.getAttribute("val") ?? "";
+  const paragraphStyle = (paragraph: Element) => {
+    const style = descendants(paragraph, "pstyle")[0];
+    return style?.getAttribute("val") ?? style?.getAttribute("w:val") ?? "";
+  };
   const readParagraph = (paragraph: Element): DocxBlock | null => {
     const runs = readRuns(paragraph);
     const text = runs.map((run) => run.text).join("").trim();
