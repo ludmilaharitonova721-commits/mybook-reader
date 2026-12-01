@@ -267,3 +267,19 @@ main .group.overflow-hidden:hover { transform:translateY(-4px); border-color:col
 main :where(button,[role="button"]) { transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease; }
 main :where(button:not(:disabled):hover) { transform:translateY(-1px); }
 @media (max-width:640px) { main .group.overflow-hidden:hover { transform:none; } #my-book-reader-site-drawer { width:min(88vw,360px); } }
+
+
+/* Navigation and mobile safe-area refinements */
+@media (max-width: 767px) {
+  body:has(header.fixed.left-0.right-0.top-0) main:not(.reader-mobile-safe) {
+    padding-top: calc(3.5rem + 1rem) !important;
+  }
+}
+@media (min-width: 768px) {
+  aside, [data-sidebar="navigation"] { scrollbar-width: thin; scrollbar-color: color-mix(in srgb,var(--color-primary) 32%,transparent) transparent; }
+}
+/* Keep long navigation lists usable on short laptop screens. */
+nav[aria-label="Разделы приложения"] { scrollbar-color: color-mix(in srgb,var(--color-primary) 28%,transparent) transparent; }
+nav[aria-label="Разделы приложения"]::-webkit-scrollbar { width: 6px; }
+nav[aria-label="Разделы приложения"]::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb,var(--color-primary) 25%,transparent); }
+nav[aria-label="Разделы приложения"]::-webkit-scrollbar-track { background: transparent; }
