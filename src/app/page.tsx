@@ -664,8 +664,8 @@ export default function HomePage() {
       const pages = docxPages.length
         ? docxPages.map((blocks) => ({ content: blocks.map((block) => block.text).join("\n\n"), chapterTitle: undefined as string | undefined, docxBlocks: blocks }))
         : currentBook.chapters
-          ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
-          : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+          ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title, docxBlocks: undefined })))
+          : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined, docxBlocks: undefined })) : [];
       const completeSpeechText = currentBook.chapters
         ? currentBook.chapters.map((chapter) => `${chapter.title}.\n\n${chapter.content}`).join("\n\n")
         : currentBook.content ?? "";
