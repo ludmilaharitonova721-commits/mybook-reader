@@ -1,3 +1,5 @@
+import type { DocxBlock } from "@/lib/docx-parser";
+
 export interface StoredBook {
   id: string;
   title: string;
@@ -9,9 +11,11 @@ export interface StoredBook {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: string;
   content?: string;
+  ocrText?: string;
+  docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: Array<{ title: string; content: string }>;
   description?: string;

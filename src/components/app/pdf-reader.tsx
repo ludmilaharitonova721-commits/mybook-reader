@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface PdfReaderProps {
@@ -12,6 +12,8 @@ interface PdfReaderProps {
   onPageChange: (page: number) => void;
   onPageCount: (count: number) => void;
   onBack: () => void;
+  initialOcrText?: string;
+  onOcrText?: (text: string) => void;
 }
 
 interface PdfPage {
@@ -25,17 +27,64 @@ interface PdfDocument {
   destroy: () => Promise<void>;
 }
 
+interface TesseractWorker {
+  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>;
+  terminate: () => Promise<unknown>;
+}
+
+interface TesseractApi {
+  createWorker: (languages: string) => Promise<TesseractWorker>;
+}
+
+declare global {
+  interface Window { Tesseract?: TesseractApi }
+}
+
+let tesseractLoadPromise: Promise<TesseractApi> | null = null;
+
+function loadTesseract(): Promise<TesseractApi> {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractLoadPromise) {
+    tesseractLoadPromise = new Promise<TesseractApi>((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
+      script.async = true;
+      script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("Библиотека OCR загрузилась некорректно."));
+      script.onerror = () => reject(new Error("Не удалось загрузить модуль OCR. Проверьте подключение к интернету и повторите попытку."));
+      document.head.appendChild(script);
+    }).catch((error: unknown) => {
+      tesseractLoadPromise = null;
+      throw error;
+    });
+  }
+  return tesseractLoadPromise;
+}
+
 interface PdfLoadingTask {
   promise: Promise<PdfDocument>;
   destroy: () => Promise<void>;
 }
 
-export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack }: PdfReaderProps) {
+export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
   const onPageCountRef = useRef(onPageCount);
+  const ocrCancelledRef = useRef(false);
+  const ocrWorkerRef = useRef<TesseractWorker | null>(null);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrStatus, setOcrStatus] = useState("");
+  const [ocrText, setOcrText] = useState(initialOcrText);
+  const [ocrVisible, setOcrVisible] = useState(false);
+  const [ocrError, setOcrError] = useState("");
   useEffect(() => { onPageCountRef.current = onPageCount; }, [onPageCount]);
+  useEffect(() => { setOcrText(initialOcrText); }, [initialOcrText]);
+  useEffect(() => () => {
+    ocrCancelledRef.current = true;
+    void ocrWorkerRef.current?.terminate().catch(() => undefined);
+    ocrWorkerRef.current = null;
+  }, []);
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(0);
@@ -167,6 +216,75 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     };
   }, [currentPage, containerWidth, zoom, pageCount]);
 
+  const runOcr = useCallback(async () => {
+    const pdfDocument = documentRef.current;
+    if (!pdfDocument || ocrBusy) return;
+    ocrCancelledRef.current = false;
+    setOcrBusy(true);
+    setOcrProgress(0);
+    setOcrError("");
+    setOcrStatus("Загружаем распознавание…");
+    const pageTexts: string[] = [];
+    let worker: TesseractWorker | null = null;
+    try {
+      const api = await loadTesseract();
+      if (ocrCancelledRef.current) return;
+      worker = await api.createWorker("rus+eng");
+      ocrWorkerRef.current = worker;
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+        if (ocrCancelledRef.current) break;
+        setOcrStatus(`Распознаём страницу ${pageNumber} из ${pdfDocument.numPages}…`);
+        const page = await pdfDocument.getPage(pageNumber);
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(2, 1800 / Math.max(base.width, base.height));
+        const viewport = page.getViewport({ scale });
+        const canvas = window.document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("Не удалось подготовить страницу для распознавания.");
+        const task = page.render({ canvasContext: context, viewport });
+        await task.promise;
+        if (ocrCancelledRef.current) {
+          canvas.width = 0;
+          canvas.height = 0;
+          break;
+        }
+        const result = await worker.recognize(canvas);
+        const text = result.data.text.trim();
+        if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
+        canvas.width = 0;
+        canvas.height = 0;
+        setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
+      }
+      const recognized = pageTexts.join("\n\n");
+      if (recognized) {
+        setOcrText(recognized);
+        setOcrVisible(true);
+        onOcrText?.(recognized);
+      }
+      if (ocrCancelledRef.current) {
+        setOcrStatus(`Остановлено. Распознано страниц: ${pageTexts.length}.`);
+      } else if (recognized) {
+        setOcrStatus(`Готово. Распознано страниц: ${pageTexts.length}.`);
+      } else {
+        setOcrStatus("Текст не обнаружен. Возможно, скан слишком низкого качества.");
+      }
+    } catch (cause) {
+      if (!ocrCancelledRef.current) setOcrError(cause instanceof Error ? cause.message : "Не удалось распознать PDF.");
+    } finally {
+      await worker?.terminate().catch(() => undefined);
+      if (ocrWorkerRef.current === worker) ocrWorkerRef.current = null;
+      setOcrBusy(false);
+    }
+  }, [ocrBusy, onOcrText]);
+
+  const cancelOcr = useCallback(() => {
+    ocrCancelledRef.current = true;
+    void ocrWorkerRef.current?.terminate().catch(() => undefined);
+    setOcrStatus("Останавливаем распознавание…");
+  }, []);
+
   const changePage = useCallback((value: number) => {
     onPageChange(Math.min(Math.max(1, Math.round(value) || 1), Math.max(1, pageCount)));
   }, [onPageChange, pageCount]);
@@ -179,10 +297,31 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(1))))} aria-label="Уменьшить масштаб"><ZoomOut className="h-4 w-4" /></Button>
         <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(1))))} aria-label="Увеличить масштаб"><ZoomIn className="h-4 w-4" /></Button>
+        <Button variant="outline" size="sm" onClick={() => void runOcr()} disabled={loading || ocrBusy || !pageCount} className="gap-1.5 border-white/15 bg-white/5 text-xs text-white hover:bg-white/10">
+          {ocrBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanText className="h-3.5 w-3.5" />}
+          <span className="hidden sm:inline">{ocrBusy ? "Распознаём…" : "OCR всего PDF"}</span><span className="sm:hidden">OCR</span>
+        </Button>
       </header>
       <main ref={containerRef} className="flex min-h-0 flex-1 items-start justify-center overflow-auto p-4 sm:p-6">
         {loading ? <p className="m-auto text-sm text-white/70">Открываем PDF…</p> : error ? <div role="alert" className="m-auto max-w-lg rounded-xl border border-red-400/30 bg-red-950/40 p-5 text-sm text-red-100">{error}<p className="mt-2 text-xs text-red-100/70">Исходный файл остаётся в библиотеке. Попробуйте открыть его ещё раз.</p></div> : <canvas ref={canvasRef} className="max-w-none bg-white shadow-2xl" aria-label={`Страница ${currentPage} из ${pageCount}`} />}
       </main>
+      {(ocrBusy || ocrStatus || ocrError || ocrText) && (
+        <section className="max-h-[32vh] overflow-y-auto border-t border-white/10 bg-[#171528] px-4 py-3 sm:px-6">
+          <div className="mx-auto max-w-3xl space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-xs text-white/75">{ocrError || ocrStatus || "Текст распознан"}</p>
+              <div className="flex shrink-0 items-center gap-1">
+                {ocrText && <Button variant="ghost" size="sm" onClick={() => { void navigator.clipboard?.writeText(ocrText); }} className="h-8 gap-1 text-xs text-white"><Copy className="h-3.5 w-3.5" />Копировать</Button>}
+                {ocrBusy && <Button variant="ghost" size="sm" onClick={cancelOcr} className="h-8 text-xs text-white">Остановить</Button>}
+                {ocrText && <Button variant="ghost" size="icon" onClick={() => setOcrVisible((value) => !value)} aria-label={ocrVisible ? "Скрыть распознанный текст" : "Показать распознанный текст"} className="h-8 w-8 text-white"><ScanText className="h-4 w-4" /></Button>}
+              </div>
+            </div>
+            {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-violet-300 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
+            {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
+            <p className="text-[10px] text-white/45">Распознавание выполняется в браузере. Для загрузки OCR-модуля и языковых данных требуется интернет; сам PDF не отправляется на сервер распознавания.</p>
+          </div>
+        </section>
+      )}
       <footer className="border-t border-white/10 bg-[#181818] px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => changePage(currentPage - 1)} disabled={currentPage <= 1 || loading} aria-label="Предыдущая страница"><ChevronLeft className="h-5 w-5" /></Button>

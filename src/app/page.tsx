@@ -15,6 +15,7 @@ import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
+import { parseDocx, type DocxBlock } from "@/lib/docx-parser";
 
 interface BookData {
   id: string;
@@ -26,9 +27,11 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: Date;
   content?: string;
+  ocrText?: string;
+  docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
   isFavorite?: boolean;
@@ -51,6 +54,81 @@ interface CollectionData {
   bookIds?: string[];
   isDefault?: boolean;
   createdAt: Date;
+}
+
+
+function parseFb2Text(xml: string) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("FB2 повреждён или не распознан.");
+
+  // FB2 commonly declares a default XML namespace. Match localName so both
+  // namespaced and namespace-free FictionBook files are accepted.
+  const all = (root: Document | Element, name: string): Element[] =>
+    Array.from(root.getElementsByTagName("*")).filter((node) => node.localName.toLowerCase() === name.toLowerCase());
+  const first = (root: Document | Element, name: string) => all(root, name)[0];
+  const textOf = (root: Document | Element, name: string) => first(root, name)?.textContent?.trim() ?? "";
+  const titleInfo = first(doc, "title-info");
+  const title = titleInfo ? textOf(titleInfo, "book-title") : "";
+  const author = titleInfo
+    ? all(titleInfo, "author").map((item) =>
+        ["first-name", "middle-name", "last-name"].map((part) => textOf(item, part)).filter(Boolean).join(" "),
+      ).filter(Boolean).join(", ")
+    : "";
+
+  const bodies = all(doc, "body");
+  const chapters = bodies.flatMap((body) =>
+    Array.from(body.children)
+      .filter((node) => node.localName.toLowerCase() === "section")
+      .map((section, index) => {
+        const ownTextNodes = all(section, "p").concat(all(section, "subtitle"), all(section, "epigraph"), all(section, "cite"))
+          .filter((node) => {
+            let parent = node.parentElement;
+            while (parent && parent !== section) {
+              if (parent.localName.toLowerCase() === "section") return false;
+              parent = parent.parentElement;
+            }
+            return true;
+          });
+        return {
+          title: textOf(section, "title") || `Глава ${index + 1}`,
+          content: ownTextNodes.map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n"),
+        };
+      })
+      .filter((chapter) => chapter.content.trim()),
+  );
+
+  const content = chapters.length
+    ? chapters.map((chapter) => [chapter.title, chapter.content].filter(Boolean).join("\n\n")).join("\n\n")
+    : bodies.flatMap((body) => all(body, "p").map((node) => node.textContent?.trim()).filter(Boolean)).join("\n\n");
+  if (!content.trim()) throw new Error("В FB2 не найден читаемый текст.");
+  return { title, author, content, chapters: chapters.length ? chapters : [{ title: "Текст", content }] };
+}
+
+function rtfToText(rtf: string) {
+  if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
+  const codePage = Number(rtf.match(/\\ansicpg(\d+)/i)?.[1] ?? 1252);
+  const encoding = codePage === 65001 ? "utf-8" : `windows-${codePage}`;
+  let text = rtf
+    .replace(/(?:\\'[0-9a-f]{2})+/gi, (sequence) => {
+      const bytes = new Uint8Array(Array.from(sequence.matchAll(/\\'([0-9a-f]{2})/gi), (match) => parseInt(match[1], 16)));
+      try { return new TextDecoder(encoding).decode(bytes); }
+      catch { return new TextDecoder("windows-1252").decode(bytes); }
+    })
+    .replace(/\\u(-?\d+)\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
+    .replace(/\\par[d]?/gi, "\n\n")
+    .replace(/\\line/gi, "\n")
+    .replace(/\\tab/gi, "\t")
+    .replace(/\\([{}\\])/g, "$1")
+    .replace(/\\~/g, " ")
+    .replace(/\\_/g, "-")
+    .replace(/\\-[a-z]?/gi, "")
+    .replace(/\\[a-z]+-?\d* ?/gi, "")
+    .replace(/[{}]/g, "")
+    .replace(/[\t ]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!text) throw new Error("RTF не содержит читаемого текста.");
+  return text;
 }
 
 const initialBooks: BookData[] = libraryData.books.map((book) => ({
@@ -96,6 +174,24 @@ const base64ToBlob = (value: string, type = "application/octet-stream"): Blob =>
   return new Blob([bytes], { type });
 };
 type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; coverBlobType?: string; fileBlobBase64?: string; fileBlobType?: string };
+
+const paginateDocxBlocks = (blocks: DocxBlock[], maxLength = 2400): DocxBlock[][] => {
+  const pages: DocxBlock[][] = [];
+  let current: DocxBlock[] = [];
+  let length = 0;
+  blocks.forEach((block) => {
+    const blockLength = block.text.length;
+    if (current.length && length + blockLength > maxLength) {
+      pages.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(block);
+    length += blockLength;
+  });
+  if (current.length) pages.push(current);
+  return pages;
+};
 
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32, pageWidth: "standard" as const, textAlign: "left" as const };
 
@@ -188,10 +284,12 @@ export default function HomePage() {
   useEffect(() => {
     let cancelled = false;
     const createdObjectUrls: string[] = [];
-    const restoreBook = (book: StoredBook): BookData => {
+    const restoreBook = async (book: StoredBook): Promise<BookData> => {
       const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
       if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
-      return { ...book, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
+      // PDF binaries live in the dedicated IndexedDB file store, not in book metadata.
+      const fileBlob = book.fileFormat === "pdf" ? await getStoredBookFile(book.id) : undefined;
+      return { ...book, fileBlob, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
     };
 
     const restoreLibrary = async () => {
@@ -199,7 +297,7 @@ export default function HomePage() {
         if (activeSection === "search") {
           const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
           if (cancelled) return;
-          const restored = result.books.map(restoreBook);
+          const restored = await Promise.all(result.books.map(restoreBook));
           if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
@@ -219,7 +317,7 @@ export default function HomePage() {
             ...progressOptions,
           });
           if (cancelled) return;
-          const restored = result.books.map(restoreBook);
+          const restored = await Promise.all(result.books.map(restoreBook));
           if (activeSection === "library" && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
@@ -260,6 +358,8 @@ export default function HomePage() {
       fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
+      ocrText: book.ocrText,
+      docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
       isFavorite: book.isFavorite,
@@ -410,6 +510,9 @@ export default function HomePage() {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
     const isPdf = extension === "pdf";
+    const isFb2 = extension === "fb2";
+    const isRtf = extension === "rtf";
+    const isDocx = extension === "docx";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
@@ -428,14 +531,19 @@ export default function HomePage() {
     }
 
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
-    const bookContent = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    const parsedDocx = isDocx && data.bookFile ? await parseDocx(data.bookFile) : undefined;
+    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx ? await data.bookFile.text() : undefined;
+    const parsedFb2 = isFb2 && rawText ? parseFb2Text(rawText) : undefined;
+    const bookContent = parsedDocx?.content ?? (isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText);
     if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
-      throw new Error("TXT-файл пустой или не содержит читаемого текста.");
+      throw new Error("Файл пустой или не содержит читаемого текста.");
     }
-    const chapters = parsedEpub?.chapters;
-    const bookPages = chapters
-      ? chapters.flatMap((chapter) => paginateText(chapter.content))
-      : bookContent ? paginateText(bookContent) : [];
+    const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
+    const bookPages = parsedDocx?.blocks.length
+      ? paginateDocxBlocks(parsedDocx.blocks)
+      : chapters
+        ? chapters.flatMap((chapter) => paginateText(chapter.content))
+        : bookContent ? paginateText(bookContent) : [];
     const book: BookData = {
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
       title: parsedEpub?.title || data.title,
@@ -448,9 +556,10 @@ export default function HomePage() {
         : undefined,
       coverBlob: data.coverImage ?? parsedEpub?.coverBlob,
       content: bookContent,
+      docxBlocks: parsedDocx?.blocks,
       chapters,
       fileBlob: isPdf ? data.bookFile : undefined,
-      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : "txt") : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -492,16 +601,19 @@ export default function HomePage() {
       const isTxt = name.endsWith(".txt") || file.type === "text/plain";
       const isEpub = name.endsWith(".epub") || file.type === "application/epub+zip";
       const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
-      if (!isTxt && !isEpub && !isPdf) {
-        failures.push(`${file.name}: формат не поддерживается`);
+      const isFb2 = name.endsWith(".fb2");
+      const isRtf = name.endsWith(".rtf");
+      const isDocx = name.endsWith(".docx");
+      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
+        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX`);
         continue;
       }
-      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
       if (!file.size || file.size > maxSize) {
         failures.push(`${file.name}: превышен лимит размера или файл пуст`);
         continue;
       }
-      const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
+      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, "");
       try {
         await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
         added += 1;
@@ -529,6 +641,11 @@ export default function HomePage() {
             file={currentBook.fileBlob}
             title={currentBook.title}
             author={currentBook.author}
+            initialOcrText={currentBook.ocrText}
+            onOcrText={(text) => {
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
+              setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
+            }}
             currentPage={currentPage}
             onBack={() => setCurrentBook(null)}
             onPageChange={(page) => {
@@ -545,9 +662,12 @@ export default function HomePage() {
           />
         );
       }
-      const pages = currentBook.chapters
-        ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
-        : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+      const docxPages = currentBook.docxBlocks?.length ? paginateDocxBlocks(currentBook.docxBlocks) : [];
+      const pages = docxPages.length
+        ? docxPages.map((blocks) => ({ content: blocks.map((block) => block.text).join("\n\n"), chapterTitle: undefined as string | undefined, docxBlocks: blocks }))
+        : currentBook.chapters
+          ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title, docxBlocks: undefined })))
+          : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined, docxBlocks: undefined })) : [];
       const completeSpeechText = currentBook.chapters
         ? currentBook.chapters.map((chapter) => `${chapter.title}.\n\n${chapter.content}`).join("\n\n")
         : currentBook.content ?? "";
@@ -564,6 +684,7 @@ export default function HomePage() {
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
           content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          docxBlocks={pages[currentPage - 1]?.docxBlocks}
           speechText={completeSpeechText}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
@@ -712,7 +833,7 @@ export default function HomePage() {
               <input
                 ref={deviceBookInputRef}
                 type="file"
-                accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+                accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 multiple
                 className="hidden"
                 onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)}

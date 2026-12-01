@@ -15,8 +15,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Upload, Image, Book, X, Check, Loader2, Search, Plus } from "lucide-react";
 
 const bookFormSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  author: z.string().min(1, "Author is required"),
+  title: z.string().min(1, "Укажите название книги"),
+  author: z.string().min(1, "Укажите автора книги"),
   genre: z.string().optional(),
   description: z.string().optional(),
   collection: z.string().optional(),
@@ -39,7 +39,7 @@ interface BookAddDialogProps {
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }, { value: "fb2", label: "FB2" }, { value: "rtf", label: "RTF" }, { value: "docx", label: "DOCX" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -194,32 +194,35 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Book className="h-5 w-5" />
-            Add New Book
+            Добавить книгу
           </DialogTitle>
         </DialogHeader>
 
         {!isSuccess && (
           <section className="space-y-2 rounded-xl border p-4">
-            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB или PDF)</FormLabel>
+            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB, PDF, FB2, RTF или DOCX)</FormLabel>
             <Input
               id="book-file"
               type="file"
-              accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+              accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/x-fictionbook+xml,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={(event) => {
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
                 const isTxt = selected.name.toLowerCase().endsWith(".txt") || selected.type === "text/plain";
-                const isEpub = selected.name.toLowerCase().endsWith(".epub");
+                const isEpub = selected.name.toLowerCase().endsWith(".epub") || selected.type === "application/epub+zip";
                 const isPdf = selected.name.toLowerCase().endsWith(".pdf") || selected.type === "application/pdf";
-                if (!isTxt && !isEpub && !isPdf) {
-                  setFileError("Поддерживаются только файлы TXT, EPUB и PDF.");
+                const isFb2 = selected.name.toLowerCase().endsWith(".fb2");
+                const isRtf = selected.name.toLowerCase().endsWith(".rtf") || selected.type === "application/rtf" || selected.type === "text/rtf";
+                const isDocx = selected.name.toLowerCase().endsWith(".docx") || selected.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
+                  setFileError("Поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
                 }
-                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
-                if (selected.size > sizeLimit) {
-                  setFileError(isPdf ? "Размер PDF-файла на первом этапе не должен превышать 50 МБ." : isEpub ? "Размер EPUB-файла не должен превышать 20 МБ." : "Размер TXT-файла не должен превышать 5 МБ.");
+                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+                if (!selected.size || selected.size > sizeLimit) {
+                  setFileError(isPdf ? "PDF: максимум 50 МБ." : isEpub ? "EPUB: максимум 20 МБ." : (isFb2 || isRtf) ? "FB2/RTF: максимум 10 МБ." : isDocx ? "DOCX: максимум 20 МБ." : "TXT: максимум 5 МБ.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
@@ -227,15 +230,15 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf)$/i, ""));
+                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, ""));
                 }
-                if ((isEpub || isPdf) && !form.getValues("author")) {
+                if ((isEpub || isPdf || isFb2 || isRtf || isDocx) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
-                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : "txt");
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt");
               }}
             />
-            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ. PDF сохраняется целиком и открывается постранично; OCR пока не включён.</p>
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ, DOCX до 20 МБ. DOCX импортируется как текст; сложное форматирование пока не сохраняется. PDF открывается постранично; OCR пока не включён.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
             {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           </section>
@@ -248,26 +251,26 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
             </div>
             <div className="text-center">
               <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">
-                Book Added Successfully!
+                Книга успешно добавлена!
               </h3>
               <p className="text-sm text-green-600 dark:text-green-400 mt-1">
-                Your book has been added to the library.
+                Книга появилась в вашей библиотеке.
               </p>
             </div>
           </div>
         ) : (
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              {/* Cover Image Upload */}
+              {/* Загрузка обложки */}
               <div className="space-y-2">
-                <FormLabel>Cover Image</FormLabel>
+                <FormLabel>Обложка книги</FormLabel>
                 <Card className="p-4">
                   <CardContent className="p-0">
                     {coverPreview ? (
                       <div className="relative">
                         <img
                           src={coverPreview}
-                          alt="Cover preview"
+                          alt="Предпросмотр обложки"
                           className="w-32 h-48 object-cover rounded-lg mx-auto"
                         />
                         <Button
@@ -305,11 +308,11 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                             className="text-primary hover:underline"
                             onClick={() => fileInputRef.current?.click()}
                           >
-                            browse
+                            выберите файл
                           </button>
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          PNG, JPG, JPEG up to 10MB
+                          PNG, JPG или JPEG, до 10 МБ
                         </p>
                       </div>
                     )}
@@ -324,18 +327,18 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 </Card>
               </div>
 
-              {/* ISBN Lookup */}
+              {/* ISBN */}
               <div className="space-y-2">
                 <FormField
                   control={form.control}
                   name="isbn"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>ISBN (Optional)</FormLabel>
+                      <FormLabel>ISBN (необязательно)</FormLabel>
                       <div className="flex gap-2">
                         <FormControl>
                           <Input
-                            placeholder="Enter ISBN for auto-fill"
+                            placeholder="Введите ISBN книги"
                             {...field}
                           />
                         </FormControl>
@@ -358,16 +361,16 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 />
               </div>
 
-              {/* Basic Info */}
+              {/* Основная информация */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Title *</FormLabel>
+                      <FormLabel>Название *</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter book title" {...field} />
+                        <Input placeholder="Введите название книги" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -379,9 +382,9 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                   name="author"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Author *</FormLabel>
+                      <FormLabel>Автор *</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter author name" {...field} />
+                        <Input placeholder="Введите имя автора" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -395,9 +398,9 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                   name="genre"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Genre</FormLabel>
+                      <FormLabel>Жанр</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Fiction, Science Fiction" {...field} />
+                        <Input placeholder="Например: роман, фантастика" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -409,11 +412,11 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                   name="format"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Format</FormLabel>
+                      <FormLabel>Формат файла</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select format" />
+                            <SelectValue placeholder="Выберите формат" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -430,17 +433,17 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 />
               </div>
 
-              {/* Collection */}
+              {/* Коллекция */}
               <FormField
                 control={form.control}
                 name="collection"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Collection</FormLabel>
+                    <FormLabel>Коллекция</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a collection" />
+                          <SelectValue placeholder="Выберите коллекцию" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -456,16 +459,16 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 )}
               />
 
-              {/* Description */}
+              {/* Описание */}
               <FormField
                 control={form.control}
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>Описание</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Enter book description"
+                        placeholder="Краткое описание книги"
                         className="min-h-[100px]"
                         {...field}
                       />
@@ -475,25 +478,25 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 )}
               />
 
-              {/* Tags */}
+              {/* Теги */}
               <div className="space-y-2">
-                <FormLabel>Tags</FormLabel>
+                <FormLabel>Теги</FormLabel>
                 <div className="flex gap-2">
                   <Input
                     value={tagInput}
                     onChange={(event) => setTagInput(event.target.value)}
                     onKeyDown={handleTagInputKeyPress}
-                    placeholder="Add a tag"
-                    aria-label="Add a tag"
+                    placeholder="Добавить тег"
+                    aria-label="Добавить тег"
                   />
-                  <Button type="button" variant="outline" onClick={addTag}>Add</Button>
+                  <Button type="button" variant="outline" onClick={addTag}>Добавить</Button>
                 </div>
                 {form.watch("tags").length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {form.watch("tags").map((tag) => (
                       <Badge key={tag} variant="secondary" className="gap-1">
                         {tag}
-                        <button type="button" onClick={() => removeTag(tag)} aria-label={`Remove ${tag}`}>
+                        <button type="button" onClick={() => removeTag(tag)} aria-label={`Удалить тег ${tag}`}>
                           <X className="h-3 w-3" />
                         </button>
                       </Badge>
@@ -504,10 +507,10 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
 
               <DialogFooter className="gap-2">
                 <Button type="button" variant="outline" onClick={handleClose} disabled={isLoading}>
-                  Cancel
+                  Отмена
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Adding…</> : "Add Book"}
+                  {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Сохраняем…</> : "Сохранить книгу"}
                 </Button>
               </DialogFooter>
             </form>
