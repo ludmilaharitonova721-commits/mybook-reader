@@ -69,7 +69,7 @@ export default function ReadingInterface({
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [siteMenuOpen, setSiteMenuOpen] = useState(false);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsBookId, setSettingsBookId] = useState<string | null>(null);
   const [highlightedWord, setHighlightedWord] = useState("");
   const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,13 +91,13 @@ export default function ReadingInterface({
       const saved = localStorage.getItem(`mbr-reading-settings-${bookId}`);
       if (saved) setSettings((current) => ({ ...current, ...(JSON.parse(saved) as Partial<ReadingSettings>) }));
     } catch { /* Keep the defaults when saved preferences are unavailable. */ }
-    setSettingsLoaded(true);
+    setSettingsBookId(bookId);
   }, [bookId]);
 
   useEffect(() => {
-    if (!settingsLoaded) return;
+    if (settingsBookId !== bookId) return;
     try { localStorage.setItem(`mbr-reading-settings-${bookId}`, JSON.stringify(settings)); } catch { /* Storage may be unavailable. */ }
-  }, [bookId, settings, settingsLoaded]);
+  }, [bookId, settings, settingsBookId]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
