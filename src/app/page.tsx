@@ -87,7 +87,7 @@ function parseFb2Text(xml: string) {
             return true;
           });
         return {
-          title: textOf(section, "title") || \`Глава \${index + 1}\`,
+          title: textOf(section, "title") || `Глава ${index + 1}`,
           content: ownTextNodes.map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n"),
         };
       })
@@ -104,7 +104,7 @@ function parseFb2Text(xml: string) {
 function rtfToText(rtf: string) {
   if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
   const codePage = Number(rtf.match(/\\ansicpg(\d+)/i)?.[1] ?? 1252);
-  const encoding = codePage === 65001 ? "utf-8" : \`windows-\${codePage}\`;
+  const encoding = codePage === 65001 ? "utf-8" : `windows-${codePage}`;
   let text = rtf
     .replace(/(?:\\'[0-9a-f]{2})+/gi, (sequence) => {
       const bytes = new Uint8Array(Array.from(sequence.matchAll(/\\'([0-9a-f]{2})/gi), (match) => parseInt(match[1], 16)));
