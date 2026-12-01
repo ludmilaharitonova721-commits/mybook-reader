@@ -66,10 +66,23 @@ interface CollectionData {
 
 function rtfToText(rtf: string) {
   if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
-  const text = rtf.replace(/\\\\\'[0-9a-f]{2}/gi, (match) => String.fromCharCode(parseInt(match.slice(2), 16))).replace(/\\\\u(-?\d+)\\\\\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)).replace(/\\\\par[d]?/g, "\n\n").replace(/\\\\line/g, "\n").replace(/\\\\tab/g, "\t").replace(/\\\\[a-z]+-?\d* ?/gi, "").replace(/[{}]/g, "").replace(/\\\\~/g, " ").replace(/\\\\_/g, "-").replace(/\\\\\\\\/g, "\\\\").replace(/\n{3,}/g, "\n\n").trim();
+  let text = rtf
+    .replace(/\\'[0-9a-f]{2}/gi, (match) => String.fromCharCode(parseInt(match.slice(2), 16)))
+    .replace(/\\u(-?\d+)\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
+    .replace(/\\par[d]?/g, "\n\n")
+    .replace(/\\line/g, "\n")
+    .replace(/\\tab/g, "\t")
+    .replace(/\\[a-z]+-?\d* ?/gi, "")
+    .replace(/[{}]/g, "")
+    .replace(/\\~/g, " ")
+    .replace(/\\_/g, "-")
+    .replace(/\\\\/g, "\\")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   if (!text) throw new Error("RTF не содержит читаемого текста.");
   return text;
 }
+
 const initialBooks: BookData[] = libraryData.books.map((book) => ({
   ...book,
   dateAdded: new Date(book.dateAdded),
