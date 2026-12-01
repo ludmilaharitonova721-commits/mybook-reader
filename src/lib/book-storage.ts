@@ -12,6 +12,7 @@ export interface StoredBook {
   fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: string;
   content?: string;
+  ocrText?: string;
   totalPages?: number;
   chapters?: Array<{ title: string; content: string }>;
   description?: string;
