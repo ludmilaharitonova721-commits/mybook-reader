@@ -15,6 +15,7 @@ import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
+import { parseDocx } from "@/lib/docx-parser";
 
 interface BookData {
   id: string;
@@ -26,7 +27,7 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: Date;
   content?: string;
   totalPages?: number;
@@ -489,6 +490,7 @@ export default function HomePage() {
     const isPdf = extension === "pdf";
     const isFb2 = extension === "fb2";
     const isRtf = extension === "rtf";
+    const isDocx = extension === "docx";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
@@ -507,9 +509,10 @@ export default function HomePage() {
     }
 
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
-    const rawText = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    const parsedDocx = isDocx && data.bookFile ? await parseDocx(data.bookFile) : undefined;
+    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx ? await data.bookFile.text() : undefined;
     const parsedFb2 = isFb2 && rawText ? parseFb2Text(rawText) : undefined;
-    const bookContent = isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText;
+    const bookContent = parsedDocx?.content ?? (isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText);
     if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
       throw new Error("Файл пустой или не содержит читаемого текста.");
     }
@@ -531,7 +534,7 @@ export default function HomePage() {
       content: bookContent,
       chapters,
       fileBlob: isPdf ? data.bookFile : undefined,
-      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt") : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -575,16 +578,17 @@ export default function HomePage() {
       const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
       const isFb2 = name.endsWith(".fb2");
       const isRtf = name.endsWith(".rtf");
-      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf) {
-        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2 и RTF`);
+      const isDocx = name.endsWith(".docx");
+      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
+        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX`);
         continue;
       }
-      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
       if (!file.size || file.size > maxSize) {
         failures.push(`${file.name}: превышен лимит размера или файл пуст`);
         continue;
       }
-      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf)$/i, "");
+      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, "");
       try {
         await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
         added += 1;
@@ -795,7 +799,7 @@ export default function HomePage() {
               <input
                 ref={deviceBookInputRef}
                 type="file"
-                accept=".txt,.epub,.pdf,.fb2,.rtf,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf"
+                accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 multiple
                 className="hidden"
                 onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)}
