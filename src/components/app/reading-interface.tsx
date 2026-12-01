@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen, Home } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -69,6 +69,7 @@ export default function ReadingInterface({
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [siteMenuOpen, setSiteMenuOpen] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
   const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,11 +91,13 @@ export default function ReadingInterface({
       const saved = localStorage.getItem(`mbr-reading-settings-${bookId}`);
       if (saved) setSettings((current) => ({ ...current, ...(JSON.parse(saved) as Partial<ReadingSettings>) }));
     } catch { /* Keep the defaults when saved preferences are unavailable. */ }
+    setSettingsLoaded(true);
   }, [bookId]);
 
   useEffect(() => {
+    if (!settingsLoaded) return;
     try { localStorage.setItem(`mbr-reading-settings-${bookId}`, JSON.stringify(settings)); } catch { /* Storage may be unavailable. */ }
-  }, [bookId, settings]);
+  }, [bookId, settings, settingsLoaded]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
@@ -192,6 +195,7 @@ export default function ReadingInterface({
                     <button type="button" onClick={() => { setPanel("toc"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><List className="h-4 w-4 text-primary" />Оглавление</button>
                     <button type="button" onClick={() => { setPanel("search"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><Search className="h-4 w-4 text-primary" />Поиск по книге</button>
                     <button type="button" onClick={() => { setPanel("bookmarks"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><Bookmark className="h-4 w-4 text-primary" />Мои закладки</button>
+                    <button type="button" onClick={() => { toggleBookmark(); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><Bookmark className="h-4 w-4 text-primary" />{bookmarks.includes(currentPage) ? "Убрать закладку этой страницы" : "Добавить закладку этой страницы"}</button>
                     <button type="button" onClick={() => { setPanel("notes"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><StickyNote className="h-4 w-4 text-primary" />Заметки</button>
                   </div>
                 </section>
