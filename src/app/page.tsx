@@ -539,9 +539,11 @@ export default function HomePage() {
       throw new Error("Файл пустой или не содержит читаемого текста.");
     }
     const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
-    const bookPages = chapters
-      ? chapters.flatMap((chapter) => paginateText(chapter.content))
-      : bookContent ? paginateText(bookContent) : [];
+    const bookPages = parsedDocx?.blocks.length
+      ? paginateDocxBlocks(parsedDocx.blocks)
+      : chapters
+        ? chapters.flatMap((chapter) => paginateText(chapter.content))
+        : bookContent ? paginateText(bookContent) : [];
     const book: BookData = {
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
       title: parsedEpub?.title || data.title,
