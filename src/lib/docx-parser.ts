@@ -14,8 +14,24 @@ async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
     throw new Error("Этот браузер не поддерживает распаковку DOCX. Обновите браузер и попробуйте снова.");
   }
   try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    const stream = new Blob([bytes.slice().buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_XML_BYTES) {
+        await reader.cancel();
+        throw new Error("Текстовая часть DOCX превышает безопасный лимит 40 МБ.");
+      }
+      chunks.push(value);
+    }
+    const output = new Uint8Array(total);
+    let offset = 0;
+    chunks.forEach((chunk) => { output.set(chunk, offset); offset += chunk.byteLength; });
+    return output;
   } catch {
     throw new Error("Не удалось распаковать DOCX. Возможно, файл повреждён или защищён паролем.");
   }
