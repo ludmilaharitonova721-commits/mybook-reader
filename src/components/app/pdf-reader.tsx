@@ -47,7 +47,7 @@ function loadTesseract(): Promise<TesseractApi> {
   if (!tesseractLoadPromise) {
     tesseractLoadPromise = new Promise<TesseractApi>((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.min.js";
+      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
       script.async = true;
       script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("Библиотека OCR загрузилась некорректно."));
       script.onerror = () => reject(new Error("Не удалось загрузить модуль OCR. Проверьте подключение к интернету и повторите попытку."));
