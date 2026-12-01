@@ -30,6 +30,7 @@ interface BookData {
   fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: Date;
   content?: string;
+  ocrText?: string;
   totalPages?: number;
   chapters?: EpubChapter[];
   isFavorite?: boolean;
@@ -338,6 +339,7 @@ export default function HomePage() {
       fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
+      ocrText: book.ocrText,
       totalPages: book.totalPages,
       chapters: book.chapters,
       isFavorite: book.isFavorite,
@@ -616,6 +618,11 @@ export default function HomePage() {
             file={currentBook.fileBlob}
             title={currentBook.title}
             author={currentBook.author}
+            initialOcrText={currentBook.ocrText}
+            onOcrText={(text) => {
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
+              setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
+            }}
             currentPage={currentPage}
             onBack={() => setCurrentBook(null)}
             onPageChange={(page) => {
