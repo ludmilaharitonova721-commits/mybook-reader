@@ -209,16 +209,18 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
                 const isTxt = selected.name.toLowerCase().endsWith(".txt") || selected.type === "text/plain";
-                const isEpub = selected.name.toLowerCase().endsWith(".epub");
+                const isEpub = selected.name.toLowerCase().endsWith(".epub") || selected.type === "application/epub+zip";
                 const isPdf = selected.name.toLowerCase().endsWith(".pdf") || selected.type === "application/pdf";
-                if (!isTxt && !isEpub && !isPdf) {
-                  setFileError("Поддерживаются только файлы TXT, EPUB и PDF.");
+                const isFb2 = selected.name.toLowerCase().endsWith(".fb2");
+                const isRtf = selected.name.toLowerCase().endsWith(".rtf") || selected.type === "application/rtf" || selected.type === "text/rtf";
+                if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf) {
+                  setFileError("Поддерживаются TXT, EPUB, PDF, FB2 и RTF.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
                 }
                 const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
-                if (selected.size > sizeLimit) {
+                if (!selected.size || selected.size > sizeLimit) {
                   setFileError(isPdf ? "PDF: максимум 50 МБ." : isEpub ? "EPUB: максимум 20 МБ." : (isFb2 || isRtf) ? "FB2/RTF: максимум 10 МБ." : "TXT: максимум 5 МБ.");
                   setBookFile(null);
                   event.target.value = "";
@@ -227,13 +229,12 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\\.(txt|epub|pdf|fb2|rtf)$/i, ""));
+                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf|fb2|rtf)$/i, ""));
                 }
-                if ((isEpub || isPdf) && !form.getValues("author")) {
+                if ((isEpub || isPdf || isFb2 || isRtf) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
-                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");
-              }}
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");              }}
             />
             <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ. PDF открывается постранично; OCR пока не включён.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
