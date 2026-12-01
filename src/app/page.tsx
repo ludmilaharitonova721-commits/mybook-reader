@@ -53,7 +53,24 @@ interface CollectionData {
   createdAt: Date;
 }
 
-\nfunction parseFb2Text(xml: string) {\n const doc=new DOMParser().parseFromString(xml,"application/xml"); if(doc.querySelector("parsererror")||!doc.querySelector("FictionBook")) throw new Error("FB2 повреждён или не распознан.");\n const title=doc.querySelector("book-title")?.textContent?.trim()||""; const author=Array.from(doc.querySelectorAll("title-info author")).map(a=>[a.querySelector("first-name")?.textContent,a.querySelector("middle-name")?.textContent,a.querySelector("last-name")?.textContent].filter(Boolean).join(" ")).filter(Boolean).join(", ");\n const chapters=Array.from(doc.querySelectorAll("body section")).map((sec,i)=>({title:sec.querySelector("title")?.textContent?.trim()||"Глава "+(i+1),content:Array.from(sec.querySelectorAll("p,subtitle,epigraph,cite")).map(x=>x.textContent?.trim()).filter(Boolean).join("\\n\\n")})).filter(c=>c.content.trim());\n const content=chapters.length?chapters.map(c=>c.content).join("\\n\\n"):Array.from(doc.querySelectorAll("body p")).map(x=>x.textContent?.trim()).filter(Boolean).join("\\n\\n"); if(!content.trim())throw new Error("В FB2 не найден текст."); return {title,author,content,chapters:chapters.length?chapters:[{title:"Текст",content}]};\n}\nfunction rtfToText(rtf:string){ if(!/^\\s*{\\\\rtf/i.test(rtf))throw new Error("Файл не распознан как RTF."); let t=rtf.replace(/\\\\'[0-9a-f]{2}/gi,m=>String.fromCharCode(parseInt(m.slice(2),16))).replace(/\\\\u(-?\\d+)\\\\??/g,(_,n)=>String.fromCharCode(Number(n)<0?Number(n)+65536:Number(n))).replace(/\\\\par[d]?/g,"\\n\\n").replace(/\\\\line/g,"\\n").replace(/\\\\tab/g,"\\t").replace(/\\\\[a-z]+-?\\d* ?/gi,"").replace(/[{}]/g,"").replace(/\\\\~/g," ").replace(/\\\\_/g,"-").replace(/\\\\\\\\/g,"\\\\"); t=t.replace(/\\n{3,}/g,"\\n\\n").trim();if(!t)throw new Error("RTF не содержит текста.");return t; }\n\nconst initialBooks: BookData[] = libraryData.books.map((book) => ({
+\nfunction parseFb2Text(xml: string) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.querySelector("parsererror") || !doc.querySelector("FictionBook")) throw new Error("FB2 повреждён или не распознан.");
+  const title = doc.querySelector("book-title")?.textContent?.trim() || "";
+  const author = Array.from(doc.querySelectorAll("title-info author")).map((a) => [a.querySelector("first-name")?.textContent, a.querySelector("middle-name")?.textContent, a.querySelector("last-name")?.textContent].filter(Boolean).join(" ")).filter(Boolean).join(", ");
+  const chapters = Array.from(doc.querySelectorAll("body section")).map((section, index) => ({ title: section.querySelector("title")?.textContent?.trim() || `Глава ${index + 1}`, content: Array.from(section.querySelectorAll("p, subtitle, epigraph, cite")).map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n") })).filter((chapter) => chapter.content.trim());
+  const content = chapters.length ? chapters.map((chapter) => chapter.content).join("\n\n") : Array.from(doc.querySelectorAll("body p")).map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n");
+  if (!content.trim()) throw new Error("В FB2 не найден читаемый текст.");
+  return { title, author, content, chapters: chapters.length ? chapters : [{ title: "Текст", content }] };
+}
+
+function rtfToText(rtf: string) {
+  if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
+  const text = rtf.replace(/\\\\\'[0-9a-f]{2}/gi, (match) => String.fromCharCode(parseInt(match.slice(2), 16))).replace(/\\\\u(-?\d+)\\\\\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)).replace(/\\\\par[d]?/g, "\n\n").replace(/\\\\line/g, "\n").replace(/\\\\tab/g, "\t").replace(/\\\\[a-z]+-?\d* ?/gi, "").replace(/[{}]/g, "").replace(/\\\\~/g, " ").replace(/\\\\_/g, "-").replace(/\\\\\\\\/g, "\\\\").replace(/\n{3,}/g, "\n\n").trim();
+  if (!text) throw new Error("RTF не содержит читаемого текста.");
+  return text;
+}
+const initialBooks: BookData[] = libraryData.books.map((book) => ({
   ...book,
   dateAdded: new Date(book.dateAdded),
 }));
