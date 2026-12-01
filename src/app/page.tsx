@@ -506,7 +506,7 @@ export default function HomePage() {
     setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
-  const handleBookAdded = async (data: AddedBookData) => {
+  const handleBookAdded = async (data: AddedBookData, openAfterImport = true) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
     const isPdf = extension === "pdf";
@@ -579,6 +579,12 @@ export default function HomePage() {
       totalPages: book.totalPages,
       chapters: book.chapters,
     }]);
+    // Update the visible shelf immediately; do not make the reader wait for a later storage refresh.
+    setBooks((previous) => [book, ...previous.filter((item) => item.id !== book.id)]);
+    if (data.bookFile && openAfterImport) {
+      setCurrentPage(1);
+      setCurrentBook(book);
+    }
     if (data.collection && data.collection !== "main") {
       setCollections((previous) => previous.map((collection) => collection.id === data.collection
         ? { ...collection, books: [...collection.books, { id: book.id, title: book.title, author: book.author, cover: book.coverUrl, status: "want-to-read" }], bookIds: [...(collection.bookIds ?? []), book.id] }
@@ -615,7 +621,7 @@ export default function HomePage() {
       }
       const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, "");
       try {
-        await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
+        await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file }, false);
         added += 1;
       } catch (error) {
         failures.push(`${file.name}: ${error instanceof Error ? error.message : "ошибка импорта"}`);
