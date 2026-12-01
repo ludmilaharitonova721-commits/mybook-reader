@@ -1,30 +1,9 @@
 "use client";
-{/* Красивые табы для переключения разделов */}
-<div className="flex overflow-x-auto hide-scrollbar space-x-2 mb-8 pb-2">
-  {[
-    { id: "library", label: "Библиотека", icon: "📚" },
-    { id: "reading", label: "Читаю сейчас", icon: "📖" },
-    { id: "favorites", label: "Избранное", icon: "❤️" },
-    { id: "collections", label: "Коллекции", icon: "🗂️" },
-    { id: "settings", label: "Настройки", icon: "⚙️" },
-  ].map((tab) => (
-    <button
-      key={tab.id}
-      onClick={() => setActiveSection(tab.id)}
-      className={`flex items-center space-x-2 px-4 py-2 rounded-full whitespace-nowrap text-sm font-medium transition-all duration-300 ${
-        activeSection === tab.id
-          ? "bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.4)]"
-          : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5"
-      }`}
-    >
-      <span>{tab.icon}</span>
-      <span>{tab.label}</span>
-    </button>
-  ))}
-</div>
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, Search, Download, Upload, Moon, Sun } from "lucide-react";
 import CatalogBrowser from "@/components/app/catalog-browser";
+import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
 import ReadingInterface from "@/components/app/reading-interface";
 import PdfReader from "@/components/app/pdf-reader";
@@ -149,148 +128,9 @@ function rtfToText(rtf: string) {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   if (!text) throw new Error("RTF не содержит читаемого текста.");
-    // ... (весь ваш код с функциями и обработчиками остается сверху)
-
-  // Находим return и заменяем его на этот:
-  return (
-    <div className="min-h-screen bg-[#0b0c10] text-gray-200 pb-20">
-      
-      {/* Панель поиска и кнопок */}
-      <div className="sticky top-16 z-40 bg-[#0b0c10]/90 backdrop-blur-md border-b border-white/5 py-4">
-        <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
-          
-          <div className="flex items-center gap-4 w-full md:w-auto">
-            {/* Поиск */}
-            <div className="relative w-full md:w-96">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-              <input 
-                type="text" 
-                placeholder="Поиск книг или авторов..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:border-amber-400/50 transition"
-              />
-            </div>
-            
-            {/* Сортировка */}
-            <select 
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-white/5 border border-white/10 rounded-full py-2 px-4 text-sm focus:outline-none focus:border-amber-400/50 hidden md:block"
-            >
-              <option value="dateAdded">По дате</option>
-              <option value="title">По названию</option>
-              <option value="author">По автору</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-             <button onClick={handleThemeToggle} className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition">
-               {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-             </button>
-             <button onClick={() => backupInputRef.current?.click()} className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition" title="Импорт бэкапа">
-               <Upload className="w-5 h-5" />
-             </button>
-             <button onClick={handleBackupExport} className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition" title="Экспорт бэкапа">
-               <Download className="w-5 h-5" />
-             </button>
-             <button 
-               onClick={() => setIsBookAddDialogOpen(true)}
-               className="flex items-center gap-2 px-5 py-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 text-black font-semibold shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:scale-105 transition-transform"
-             >
-               <Plus className="w-4 h-4" /> Добавить
-             </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Основной контент */}
-      <main className="container mx-auto px-4 pt-8">
-        
-        {/* Заголовок раздела */}
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-serif text-amber-100 mb-2">
-            {activeSection === "library" && "Моя библиотека"}
-            {activeSection === "reading" && "Читаю сейчас"}
-            {activeSection === "favorites" && "Избранное"}
-            {activeSection === "search" && "Результаты поиска"}
-            {activeSection === "collections" && "Коллекции"}
-            {activeSection === "settings" && "Настройки"}
-          </h1>
-          <p className="text-gray-400 text-sm">{storageMessage}</p>
-        </div>
-
-        {/* Сетка книг */}
-        {books.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-            {books.map((book) => (
-              <div 
-                key={book.id} 
-                onClick={() => { setCurrentBook(book); setActiveSection("reading"); }}
-                className="group relative rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-amber-400/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all duration-300 cursor-pointer flex flex-col"
-              >
-                <div className="aspect-[2/3] relative overflow-hidden bg-gradient-to-br from-indigo-900 to-slate-900">
-                  {book.coverUrl ? (
-                    <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center opacity-50">
-                      <BookOpen className="w-12 h-12 text-amber-200" />
-                    </div>
-                  )}
-                  {/* Индикатор прогресса */}
-                  {book.progress > 0 && (
-                    <div className="absolute bottom-0 left-0 w-full h-1 bg-gray-800">
-                      <div className="h-full bg-amber-500" style={{ width: `${book.progress}%` }}></div>
-                    </div>
-                  )}
-                </div>
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <h3 className="text-white font-semibold text-sm line-clamp-2 leading-tight group-hover:text-amber-400 transition-colors">{book.title}</h3>
-                  <p className="text-gray-400 text-xs mt-2 truncate">{book.author}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-20">
-            <BookOpen className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-            <h2 className="text-xl text-gray-300">Здесь пока пусто</h2>
-            <p className="text-gray-500 mt-2">Добавьте свою первую книгу, чтобы начать читать.</p>
-          </div>
-        )}
-
-        {/* Пагинация */}
-        {catalogTotal > 24 && (
-          <div className="flex justify-center mt-12 gap-2">
-            {Array.from({ length: Math.ceil(catalogTotal / 24) }).map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setCatalogPage(i + 1)}
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition ${catalogPage === i + 1 ? 'bg-amber-500 text-black font-bold' : 'bg-white/5 text-gray-400 hover:bg-white/10'}`}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </div>
-        )}
-      </main>
-
-      {/* Модальные окна и скрытые компоненты */}
-      <BookAddDialog 
-        isOpen={isBookAddDialogOpen} 
-        onClose={() => setIsBookAddDialogOpen(false)}
-        // ... ваши пропсы для добавления книги
-      />
-      
-      <input type="file" ref={backupInputRef} className="hidden" accept=".json" onChange={(e) => handleBackupImport(e.target.files?.[0])} />
-      <input type="file" ref={deviceBookInputRef} className="hidden" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx" onChange={(e) => { /* ваша логика загрузки книги */ }} />
-
-      {/* Мобильное меню снизу (если оно нужно) */}
-      <MobileBottomNavigation activeSection={activeSection} onSectionChange={setActiveSection} />
-      
-    </div>
-  );
+  return text;
 }
+
 const initialBooks: BookData[] = libraryData.books.map((book) => ({
   ...book,
   dateAdded: new Date(book.dateAdded),
