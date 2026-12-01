@@ -56,29 +56,73 @@ interface CollectionData {
 
 function parseFb2Text(xml: string) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.querySelector("parsererror") || !doc.querySelector("FictionBook")) throw new Error("FB2 повреждён или не распознан.");
-  const title = doc.querySelector("book-title")?.textContent?.trim() || "";
-  const author = Array.from(doc.querySelectorAll("title-info author")).map((a) => [a.querySelector("first-name")?.textContent, a.querySelector("middle-name")?.textContent, a.querySelector("last-name")?.textContent].filter(Boolean).join(" ")).filter(Boolean).join(", ");
-  const chapters = Array.from(doc.querySelectorAll("body section")).map((section, index) => ({ title: section.querySelector("title")?.textContent?.trim() || `Глава ${index + 1}`, content: Array.from(section.querySelectorAll("p, subtitle, epigraph, cite")).map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n") })).filter((chapter) => chapter.content.trim());
-  const content = chapters.length ? chapters.map((chapter) => chapter.content).join("\n\n") : Array.from(doc.querySelectorAll("body p")).map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n");
+  if (doc.querySelector("parsererror")) throw new Error("FB2 повреждён или не распознан.");
+
+  // FB2 commonly declares a default XML namespace. Match localName so both
+  // namespaced and namespace-free FictionBook files are accepted.
+  const all = (root: Document | Element, name: string): Element[] =>
+    Array.from(root.getElementsByTagName("*")).filter((node) => node.localName.toLowerCase() === name.toLowerCase());
+  const first = (root: Document | Element, name: string) => all(root, name)[0];
+  const textOf = (root: Document | Element, name: string) => first(root, name)?.textContent?.trim() ?? "";
+  const titleInfo = first(doc, "title-info");
+  const title = titleInfo ? textOf(titleInfo, "book-title") : "";
+  const author = titleInfo
+    ? all(titleInfo, "author").map((item) =>
+        ["first-name", "middle-name", "last-name"].map((part) => textOf(item, part)).filter(Boolean).join(" "),
+      ).filter(Boolean).join(", ")
+    : "";
+
+  const bodies = all(doc, "body");
+  const chapters = bodies.flatMap((body) =>
+    Array.from(body.children)
+      .filter((node) => node.localName.toLowerCase() === "section")
+      .map((section, index) => {
+        const ownTextNodes = all(section, "p").concat(all(section, "subtitle"), all(section, "epigraph"), all(section, "cite"))
+          .filter((node) => {
+            let parent = node.parentElement;
+            while (parent && parent !== section) {
+              if (parent.localName.toLowerCase() === "section") return false;
+              parent = parent.parentElement;
+            }
+            return true;
+          });
+        return {
+          title: textOf(section, "title") || `Глава ${index + 1}`,
+          content: ownTextNodes.map((node) => node.textContent?.trim()).filter(Boolean).join("\\n\\n"),
+        };
+      })
+      .filter((chapter) => chapter.content.trim()),
+  );
+
+  const content = chapters.length
+    ? chapters.map((chapter) => [chapter.title, chapter.content].filter(Boolean).join("\\n\\n")).join("\\n\\n")
+    : bodies.flatMap((body) => all(body, "p").map((node) => node.textContent?.trim()).filter(Boolean)).join("\\n\\n");
   if (!content.trim()) throw new Error("В FB2 не найден читаемый текст.");
   return { title, author, content, chapters: chapters.length ? chapters : [{ title: "Текст", content }] };
 }
 
 function rtfToText(rtf: string) {
-  if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
+  if (!/^\\s*{\\\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
+  const codePage = Number(rtf.match(/\\\\ansicpg(\\d+)/i)?.[1] ?? 1252);
+  const encoding = codePage === 65001 ? "utf-8" : `windows-${codePage}`;
   let text = rtf
-    .replace(/\\'[0-9a-f]{2}/gi, (match) => String.fromCharCode(parseInt(match.slice(2), 16)))
-    .replace(/\\u(-?\d+)\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
-    .replace(/\\par[d]?/g, "\n\n")
-    .replace(/\\line/g, "\n")
-    .replace(/\\tab/g, "\t")
-    .replace(/\\[a-z]+-?\d* ?/gi, "")
+    .replace(/(?:\\\\'[0-9a-f]{2})+/gi, (sequence) => {
+      const bytes = new Uint8Array(Array.from(sequence.matchAll(/\\\\'([0-9a-f]{2})/gi), (match) => parseInt(match[1], 16)));
+      try { return new TextDecoder(encoding).decode(bytes); }
+      catch { return new TextDecoder("windows-1252").decode(bytes); }
+    })
+    .replace(/\\\\u(-?\\d+)\\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
+    .replace(/\\\\par[d]?/gi, "\\n\\n")
+    .replace(/\\\\line/gi, "\\n")
+    .replace(/\\\\tab/gi, "\\t")
+    .replace(/\\\\([{}\\\\])/g, "$1")
+    .replace(/\\\\~/g, " ")
+    .replace(/\\\\_/g, "-")
+    .replace(/\\\\-[a-z]?/gi, "")
+    .replace(/\\\\[a-z]+-?\\d* ?/gi, "")
     .replace(/[{}]/g, "")
-    .replace(/\\~/g, " ")
-    .replace(/\\_/g, "-")
-    .replace(/\\\\/g, "\\")
-    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[\\t ]+\\n/g, "\\n")
+    .replace(/\\n{3,}/g, "\\n\\n")
     .trim();
   if (!text) throw new Error("RTF не содержит читаемого текста.");
   return text;
