@@ -507,7 +507,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
 
               <DialogFooter className="gap-2">
                 <Button type="button" variant="outline" onClick={handleClose} disabled={isLoading}>
-                  Cancel
+                  Отмена
                 </Button>
                 <Button type="submit" disabled={isLoading}>
                   {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Сохраняем…</> : "Сохранить книгу"}
