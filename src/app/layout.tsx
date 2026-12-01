@@ -61,7 +61,7 @@ export default function RootLayout({
       <body className="bg-[#0b0c10] text-gray-200 min-h-screen font-sans antialiased selection:bg-amber-500/30">
         
         {/* Ваше выезжающее меню слева. Мы добавим поверх него красивую шапку */}
-        <GlobalSiteDrawer />
+       //<GlobalSiteDrawer />
         
         {/* Главная шапка сайта (Стеклянная панель) */}
         <header className="fixed top-0 w-full z-50 bg-[#0b0c10]/80 backdrop-blur-md border-b border-white/10">
