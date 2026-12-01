@@ -6,6 +6,7 @@ import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Set
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
+import type { DocxBlock, DocxRun } from "@/lib/docx-parser";
 
 interface ReadingSettings {
   fontSize: number;
@@ -23,6 +24,7 @@ interface ReadingInterfaceProps {
   bookAuthor?: string;
   bookCover?: string;
   content?: string;
+  docxBlocks?: DocxBlock[];
   speechText?: string;
   chapterTitle?: string;
   chapters?: Array<{ title: string; page: number }>;
@@ -50,6 +52,7 @@ export default function ReadingInterface({
   bookAuthor = "Лев Толстой",
   bookCover,
   content = sampleContent,
+  docxBlocks,
   speechText,
   chapterTitle,
   chapters = [],
@@ -115,6 +118,14 @@ export default function ReadingInterface({
   const paragraphs = content.split("\n").filter((paragraph) => paragraph.trim());
   const pageWidthClass = settings.pageWidth === "narrow" ? "max-w-[48ch]" : settings.pageWidth === "wide" ? "max-w-[82ch]" : "max-w-[66ch]";
 
+  const renderDocxRuns = (runs: DocxRun[]) => runs.map((run, index) => {
+    let rendered = <>{run.text}</>;
+    if (run.bold) rendered = <strong>{rendered}</strong>;
+    if (run.italic) rendered = <em>{rendered}</em>;
+    if (run.underline) rendered = <u>{rendered}</u>;
+    return <span key={index}>{rendered}</span>;
+  });
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.99 }}
@@ -168,7 +179,32 @@ export default function ReadingInterface({
             <span className="mx-auto block h-px w-12 bg-current opacity-25" />
             <h1 className="mt-6 text-2xl font-medium tracking-wide sm:text-3xl">{chapterTitle || "Предпросмотр книги"}</h1>
           </div>
-          {paragraphs.map((paragraph, index) => (
+          {docxBlocks?.length ? docxBlocks.map((block, index) => {
+            if (block.type === "table") {
+              return (
+                <div key={`${currentPage}-table-${index}`} className="mb-7 overflow-x-auto rounded-xl border border-current/15">
+                  <table className="w-full border-collapse text-left text-[0.92em]">
+                    <tbody>
+                      {block.rows?.map((row, rowIndex) => (
+                        <tr key={rowIndex} className="border-b border-current/10 last:border-0">
+                          {row.map((cell, cellIndex) => (
+                            <td key={cellIndex} className="border-r border-current/10 px-3 py-2.5 align-top last:border-0">{renderDocxRuns(cell)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            }
+            const style = block.style?.toLowerCase() ?? "";
+            const heading = style.includes("heading") || style.includes("title") || style.includes("subtitle");
+            return (
+              <p key={`${currentPage}-paragraph-${index}`} className={`mb-5 whitespace-pre-wrap text-pretty leading-[inherit] ${heading ? "mt-8 text-xl font-semibold tracking-tight first:mt-0" : "first-letter:text-[1.08em]"}`}>
+                {renderDocxRuns(block.runs ?? [{ text: block.text }])}
+              </p>
+            );
+          }) : paragraphs.map((paragraph, index) => (
             <p key={`${currentPage}-${index}`} className="mb-6 text-pretty leading-[inherit] first-letter:text-[1.08em]">
               {highlightedWord && index === 1 ? <><mark className="rounded bg-amber-300/60 px-0.5 text-inherit">{highlightedWord}</mark> {paragraph}</> : paragraph}
             </p>
