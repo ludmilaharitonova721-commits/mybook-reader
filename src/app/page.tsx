@@ -26,7 +26,7 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf";
   dateAdded: Date;
   content?: string;
   totalPages?: number;
@@ -53,7 +53,7 @@ interface CollectionData {
   createdAt: Date;
 }
 
-const initialBooks: BookData[] = libraryData.books.map((book) => ({
+\nfunction parseFb2Text(xml: string) {\n const doc=new DOMParser().parseFromString(xml,"application/xml"); if(doc.querySelector("parsererror")||!doc.querySelector("FictionBook")) throw new Error("FB2 повреждён или не распознан.");\n const title=doc.querySelector("book-title")?.textContent?.trim()||""; const author=Array.from(doc.querySelectorAll("title-info author")).map(a=>[a.querySelector("first-name")?.textContent,a.querySelector("middle-name")?.textContent,a.querySelector("last-name")?.textContent].filter(Boolean).join(" ")).filter(Boolean).join(", ");\n const chapters=Array.from(doc.querySelectorAll("body section")).map((sec,i)=>({title:sec.querySelector("title")?.textContent?.trim()||"Глава "+(i+1),content:Array.from(sec.querySelectorAll("p,subtitle,epigraph,cite")).map(x=>x.textContent?.trim()).filter(Boolean).join("\\n\\n")})).filter(c=>c.content.trim());\n const content=chapters.length?chapters.map(c=>c.content).join("\\n\\n"):Array.from(doc.querySelectorAll("body p")).map(x=>x.textContent?.trim()).filter(Boolean).join("\\n\\n"); if(!content.trim())throw new Error("В FB2 не найден текст."); return {title,author,content,chapters:chapters.length?chapters:[{title:"Текст",content}]};\n}\nfunction rtfToText(rtf:string){ if(!/^\\s*{\\\\rtf/i.test(rtf))throw new Error("Файл не распознан как RTF."); let t=rtf.replace(/\\\\'[0-9a-f]{2}/gi,m=>String.fromCharCode(parseInt(m.slice(2),16))).replace(/\\\\u(-?\\d+)\\\\??/g,(_,n)=>String.fromCharCode(Number(n)<0?Number(n)+65536:Number(n))).replace(/\\\\par[d]?/g,"\\n\\n").replace(/\\\\line/g,"\\n").replace(/\\\\tab/g,"\\t").replace(/\\\\[a-z]+-?\\d* ?/gi,"").replace(/[{}]/g,"").replace(/\\\\~/g," ").replace(/\\\\_/g,"-").replace(/\\\\\\\\/g,"\\\\"); t=t.replace(/\\n{3,}/g,"\\n\\n").trim();if(!t)throw new Error("RTF не содержит текста.");return t; }\n\nconst initialBooks: BookData[] = libraryData.books.map((book) => ({
   ...book,
   dateAdded: new Date(book.dateAdded),
 }));
@@ -409,7 +409,7 @@ export default function HomePage() {
   const handleBookAdded = async (data: AddedBookData) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
-    const isPdf = extension === "pdf";
+    const isPdf = extension === "pdf";\n    const isFb2 = extension === "fb2";\n    const isRtf = extension === "rtf";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
@@ -432,7 +432,7 @@ export default function HomePage() {
     if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
       throw new Error("TXT-файл пустой или не содержит читаемого текста.");
     }
-    const chapters = parsedEpub?.chapters;
+    const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
     const bookPages = chapters
       ? chapters.flatMap((chapter) => paginateText(chapter.content))
       : bookContent ? paginateText(bookContent) : [];
@@ -450,7 +450,7 @@ export default function HomePage() {
       content: bookContent,
       chapters,
       fileBlob: isPdf ? data.bookFile : undefined,
-      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : "txt") : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -496,12 +496,12 @@ export default function HomePage() {
         failures.push(`${file.name}: формат не поддерживается`);
         continue;
       }
-      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
       if (!file.size || file.size > maxSize) {
         failures.push(`${file.name}: превышен лимит размера или файл пуст`);
         continue;
       }
-      const title = file.name.replace(/\.(txt|epub|pdf)$/i, "");
+      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf)$/i, "");
       try {
         await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file });
         added += 1;
