@@ -234,7 +234,8 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 if ((isEpub || isPdf || isFb2 || isRtf) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
-                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");              }}
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");
+              }}
             />
             <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ. PDF открывается постранично; OCR пока не включён.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
