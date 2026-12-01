@@ -233,6 +233,7 @@ export default function HomePage() {
   const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [catalogTotal, setCatalogTotal] = useState(initialBooks.length);
   const [currentBook, setCurrentBook] = useState<BookData | null>(null);
+  const [lastReadBookId, setLastReadBookId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isBookAddDialogOpen, setIsBookAddDialogOpen] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
@@ -263,6 +264,10 @@ export default function HomePage() {
       setStorageMessage("Не удалось сохранить коллекции. Возможно, хранилище браузера заполнено.");
     }
   }, [collections, collectionsReady]);
+
+  useEffect(() => {
+    try { setLastReadBookId(window.localStorage.getItem("my-book-reader-last-opened-book")); } catch { /* storage may be unavailable */ }
+  }, []);
 
   useEffect(() => {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
@@ -306,11 +311,7 @@ export default function HomePage() {
             setCatalogTotal(result.total);
           }
         } else if (activeSection === "library" || activeSection === "reading" || activeSection === "favorites") {
-          const progressOptions = activeSection === "reading"
-            ? { minProgress: 1, maxProgressExclusive: 100 }
-            : activeSection === "favorites"
-              ? { favoritesOnly: true }
-              : {};
+          const progressOptions = activeSection === "favorites" ? { favoritesOnly: true } : {};
           const result = await getStoredBooksPage(catalogPage, 24, {
             query: searchQuery,
             sortBy,
@@ -526,6 +527,8 @@ export default function HomePage() {
     }
 
     setCurrentBook(bookToOpen);
+    setLastReadBookId(bookToOpen.id);
+    try { window.localStorage.setItem("my-book-reader-last-opened-book", bookToOpen.id); } catch { /* storage may be unavailable */ }
     setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
@@ -616,7 +619,6 @@ export default function HomePage() {
     }
     setCatalogPage(1);
     setCatalogRefresh((value) => value + 1);
-    setActiveSection("library");
     setIsBookAddDialogOpen(false);
   };
 
@@ -735,6 +737,50 @@ export default function HomePage() {
             setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
           }}
         />
+      );
+    }
+
+    if (activeSection === "reading") {
+      const lastReadBook = books.find((book) => book.id === lastReadBookId)
+        ?? [...books].filter((book) => book.progress > 0).sort((a, b) => b.dateAdded.getTime() - a.dateAdded.getTime())[0];
+      return (
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 pt-20 md:p-10 md:pb-10 md:pt-10">
+          <div className="mx-auto max-w-5xl space-y-7">
+            <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#30294f] via-[#65529a] to-[#9b83d6] p-6 text-white shadow-xl sm:p-9">
+              <div className="absolute -right-8 -top-12 h-52 w-52 rounded-full bg-white/10 blur-3xl" />
+              <div className="relative max-w-2xl">
+                <p className="mb-3 text-xs font-semibold tracking-[0.18em] text-white/70">MY BOOK READER · ПРОСТРАНСТВО ЧТЕНИЯ</p>
+                <h1 className="text-3xl font-semibold sm:text-4xl">Ваша читалка</h1>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-white/80">Открывайте книги с устройства или выбирайте любую книгу с общей библиотечной полки. Все добавленные книги автоматически сохраняются в библиотеке.</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button type="button" onClick={() => deviceBookInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#493b69] shadow-lg hover:bg-[#eee8fa]"><Upload className="h-4 w-4" /> Открыть файл с устройства</button>
+                  <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-medium text-white hover:bg-white/15"><Plus className="h-4 w-4" /> Добавить книгу</button>
+                </div>
+                <input ref={deviceBookInputRef} type="file" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="hidden" onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)} />
+              </div>
+            </section>
+            {lastReadBook && (
+              <section className="rounded-2xl border border-primary/20 bg-card p-5 shadow-sm sm:p-6">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">Продолжить чтение</p>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div><h2 className="text-xl font-semibold">{lastReadBook.title}</h2><p className="mt-1 text-sm text-muted-foreground">{lastReadBook.author} · {lastReadBook.progress}% прочитано</p></div>
+                  <button type="button" onClick={() => void handleBookRead(lastReadBook.id)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><BookOpen className="h-4 w-4" /> Продолжить</button>
+                </div>
+              </section>
+            )}
+            <section>
+              <div className="mb-4 flex items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Книги для чтения</h2><p className="mt-1 text-sm text-muted-foreground">Выберите книгу из вашей общей библиотеки</p></div><button type="button" onClick={() => changeSection("library")} className="text-sm font-medium text-primary hover:underline">Открыть всю библиотеку</button></div>
+              {books.length ? <div className="divide-y rounded-2xl border bg-card">{books.map((book) => (
+                <div key={book.id} className="flex items-center gap-3 p-4 sm:gap-4">
+                  <div className="flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">{book.coverUrl ? <img src={book.coverUrl} alt="" className="h-full w-full object-cover" /> : <BookOpen className="h-5 w-5 text-muted-foreground" />}</div>
+                  <div className="min-w-0 flex-1"><p className="truncate font-medium">{book.title}</p><p className="truncate text-sm text-muted-foreground">{book.author} · {book.fileFormat?.toUpperCase() ?? "Текст"}</p></div>
+                  <button type="button" onClick={() => void handleBookRead(book.id)} className="shrink-0 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Читать</button>
+                </div>
+              ))}</div> : <div className="rounded-2xl border border-dashed p-8 text-center"><BookOpen className="mx-auto mb-3 h-9 w-9 text-muted-foreground" /><p className="font-medium">Пока нет книг для чтения</p><p className="mt-1 text-sm text-muted-foreground">Откройте файл с устройства или добавьте книгу — она появится и здесь, и в библиотеке.</p></div>}
+            </section>
+            <p role="status" className="text-xs text-muted-foreground">{storageMessage}</p>
+          </div>
+        </main>
       );
     }
 
