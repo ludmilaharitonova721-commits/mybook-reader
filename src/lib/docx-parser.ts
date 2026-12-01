@@ -32,7 +32,8 @@ async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
     let offset = 0;
     chunks.forEach((chunk) => { output.set(chunk, offset); offset += chunk.byteLength; });
     return output;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("безопасный лимит")) throw error;
     throw new Error("Не удалось распаковать DOCX. Возможно, файл повреждён или защищён паролем.");
   }
 }
