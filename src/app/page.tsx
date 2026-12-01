@@ -751,7 +751,7 @@ export default function HomePage() {
               <input
                 ref={deviceBookInputRef}
                 type="file"
-                accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+                accept=".txt,.epub,.pdf,.fb2,.rtf,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf"
                 multiple
                 className="hidden"
                 onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)}
