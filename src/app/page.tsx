@@ -662,7 +662,7 @@ export default function HomePage() {
       }
       const docxPages = currentBook.docxBlocks?.length ? paginateDocxBlocks(currentBook.docxBlocks) : [];
       const pages = docxPages.length
-        ? docxPages.map((blocks) => ({ content: blocks.map((block) => block.text).join("\\n\\n"), chapterTitle: undefined as string | undefined, docxBlocks: blocks }))
+        ? docxPages.map((blocks) => ({ content: blocks.map((block) => block.text).join("\n\n"), chapterTitle: undefined as string | undefined, docxBlocks: blocks }))
         : currentBook.chapters
           ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
           : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
