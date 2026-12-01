@@ -123,7 +123,7 @@ function elementText(element: Element): string {
     Array.from(current.childNodes).forEach(visit);
   };
   Array.from(element.childNodes).forEach(visit);
-  return pieces.join("").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
+  return pieces.join("").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 }
 
 export async function parseDocx(file: File): Promise<ParsedDocx> {
@@ -199,5 +199,4 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
   const content = blocks.map((block) => block.text).join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!content) throw new Error("В DOCX не найден читаемый текст. Возможно, документ содержит только изображения.");
   return { content, paragraphs: paragraphCount, blocks };
-}
 }
