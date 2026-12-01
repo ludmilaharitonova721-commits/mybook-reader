@@ -232,7 +232,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 if (!form.getValues("title")) {
                   form.setValue("title", selected.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, ""));
                 }
-                if ((isEpub || isPdf || isFb2 || isRtf) && !form.getValues("author")) {
+                if ((isEpub || isPdf || isFb2 || isRtf || isDocx) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
                 form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt");
