@@ -524,8 +524,10 @@ export default function HomePage() {
       const isTxt = name.endsWith(".txt") || file.type === "text/plain";
       const isEpub = name.endsWith(".epub") || file.type === "application/epub+zip";
       const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
-      if (!isTxt && !isEpub && !isPdf) {
-        failures.push(`${file.name}: формат не поддерживается`);
+      const isFb2 = name.endsWith(".fb2");
+      const isRtf = name.endsWith(".rtf");
+      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf) {
+        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2 и RTF`);
         continue;
       }
       const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
