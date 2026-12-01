@@ -1,5 +1,27 @@
 "use client";
-
+{/* Красивые табы для переключения разделов */}
+<div className="flex overflow-x-auto hide-scrollbar space-x-2 mb-8 pb-2">
+  {[
+    { id: "library", label: "Библиотека", icon: "📚" },
+    { id: "reading", label: "Читаю сейчас", icon: "📖" },
+    { id: "favorites", label: "Избранное", icon: "❤️" },
+    { id: "collections", label: "Коллекции", icon: "🗂️" },
+    { id: "settings", label: "Настройки", icon: "⚙️" },
+  ].map((tab) => (
+    <button
+      key={tab.id}
+      onClick={() => setActiveSection(tab.id)}
+      className={`flex items-center space-x-2 px-4 py-2 rounded-full whitespace-nowrap text-sm font-medium transition-all duration-300 ${
+        activeSection === tab.id
+          ? "bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.4)]"
+          : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5"
+      }`}
+    >
+      <span>{tab.icon}</span>
+      <span>{tab.label}</span>
+    </button>
+  ))}
+</div>
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, Search, Download, Upload, Moon, Sun } from "lucide-react";
 import CatalogBrowser from "@/components/app/catalog-browser";
