@@ -306,11 +306,10 @@ export default function HomePage() {
             setCatalogTotal(result.total);
           }
         } else if (activeSection === "library" || activeSection === "reading" || activeSection === "favorites") {
-          const progressOptions = activeSection === "reading"
-            ? { minProgress: 1, maxProgressExclusive: 100 }
-            : activeSection === "favorites"
-              ? { favoritesOnly: true }
-              : {};
+          // The Reader hub must show every available book, including books not
+          // started yet. Progress filtering belongs to a dedicated filter, not
+          // to the entry point for the actual reader.
+          const progressOptions = activeSection === "favorites" ? { favoritesOnly: true } : {};
           const result = await getStoredBooksPage(catalogPage, 24, {
             query: searchQuery,
             sortBy,
@@ -616,7 +615,7 @@ export default function HomePage() {
     }
     setCatalogPage(1);
     setCatalogRefresh((value) => value + 1);
-    setActiveSection("library");
+    setActiveSection(openAfterImport ? "reading" : "library");
     setIsBookAddDialogOpen(false);
   };
 
@@ -740,6 +739,67 @@ export default function HomePage() {
 
     if (["authors", "titles", "genres"].includes(activeSection)) {
       return <CatalogBrowser mode={activeSection as "authors" | "titles" | "genres"} fallbackBooks={catalogFallbackBooks} onReadBook={(id) => void handleBookRead(id)} />;
+    }
+
+    if (activeSection === "reading") {
+      const resumableBook = books.find((book) => book.progress > 0 && book.progress < 100) ?? books[0];
+      return (
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 pt-20 sm:p-6 md:p-10 md:pt-10 md:pb-10">
+          <div className="mx-auto max-w-5xl">
+            <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#30264f] via-[#6653a3] to-[#9b83d6] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+              <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b9f7]/25 blur-3xl" />
+              <div className="relative z-10 max-w-2xl">
+                <p className="mb-3 text-xs font-semibold tracking-[0.18em] text-[#eee8ff]">MY BOOK READER</p>
+                <h1 className="mb-3 text-3xl font-semibold tracking-tight sm:text-4xl">Ваша читалка</h1>
+                <p className="max-w-lg text-sm leading-6 text-[#eee8ff] sm:text-base">Открывайте книги, возвращайтесь к последней странице и читайте в удобном для себя режиме.</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button type="button" disabled={!resumableBook} onClick={() => resumableBook && void handleBookRead(resumableBook.id)} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#493b69] shadow-lg transition hover:bg-[#eee8fa] disabled:cursor-not-allowed disabled:opacity-60">
+                    <BookOpen className="h-4 w-4" /> {resumableBook?.progress ? "Продолжить чтение" : "Открыть первую книгу"}
+                  </button>
+                  <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-medium text-white backdrop-blur transition hover:bg-white/15">
+                    <Plus className="h-4 w-4" /> Добавить и открыть книгу
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Выбрать книгу для чтения</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Нажмите на книгу — откроется сама читалка, а не ещё одна библиотека.</p>
+              </div>
+              <button type="button" onClick={() => changeSection("library")} className="shrink-0 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground">Вся библиотека</button>
+            </div>
+
+            {books.length === 0 ? (
+              <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
+                <BookOpen className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+                <h3 className="mb-2 text-lg font-semibold">Пока нет книг для чтения</h3>
+                <p className="mx-auto mb-5 max-w-md text-sm text-muted-foreground">Добавьте EPUB, PDF, FB2, DOCX, RTF или TXT. После добавления книга сразу откроется здесь.</p>
+                <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="h-4 w-4" /> Добавить книгу</button>
+              </div>
+            ) : (
+              <div className="divide-y rounded-2xl border bg-card">
+                {books.map((book) => (
+                  <div key={book.id} className="flex items-center gap-3 p-4 sm:gap-4">
+                    <div className="flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                      {book.coverUrl ? <img src={book.coverUrl} alt="" className="h-full w-full object-cover" /> : <BookOpen className="h-5 w-5 text-muted-foreground" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{book.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">{book.author || "Автор не указан"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{book.progress > 0 ? `Прочитано: ${book.progress}%` : "Ещё не открывали"}</p>
+                    </div>
+                    <button type="button" onClick={() => void handleBookRead(book.id)} className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 sm:px-4 sm:text-sm">
+                      {book.progress > 0 ? "Продолжить" : "Читать"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      );
     }
 
     if (activeSection === "settings") {
