@@ -87,42 +87,42 @@ function parseFb2Text(xml: string) {
             return true;
           });
         return {
-          title: textOf(section, "title") || `Глава ${index + 1}`,
-          content: ownTextNodes.map((node) => node.textContent?.trim()).filter(Boolean).join("\\n\\n"),
+          title: textOf(section, "title") || \`Глава \${index + 1}\`,
+          content: ownTextNodes.map((node) => node.textContent?.trim()).filter(Boolean).join("\n\n"),
         };
       })
       .filter((chapter) => chapter.content.trim()),
   );
 
   const content = chapters.length
-    ? chapters.map((chapter) => [chapter.title, chapter.content].filter(Boolean).join("\\n\\n")).join("\\n\\n")
-    : bodies.flatMap((body) => all(body, "p").map((node) => node.textContent?.trim()).filter(Boolean)).join("\\n\\n");
+    ? chapters.map((chapter) => [chapter.title, chapter.content].filter(Boolean).join("\n\n")).join("\n\n")
+    : bodies.flatMap((body) => all(body, "p").map((node) => node.textContent?.trim()).filter(Boolean)).join("\n\n");
   if (!content.trim()) throw new Error("В FB2 не найден читаемый текст.");
   return { title, author, content, chapters: chapters.length ? chapters : [{ title: "Текст", content }] };
 }
 
 function rtfToText(rtf: string) {
-  if (!/^\\s*{\\\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
-  const codePage = Number(rtf.match(/\\\\ansicpg(\\d+)/i)?.[1] ?? 1252);
-  const encoding = codePage === 65001 ? "utf-8" : `windows-${codePage}`;
+  if (!/^\s*{\\rtf/i.test(rtf)) throw new Error("Файл не распознан как RTF.");
+  const codePage = Number(rtf.match(/\\ansicpg(\d+)/i)?.[1] ?? 1252);
+  const encoding = codePage === 65001 ? "utf-8" : \`windows-\${codePage}\`;
   let text = rtf
-    .replace(/(?:\\\\'[0-9a-f]{2})+/gi, (sequence) => {
-      const bytes = new Uint8Array(Array.from(sequence.matchAll(/\\\\'([0-9a-f]{2})/gi), (match) => parseInt(match[1], 16)));
+    .replace(/(?:\\'[0-9a-f]{2})+/gi, (sequence) => {
+      const bytes = new Uint8Array(Array.from(sequence.matchAll(/\\'([0-9a-f]{2})/gi), (match) => parseInt(match[1], 16)));
       try { return new TextDecoder(encoding).decode(bytes); }
       catch { return new TextDecoder("windows-1252").decode(bytes); }
     })
-    .replace(/\\\\u(-?\\d+)\\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
-    .replace(/\\\\par[d]?/gi, "\\n\\n")
-    .replace(/\\\\line/gi, "\\n")
-    .replace(/\\\\tab/gi, "\\t")
-    .replace(/\\\\([{}\\\\])/g, "$1")
-    .replace(/\\\\~/g, " ")
-    .replace(/\\\\_/g, "-")
-    .replace(/\\\\-[a-z]?/gi, "")
-    .replace(/\\\\[a-z]+-?\\d* ?/gi, "")
+    .replace(/\\u(-?\d+)\??/g, (_, value) => String.fromCharCode(Number(value) < 0 ? Number(value) + 65536 : Number(value)))
+    .replace(/\\par[d]?/gi, "\n\n")
+    .replace(/\\line/gi, "\n")
+    .replace(/\\tab/gi, "\t")
+    .replace(/\\([{}\\])/g, "$1")
+    .replace(/\\~/g, " ")
+    .replace(/\\_/g, "-")
+    .replace(/\\-[a-z]?/gi, "")
+    .replace(/\\[a-z]+-?\d* ?/gi, "")
     .replace(/[{}]/g, "")
-    .replace(/[\\t ]+\\n/g, "\\n")
-    .replace(/\\n{3,}/g, "\\n\\n")
+    .replace(/[\t ]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
   if (!text) throw new Error("RTF не содержит читаемого текста.");
   return text;
