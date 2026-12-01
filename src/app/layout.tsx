@@ -61,7 +61,7 @@ export default function RootLayout({
       <body className="bg-[#0b0c10] text-gray-200 min-h-screen font-sans antialiased selection:bg-amber-500/30">
         
         {/* Ваше выезжающее меню слева. Мы добавим поверх него красивую шапку */}
-       //<GlobalSiteDrawer />
+       {/* <GlobalSiteDrawer /> */}
         
         {/* Главная шапка сайта (Стеклянная панель) */}
         <header className="fixed top-0 w-full z-50 bg-[#0b0c10]/80 backdrop-blur-md border-b border-white/10">
@@ -74,11 +74,11 @@ export default function RootLayout({
 
             {/* Навигация для ПК */}
             <nav className="hidden md:flex space-x-6 text-sm text-gray-300">
-              <a href={`${APP_ROOT}library`} className="hover:text-amber-400 transition">Библиотека</a>
-              <a href={`${APP_ROOT}reader`} className="hover:text-amber-400 transition">Читалка</a>
-              <a href={`${APP_ROOT}publications`} className="hover:text-amber-400 transition">Публикации</a>
+              <a href={`${APP_ROOT}?section=library`} className="hover:text-amber-400 transition">Библиотека</a>
+              <a href={`${APP_ROOT}?section=reading`} className="hover:text-amber-400 transition">Читалка</a>
+              <a href={`${APP_ROOT}list_publication/`} className="hover:text-amber-400 transition">Публикации</a>
               <a href={`${APP_ROOT}blog`} className="hover:text-amber-400 transition">Блог автора</a>
-              <a href={`${APP_ROOT}audio`} className="hover:text-amber-400 transition">Аудиокниги</a>
+              <a href={`${APP_ROOT}audiobooks/`} className="hover:text-amber-400 transition">Аудиокниги</a>
             </nav>
 
             {/* Вход и Регистрация */}
