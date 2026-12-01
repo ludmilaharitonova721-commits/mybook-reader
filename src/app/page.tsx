@@ -355,7 +355,6 @@ export default function HomePage() {
       coverUrl: book.coverUrl?.startsWith("blob:") ? undefined : book.coverUrl,
       coverBlob: book.coverBlob,
       fileBlob: book.fileBlob,
-      docxBlocks: book.docxBlocks,
       fileFormat: book.fileFormat,
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
