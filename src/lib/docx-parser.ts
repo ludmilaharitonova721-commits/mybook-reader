@@ -199,4 +199,5 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
   const content = blocks.map((block) => block.text).join("\\n\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
   if (!content) throw new Error("В DOCX не найден читаемый текст. Возможно, документ содержит только изображения.");
   return { content, paragraphs: paragraphCount, blocks };
-}\n}
+}\
+}
