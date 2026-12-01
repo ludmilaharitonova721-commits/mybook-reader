@@ -152,7 +152,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         }
         loadedDocument = document;
         documentRef.current = document;
-        setPageCount(pdfDocument.numPages);
+        setPageCount(document.numPages);
         onPageCountRef.current(document.numPages);
         setLoading(false);
       } catch (cause) {
