@@ -110,19 +110,9 @@ export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDet
                     <span className="sr-only">Обложка не загружена</span>
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onBookRead(book)}
-                  aria-label={`Открыть книгу «${book.title}»`}
-                  className="absolute inset-0 z-10 rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                />
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-                  <Button size="sm" onClick={() => onBookRead(book)}><BookOpen className="h-4 w-4 mr-1" />Читать</Button>
-                  <Button size="sm" variant="secondary" onClick={() => onBookDetails(book)}><Info className="h-4 w-4 mr-1" />Детали</Button>
-                </div>
                 <button type="button" onClick={(event) => { event.stopPropagation(); onFavoriteToggle(book.id); }} aria-label={book.isFavorite ? `Убрать книгу «${book.title}» из избранного` : `Добавить книгу «${book.title}» в избранное`} aria-pressed={Boolean(book.isFavorite)} className="absolute left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-sm backdrop-blur transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Heart className={`h-5 w-5 ${book.isFavorite ? 'fill-current' : ''}`} /></button>
                 <div className="absolute top-3 right-3"><CircularProgress progress={book.progress} /></div>
-              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div></div></CardContent></Card>
+              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div><div className="grid grid-cols-[1fr_auto] gap-2 pt-1"><Button type="button" className="w-full" onClick={() => onBookRead(book)}><BookOpen className="mr-2 h-4 w-4" />Читать книгу</Button><Button type="button" variant="outline" size="icon" aria-label={`Детали книги «${book.title}»`} onClick={() => onBookDetails(book)}><Info className="h-4 w-4" /></Button></div></div></CardContent></Card>
             ))}
           </div>
           {totalCatalogPages > 1 && (
