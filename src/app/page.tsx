@@ -175,6 +175,24 @@ const base64ToBlob = (value: string, type = "application/octet-stream"): Blob =>
 };
 type LibraryBackupBook = Omit<StoredBook, "coverBlob" | "fileBlob"> & { coverBlobBase64?: string; coverBlobType?: string; fileBlobBase64?: string; fileBlobType?: string };
 
+const paginateDocxBlocks = (blocks: DocxBlock[], maxLength = 2400): DocxBlock[][] => {
+  const pages: DocxBlock[][] = [];
+  let current: DocxBlock[] = [];
+  let length = 0;
+  blocks.forEach((block) => {
+    const blockLength = block.text.length;
+    if (current.length && length + blockLength > maxLength) {
+      pages.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(block);
+    length += blockLength;
+  });
+  if (current.length) pages.push(current);
+  return pages;
+};
+
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32, pageWidth: "standard" as const, textAlign: "left" as const };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
@@ -642,9 +660,12 @@ export default function HomePage() {
           />
         );
       }
-      const pages = currentBook.chapters
-        ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
-        : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
+      const docxPages = currentBook.docxBlocks?.length ? paginateDocxBlocks(currentBook.docxBlocks) : [];
+      const pages = docxPages.length
+        ? docxPages.map((blocks) => ({ content: blocks.map((block) => block.text).join("\\n\\n"), chapterTitle: undefined as string | undefined, docxBlocks: blocks }))
+        : currentBook.chapters
+          ? currentBook.chapters.flatMap((chapter) => paginateText(chapter.content).map((pageContent) => ({ content: pageContent, chapterTitle: chapter.title })))
+          : currentBook.content ? paginateText(currentBook.content).map((pageContent) => ({ content: pageContent, chapterTitle: undefined as string | undefined })) : [];
       const completeSpeechText = currentBook.chapters
         ? currentBook.chapters.map((chapter) => `${chapter.title}.\n\n${chapter.content}`).join("\n\n")
         : currentBook.content ?? "";
@@ -661,6 +682,7 @@ export default function HomePage() {
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
           content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          docxBlocks={pages[currentPage - 1]?.docxBlocks}
           speechText={completeSpeechText}
           chapterTitle={pages[currentPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
