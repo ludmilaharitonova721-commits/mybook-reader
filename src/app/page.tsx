@@ -219,10 +219,12 @@ export default function HomePage() {
   useEffect(() => {
     let cancelled = false;
     const createdObjectUrls: string[] = [];
-    const restoreBook = (book: StoredBook): BookData => {
+    const restoreBook = async (book: StoredBook): Promise<BookData> => {
       const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
       if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
-      return { ...book, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
+      // PDF binaries live in the dedicated IndexedDB file store, not in book metadata.
+      const fileBlob = book.fileFormat === "pdf" ? await getStoredBookFile(book.id) : undefined;
+      return { ...book, fileBlob, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
     };
 
     const restoreLibrary = async () => {
@@ -230,7 +232,7 @@ export default function HomePage() {
         if (activeSection === "search") {
           const result = await getStoredBooksPage(catalogPage, 24, { query: searchQuery, sortBy });
           if (cancelled) return;
-          const restored = result.books.map(restoreBook);
+          const restored = await Promise.all(result.books.map(restoreBook));
           if (result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
@@ -250,7 +252,7 @@ export default function HomePage() {
             ...progressOptions,
           });
           if (cancelled) return;
-          const restored = result.books.map(restoreBook);
+          const restored = await Promise.all(result.books.map(restoreBook));
           if (activeSection === "library" && result.total === 0 && catalogPage === 1 && !searchQuery.trim()) {
             setBooks(initialBooks);
             setCatalogTotal(initialBooks.length);
