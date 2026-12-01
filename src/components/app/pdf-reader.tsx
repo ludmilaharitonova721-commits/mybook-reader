@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface PdfReaderProps {
@@ -233,7 +233,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       ocrWorkerRef.current = worker;
       for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
         if (ocrCancelledRef.current) break;
-        setOcrStatus(`Распознаём страницу ${pageNumber} из ${document.numPages}…`);
+        setOcrStatus(`Распознаём страницу ${pageNumber} из ${pdfDocument.numPages}…`);
         const page = await pdfDocument.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
         const scale = Math.min(2, 1800 / Math.max(base.width, base.height));
@@ -255,7 +255,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
         canvas.width = 0;
         canvas.height = 0;
-        setOcrProgress(Math.round((pageNumber / document.numPages) * 100));
+        setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
       }
       const recognized = pageTexts.join("\n\n");
       if (recognized) {
