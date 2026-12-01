@@ -147,7 +147,8 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
     const runs = descendants(paragraph, "r").filter((run) => {
       let parent = run.parentElement;
       while (parent && parent !== paragraph) {
-        if (parent.localName.toLowerCase() === "p") return false;
+        const parentName = parent.localName.toLowerCase();
+        if (parentName === "p" || parentName === "del" || parentName === "movefrom") return false;
         parent = parent.parentElement;
       }
       return true;
