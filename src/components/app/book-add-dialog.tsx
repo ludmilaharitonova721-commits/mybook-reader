@@ -39,7 +39,7 @@ interface BookAddDialogProps {
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }, { value: "fb2", label: "FB2" }, { value: "rtf", label: "RTF" }];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }, { value: "fb2", label: "FB2" }, { value: "rtf", label: "RTF" }, { value: "docx", label: "DOCX" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -200,11 +200,11 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
 
         {!isSuccess && (
           <section className="space-y-2 rounded-xl border p-4">
-            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB, PDF, FB2 или RTF)</FormLabel>
+            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB, PDF, FB2, RTF или DOCX)</FormLabel>
             <Input
               id="book-file"
               type="file"
-              accept=".txt,.epub,.pdf,.fb2,.rtf,text/plain,application/epub+zip,application/pdf,application/x-fictionbook+xml,application/rtf,text/rtf"
+              accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/x-fictionbook+xml,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={(event) => {
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
@@ -213,15 +213,16 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 const isPdf = selected.name.toLowerCase().endsWith(".pdf") || selected.type === "application/pdf";
                 const isFb2 = selected.name.toLowerCase().endsWith(".fb2");
                 const isRtf = selected.name.toLowerCase().endsWith(".rtf") || selected.type === "application/rtf" || selected.type === "text/rtf";
-                if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf) {
-                  setFileError("Поддерживаются TXT, EPUB, PDF, FB2 и RTF.");
+                const isDocx = selected.name.toLowerCase().endsWith(".docx") || selected.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
+                  setFileError("Поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
                 }
-                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
                 if (!selected.size || selected.size > sizeLimit) {
-                  setFileError(isPdf ? "PDF: максимум 50 МБ." : isEpub ? "EPUB: максимум 20 МБ." : (isFb2 || isRtf) ? "FB2/RTF: максимум 10 МБ." : "TXT: максимум 5 МБ.");
+                  setFileError(isPdf ? "PDF: максимум 50 МБ." : isEpub ? "EPUB: максимум 20 МБ." : (isFb2 || isRtf) ? "FB2/RTF: максимум 10 МБ." : isDocx ? "DOCX: максимум 20 МБ." : "TXT: максимум 5 МБ.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
@@ -229,15 +230,15 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf|fb2|rtf)$/i, ""));
+                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, ""));
                 }
                 if ((isEpub || isPdf || isFb2 || isRtf) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
-                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt");
               }}
             />
-            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ. PDF открывается постранично; OCR пока не включён.</p>
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ, DOCX до 20 МБ. DOCX импортируется как текст; сложное форматирование пока не сохраняется. PDF открывается постранично; OCR пока не включён.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
             {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           </section>
