@@ -722,7 +722,7 @@ export default function HomePage() {
               <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
               <p className="mb-4 text-sm text-muted-foreground">Выберите удобный режим оформления. Светлая и тёмная темы доступны в меню приложения и сохраняют ваш выбор на этом устройстве.</p>
               <div className="flex flex-wrap gap-3" aria-label="Палитра приложения">
-                {[["Орех","#76543a"],["Шалфей","#71816a"],["Лесная зелень","#435b4b"],["Лён","#eee8dc"],["Тёплый камень","#d7cbb9"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
+                {[["Лаванда","#b59bff"],["Ирис","#7658c6"],["Лиловый","#d7a8d5"],["Небо","#83b8e8"],["Сливки","#f6f3fb"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
               </div>
             </section>
                         <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
@@ -791,15 +791,15 @@ export default function HomePage() {
     return (
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#33463a] via-[#52634f] to-[#796047] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
-            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c5b18c]/25 blur-3xl" />
-            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#a4b79a]/15 blur-2xl" />
+          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#3b315f] via-[#6653a3] to-[#9b83d6] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
+            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b9f7]/25 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#83b8e8]/15 blur-2xl" />
             <div className="relative z-10 max-w-2xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#e6eadf] backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#eee8ff] backdrop-blur">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#c9b8ff]" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
               </div>
               <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
-              <p className="max-w-lg text-sm leading-6 text-[#e7e3d8] sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
+              <p className="max-w-lg text-sm leading-6 text-[#eee8ff] sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -807,7 +807,7 @@ export default function HomePage() {
                     const nextBook = books.find((book) => book.progress > 0 && book.progress < 100) ?? books[0];
                     if (nextBook) handleBookRead(nextBook.id);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#354638] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#e8e4d8]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#493b69] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#eee8fa]"
                 >
                   <BookOpen className="h-4 w-4" /> Продолжить чтение
                 </button>
@@ -817,7 +817,7 @@ export default function HomePage() {
               </div>
             </div>
             <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#d8dfd0]">книг в библиотеке</p></div>
+              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#e8ddff]">книг в библиотеке</p></div>
               <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
               <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
             </div>
