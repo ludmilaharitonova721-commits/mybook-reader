@@ -1,12 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
-import { Search, Plus, BookOpen, Info, ImageIcon, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
+import React, { useMemo, useState } from "react";
+import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, ImageIcon, Plus } from "lucide-react";
 
 interface Book {
   id: string;
@@ -27,8 +22,8 @@ interface BookGridProps {
   onBookAdd: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  sortBy: 'dateAdded' | 'title' | 'author' | 'progress';
-  onSortChange: (sortBy: 'dateAdded' | 'title' | 'author' | 'progress') => void;
+  sortBy: "dateAdded" | "title" | "author" | "progress";
+  onSortChange: (sortBy: "dateAdded" | "title" | "author" | "progress") => void;
   currentPage?: number;
   totalBooks?: number;
   onPageChange?: (page: number) => void;
@@ -37,97 +32,56 @@ interface BookGridProps {
 const PAGE_SIZE = 24;
 
 export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onFavoriteToggle, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
-  const [imageLoadStates, setImageLoadStates] = useState<Record<string, 'loading' | 'loaded' | 'error'>>({});
-  const [currentCatalogPage, setCurrentCatalogPage] = useState(1);
-
+  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+  const [localPage, setLocalPage] = useState(1);
   const filteredAndSortedBooks = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-    const filtered = books.filter((book) =>
-      String(book.title ?? "").toLocaleLowerCase().includes(normalizedQuery) ||
-      String(book.author ?? "").toLocaleLowerCase().includes(normalizedQuery) ||
-      String(book.genre ?? "").toLocaleLowerCase().includes(normalizedQuery)
-    );
-    return [...filtered].sort((a, b) => {
-      switch (sortBy) {
-        case 'title': return String(a.title ?? "").localeCompare(String(b.title ?? ""));
-        case 'author': return String(a.author ?? "").localeCompare(String(b.author ?? ""));
-        case 'progress': return b.progress - a.progress;
-        default: return new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();
-      }
+    const q = searchQuery.trim().toLocaleLowerCase();
+    const filtered = books.filter(book => [book.title, book.author, book.genre].some(value => String(value ?? "").toLocaleLowerCase().includes(q)));
+    return filtered.sort((a,b) => {
+      if (sortBy === "title") return String(a.title ?? "").localeCompare(String(b.title ?? ""));
+      if (sortBy === "author") return String(a.author ?? "").localeCompare(String(b.author ?? ""));
+      if (sortBy === "progress") return (b.progress ?? 0) - (a.progress ?? 0);
+      return new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();
     });
   }, [books, searchQuery, sortBy]);
+  const external = typeof currentPage === "number" && typeof totalBooks === "number" && Boolean(onPageChange);
+  const page = external ? currentPage : localPage;
+  const count = external ? totalBooks : filteredAndSortedBooks.length;
+  const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const shown = external ? books : filteredAndSortedBooks.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const isExternallyPaginated = typeof currentPage === "number" && typeof totalBooks === "number" && Boolean(onPageChange);
-  const pageNumber = isExternallyPaginated ? currentPage : currentCatalogPage;
-  const totalCount = isExternallyPaginated ? totalBooks : filteredAndSortedBooks.length;
-  const totalCatalogPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const safeCatalogPage = Math.min(pageNumber, totalCatalogPages);
-  const visibleBooks = useMemo(() => {
-    if (isExternallyPaginated) return books;
-    const start = (safeCatalogPage - 1) * PAGE_SIZE;
-    return filteredAndSortedBooks.slice(start, start + PAGE_SIZE);
-  }, [books, filteredAndSortedBooks, isExternallyPaginated, safeCatalogPage]);
+  const goTo = (next: number) => external ? onPageChange?.(next) : setLocalPage(next);
+  const pageNumbers = Array.from({length:pageCount}, (_,i)=>i+1).filter(n => pageCount <= 7 || n === 1 || n === pageCount || Math.abs(n-safePage)<=1);
 
-  const CircularProgress = ({ progress }: { progress: number }) => {
-    const safeProgress = Math.max(0, Math.min(100, progress));
-    const radius = 20;
-    const circumference = 2 * Math.PI * radius;
-    return <div className="relative w-12 h-12"><svg className="w-12 h-12 transform -rotate-90" viewBox="0 0 50 50"><circle cx="25" cy="25" r={radius} stroke="currentColor" strokeWidth="3" fill="transparent" className="text-muted/20" /><circle cx="25" cy="25" r={radius} stroke="currentColor" strokeWidth="3" fill="transparent" strokeDasharray={circumference} strokeDashoffset={circumference - (safeProgress / 100) * circumference} className="text-primary transition-all duration-500 ease-in-out" strokeLinecap="round" /></svg><div className="absolute inset-0 flex items-center justify-center"><span className="text-xs font-medium text-foreground">{safeProgress}%</span></div></div>;
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center flex-1">
-          <div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" /><Input placeholder="Поиск книг..." value={searchQuery} onChange={(event) => { setCurrentCatalogPage(1); onSearchChange(event.target.value); if (isExternallyPaginated) onPageChange?.(1); }} className="pl-10" /></div>
-          <Select value={sortBy} onValueChange={(value) => { setCurrentCatalogPage(1); onSortChange(value as BookGridProps["sortBy"]); if (isExternallyPaginated) onPageChange?.(1); }}><SelectTrigger className="w-[180px]"><SelectValue placeholder="Сортировка" /></SelectTrigger><SelectContent><SelectItem value="dateAdded">Дата добавления</SelectItem><SelectItem value="title">Название</SelectItem><SelectItem value="author">Автор</SelectItem><SelectItem value="progress">Прогресс</SelectItem></SelectContent></Select>
+  return <div className="space-y-6">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:flex-1">
+        <div className="relative w-full sm:max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500"/>
+          <input value={searchQuery} onChange={e=>{onSearchChange(e.target.value);goTo(1);}} placeholder="Поиск книг или авторов..." className="w-full rounded-full border border-white/10 bg-white/5 py-2 pl-10 pr-4 text-sm text-gray-200 outline-none transition focus:border-amber-400/50"/>
         </div>
-        <Button onClick={onBookAdd} className="flex items-center gap-2"><Plus className="h-4 w-4" />Добавить книгу</Button>
+        <select value={sortBy} onChange={e=>{onSortChange(e.target.value as BookGridProps["sortBy"]);goTo(1);}} className="hidden rounded-full border border-white/10 bg-[#15161b] px-4 py-2 text-sm text-gray-200 outline-none focus:border-amber-400/50 md:block">
+          <option value="dateAdded">По дате</option><option value="title">По названию</option><option value="author">По автору</option><option value="progress">По прогрессу</option>
+        </select>
       </div>
-      {filteredAndSortedBooks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center"><BookOpen className="h-16 w-16 text-muted-foreground mb-4" /><h3 className="text-lg font-semibold text-foreground mb-2">{searchQuery ? 'Книги не найдены' : 'Библиотека пока пуста'}</h3><p className="text-muted-foreground mb-6 max-w-md">{searchQuery ? `Нет книг по запросу «${searchQuery}».` : 'Добавьте первую книгу в библиотеку.'}</p>{!searchQuery && <Button onClick={onBookAdd}><Plus className="h-4 w-4 mr-2" />Добавить книгу</Button>}</div>
-      ) : (
-        <>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Показаны книги {(safeCatalogPage - 1) * PAGE_SIZE + 1}–{Math.min(safeCatalogPage * PAGE_SIZE, totalCount)} из {totalCount}
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
-            {visibleBooks.map((book) => (
-              <Card key={book.id} className="group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1"><CardContent className="p-0"><div className="relative aspect-[3/4] bg-[#eee9df] overflow-hidden">
-                {book.coverUrl && imageLoadStates[book.id] !== 'error' ? (
-                  <img
-                    src={book.coverUrl}
-                    alt={`Обложка книги «${book.title}»`}
-                    loading="lazy"
-                    decoding="async"
-                    className={`w-full h-full object-contain p-1 transition-opacity duration-300 ${imageLoadStates[book.id] === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
-                    onLoad={() => setImageLoadStates((previous) => ({ ...previous, [book.id]: 'loaded' }))}
-                    onError={() => setImageLoadStates((previous) => ({ ...previous, [book.id]: 'error' }))}
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-muted" aria-label="Обложка недоступна">
-                    <ImageIcon className="h-12 w-12 text-muted-foreground" />
-                    <span className="sr-only">Обложка не загружена</span>
-                  </div>
-                )}
-                <button type="button" onClick={(event) => { event.stopPropagation(); onFavoriteToggle(book.id); }} aria-label={book.isFavorite ? `Убрать книгу «${book.title}» из избранного` : `Добавить книгу «${book.title}» в избранное`} aria-pressed={Boolean(book.isFavorite)} className="absolute left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-rose-600 shadow-sm backdrop-blur transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Heart className={`h-5 w-5 ${book.isFavorite ? 'fill-current' : ''}`} /></button>
-                <div className="absolute top-3 right-3"><CircularProgress progress={book.progress} /></div>
-              </div><div className="p-4 space-y-3"><div><h3 className="font-semibold text-foreground line-clamp-2 leading-tight">{book.title || "Без названия"}</h3><p className="text-sm text-muted-foreground mt-1">{book.author || "Автор не указан"}</p></div><div><span className="text-xs px-2 py-1 bg-secondary text-secondary-foreground rounded-full">{book.genre || "Без жанра"}</span></div><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Прогресс</span><span className="text-xs font-medium text-foreground">{book.progress}%</span></div><Progress value={book.progress} className="h-2" /></div><div className="grid grid-cols-[1fr_auto] gap-2 pt-1"><Button type="button" className="w-full" onClick={() => onBookRead(book)}><BookOpen className="mr-2 h-4 w-4" />Читать книгу</Button><Button type="button" variant="outline" size="icon" aria-label={`Детали книги «${book.title}»`} onClick={() => onBookDetails(book)}><Info className="h-4 w-4" /></Button></div></div></CardContent></Card>
-            ))}
-          </div>
-          {totalCatalogPages > 1 && (
-            <nav className="flex flex-wrap items-center justify-center gap-3 pt-2" aria-label="Страницы библиотеки">
-              <Button type="button" variant="outline" size="sm" onClick={() => isExternallyPaginated ? onPageChange?.(Math.max(1, safeCatalogPage - 1)) : setCurrentCatalogPage((page) => Math.max(1, page - 1))} disabled={safeCatalogPage <= 1}>
-                <ChevronLeft className="mr-1 h-4 w-4" />Назад
-              </Button>
-              <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">Страница {safeCatalogPage} из {totalCatalogPages}</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => isExternallyPaginated ? onPageChange?.(Math.min(totalCatalogPages, safeCatalogPage + 1)) : setCurrentCatalogPage((page) => Math.min(totalCatalogPages, page + 1))} disabled={safeCatalogPage >= totalCatalogPages}>
-                Далее<ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </nav>
-          )}
-        </>
-      )}
+      <button onClick={onBookAdd} className="flex items-center justify-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-4 py-2 text-sm text-amber-200 transition hover:bg-amber-400/15 sm:hidden"><Plus className="h-4 w-4"/>Добавить книгу</button>
+      <p className="hidden text-xs text-gray-500 sm:block">{count ? `Показано ${(safePage-1)*PAGE_SIZE+1}–${Math.min(safePage*PAGE_SIZE,count)} из ${count}` : " "}</p>
     </div>
-  );
+    {shown.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-6">
+      {shown.map(book=><article key={book.id} onClick={()=>onBookRead(book)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onBookRead(book);}}} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] transition duration-300 hover:border-amber-400/50 hover:shadow-[0_0_20px_rgba(245,158,11,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50">
+        <div className="relative aspect-[2/3] overflow-hidden bg-gradient-to-br from-indigo-950 to-slate-950">
+          {book.coverUrl && !imageErrors[book.id] ? <img src={book.coverUrl} alt={book.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" onError={()=>setImageErrors(prev=>({...prev,[book.id]:true}))}/> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center text-amber-100/60"><ImageIcon className="h-10 w-10"/><span className="font-serif text-sm">{book.title}</span></div>}
+          <button type="button" onClick={e=>{e.stopPropagation();onFavoriteToggle(book.id);}} aria-label={book.isFavorite?"Убрать из избранного":"В избранное"} aria-pressed={Boolean(book.isFavorite)} className="absolute left-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur transition hover:bg-black/65"><Heart className={`h-4 w-4 ${book.isFavorite?"fill-current":""}`}/></button>
+          {book.progress>0 && <div className="absolute bottom-0 left-0 h-1 w-full bg-black/50"><div className="h-full bg-amber-500" style={{width:`${Math.min(100,Math.max(0,book.progress))}%`}}/></div>}
+        </div>
+        <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
+          <h3 className="line-clamp-2 text-sm font-semibold leading-tight text-gray-100 transition-colors group-hover:text-amber-300">{book.title||"Без названия"}</h3>
+          <p className="mt-2 truncate text-xs text-gray-400">{book.author||"Автор не указан"}</p>
+          {book.progress>0 && <p className="mt-2 text-[10px] text-amber-300/80">{book.progress}% прочитано</p>}
+        </div>
+      </article>)}
+    </div> : <div className="py-20 text-center"><BookOpen className="mx-auto mb-4 h-16 w-16 text-gray-600"/><h2 className="text-xl text-gray-300">{searchQuery?"Ничего не найдено":"Здесь пока пусто"}</h2><p className="mt-2 text-gray-500">{searchQuery?"Попробуйте изменить запрос":"Добавьте первую книгу, чтобы начать читать."}</p>{!searchQuery&&<button onClick={onBookAdd} className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2 font-semibold text-black"><Plus className="h-4 w-4"/>Добавить книгу</button>}</div>}
+    {pageCount>1&&<nav aria-label="Страницы библиотеки" className="mt-12 flex flex-wrap justify-center gap-2">{safePage>1&&<button onClick={()=>goTo(safePage-1)} className="flex h-10 items-center gap-1 rounded-full bg-white/5 px-3 text-gray-400 hover:bg-white/10"><ChevronLeft className="h-4 w-4"/>Назад</button>}{pageNumbers.map((n,i)=><React.Fragment key={n}>{i>0&&pageNumbers[i-1]!==n-1&&<span className="flex h-10 items-center px-1 text-gray-600">…</span>}<button onClick={()=>goTo(n)} className={`h-10 w-10 rounded-full transition ${safePage===n?"bg-amber-500 font-bold text-black":"bg-white/5 text-gray-400 hover:bg-white/10"}`}>{n}</button></React.Fragment>)}{safePage<pageCount&&<button onClick={()=>goTo(safePage+1)} className="flex h-10 items-center gap-1 rounded-full bg-white/5 px-3 text-gray-400 hover:bg-white/10">Далее<ChevronRight className="h-4 w-4"/></button>}</nav>}
+  </div>;
 };
