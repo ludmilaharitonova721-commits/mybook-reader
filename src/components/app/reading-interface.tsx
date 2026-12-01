@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -37,6 +37,8 @@ interface ReadingInterfaceProps {
   initialSettings?: ReadingSettings;
 }
 
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+
 const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
 
 const themeClasses: Record<string, string> = {
@@ -66,6 +68,7 @@ export default function ReadingInterface({
 }: ReadingInterfaceProps) {
   const [settings, setSettings] = useState(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [siteMenuOpen, setSiteMenuOpen] = useState(false);
   const [highlightedWord, setHighlightedWord] = useState("");
   const [panel, setPanel] = useState<"toc" | "search" | "bookmarks" | "notes" | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,6 +84,17 @@ export default function ReadingInterface({
       setSavedNotes(JSON.parse(localStorage.getItem(`mbr-notes-${bookId}`) ?? "[]") as Array<{ page: number; text: string }>);
     } catch { setBookmarks([]); setSavedNotes([]); }
   }, [bookId]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`mbr-reading-settings-${bookId}`);
+      if (saved) setSettings((current) => ({ ...current, ...(JSON.parse(saved) as Partial<ReadingSettings>) }));
+    } catch { /* Keep the defaults when saved preferences are unavailable. */ }
+  }, [bookId]);
+
+  useEffect(() => {
+    try { localStorage.setItem(`mbr-reading-settings-${bookId}`, JSON.stringify(settings)); } catch { /* Storage may be unavailable. */ }
+  }, [bookId, settings]);
 
   useEffect(() => {
     onSettingsChange?.(settings);
@@ -134,26 +148,59 @@ export default function ReadingInterface({
       transition={{ duration: 0.28, ease: "easeOut" }}
       className={`reader-mobile-safe fixed inset-0 z-50 flex flex-col ${themeClasses[settings.theme] ?? themeClasses.sepia}`}
     >
-      <header className="relative z-10 flex min-h-16 items-center justify-between border-b border-black/10 bg-white/45 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-6">
-        <Button variant="ghost" onClick={onBack} className="shrink-0 gap-2 rounded-full px-3" aria-label="Вернуться в библиотеку">
-          <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Библиотека</span>
+      <header className="relative z-20 flex min-h-16 items-center gap-2 border-b border-black/10 bg-white/55 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-black/20 sm:px-6">
+        <Button variant="ghost" size="icon" onClick={onBack} className="shrink-0 rounded-full" aria-label="Вернуться в библиотеку" title="В библиотеку">
+          <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2 sm:gap-3">
-          {bookCover && <img src={bookCover} alt="" className="hidden h-10 w-7 rounded object-cover shadow sm:block" />}
-          <div className="min-w-0 text-center sm:text-left">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-1">
+          {bookCover && <img src={bookCover} alt="" className="hidden h-9 w-7 rounded object-cover shadow sm:block" />}
+          <div className="min-w-0 text-center">
             <p className="truncate text-sm font-semibold sm:text-base">{bookTitle}</p>
-            <p className="truncate text-xs opacity-65">{bookAuthor}</p>
+            <p className="truncate text-xs opacity-60">{bookAuthor}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={toggleBookmark} aria-label={bookmarks.includes(currentPage) ? "Убрать закладку" : "Добавить закладку"} className="rounded-full"><Bookmark className={`h-4 w-4 ${bookmarks.includes(currentPage) ? "fill-current text-primary" : ""}`} /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("toc")} aria-label="Оглавление" className="rounded-full"><List className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} aria-label="Поиск по тексту" className="rounded-full"><Search className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("notes")} aria-label="Заметки" className="rounded-full"><StickyNote className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("bookmarks")} aria-label="Все закладки" className="hidden rounded-full sm:inline-flex"><Bookmark className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Настройки чтения" className="rounded-full"><Settings2 className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} aria-label="Настройки чтения" title="Настройки чтения" className="rounded-full"><Settings2 className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setSiteMenuOpen(true)} aria-label="Открыть меню сайта" aria-expanded={siteMenuOpen} title="Меню сайта" className="rounded-full"><Menu className="h-5 w-5" /></Button>
         </div>
       </header>
+
+      <AnimatePresence>
+        {siteMenuOpen && (
+          <>
+            <motion.button aria-label="Закрыть меню сайта" className="fixed inset-0 z-[70] bg-black/35 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSiteMenuOpen(false)} />
+            <motion.aside role="dialog" aria-modal="true" aria-labelledby="reader-site-menu-title" className="fixed right-0 top-0 z-[71] flex h-[100dvh] w-[min(22rem,88vw)] flex-col border-l border-border bg-card text-card-foreground shadow-2xl" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 280 }}>
+              <div className="flex items-center justify-between border-b border-border p-5">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">My Book Reader</p><h2 id="reader-site-menu-title" className="mt-1 text-xl font-semibold">Меню</h2></div>
+                <Button variant="ghost" size="icon" onClick={() => setSiteMenuOpen(false)} aria-label="Закрыть меню" className="rounded-full"><X className="h-5 w-5" /></Button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+                <section>
+                  <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Книжное пространство</p>
+                  <nav aria-label="Переходы по сайту" className="space-y-1">
+                    <a href={APP_BASE_PATH + "/"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><Library className="h-4 w-4 text-primary" />Библиотека</a>
+                    <a href={APP_BASE_PATH + "/?section=reading"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><BookOpen className="h-4 w-4 text-primary" />Читалка</a>
+                    <a href={APP_BASE_PATH + "/audiobooks/"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><Headphones className="h-4 w-4 text-primary" />Аудиокниги</a>
+                    <a href={APP_BASE_PATH + "/list_publication/"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><Newspaper className="h-4 w-4 text-primary" />Публикации</a>
+                    <a href={APP_BASE_PATH + "/list_publication/?editor=1"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><PenSquare className="h-4 w-4 text-primary" />Редактор публикаций</a>
+                    <a href={APP_BASE_PATH + "/blog/"} onClick={() => setSiteMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-accent"><NotebookPen className="h-4 w-4 text-primary" />Блог</a>
+                  </nav>
+                </section>
+                <section>
+                  <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">В этой книге</p>
+                  <div className="space-y-1">
+                    <button type="button" onClick={() => { setPanel("toc"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><List className="h-4 w-4 text-primary" />Оглавление</button>
+                    <button type="button" onClick={() => { setPanel("search"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><Search className="h-4 w-4 text-primary" />Поиск по книге</button>
+                    <button type="button" onClick={() => { setPanel("bookmarks"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><Bookmark className="h-4 w-4 text-primary" />Мои закладки</button>
+                    <button type="button" onClick={() => { setPanel("notes"); setSiteMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-accent"><StickyNote className="h-4 w-4 text-primary" />Заметки</button>
+                  </div>
+                </section>
+              </div>
+              <div className="border-t border-border p-4 text-xs text-muted-foreground">Книга остаётся открытой, пока ты переходишь по инструментам чтения.</div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       <main
         className="reader-mobile-safe flex-1 overflow-y-auto overscroll-contain px-4 py-8 sm:px-8 sm:py-12"
