@@ -819,64 +819,24 @@ export default function HomePage() {
     }
 
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
-        <div className="mx-auto max-w-7xl">
-          <section className="relative mb-8 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#3b315f] via-[#6653a3] to-[#9b83d6] px-6 py-8 text-white shadow-xl sm:px-9 sm:py-10">
-            <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#c8b9f7]/25 blur-3xl" />
-            <div className="absolute bottom-0 right-1/4 h-32 w-32 rounded-full bg-[#83b8e8]/15 blur-2xl" />
-            <div className="relative z-10 max-w-2xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-[#eee8ff] backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#c9b8ff]" /> ВАШЕ ТИХОЕ МЕСТО ДЛЯ ЧТЕНИЯ
-              </div>
-              <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
-              <p className="max-w-lg text-sm leading-6 text-[#eee8ff] sm:text-base">{pageDescription}. Возвращайтесь к любимым книгам в своём ритме.</p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextBook = books.find((book) => book.progress > 0 && book.progress < 100) ?? books[0];
-                    if (nextBook) handleBookRead(nextBook.id);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#493b69] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#eee8fa]"
-                >
-                  <BookOpen className="h-4 w-4" /> Продолжить чтение
-                </button>
-                <button onClick={() => setIsBookAddDialogOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white backdrop-blur transition hover:bg-white/15" type="button">
-                  <Plus className="h-4 w-4" /> Добавить книгу
-                </button>
-              </div>
+      <main className="min-w-0 flex-1 overflow-y-auto bg-[#0b0c10] pb-24 text-gray-200 md:pb-10">
+        <div className="sticky top-0 z-40 border-b border-white/5 bg-[#0b0c10]/90 py-4 backdrop-blur-md md:top-0">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row">
+            <div className="flex w-full items-center gap-3 md:w-auto">
+              <h1 className="shrink-0 font-serif text-2xl text-amber-100 sm:text-3xl">{pageTitle}</h1>
+              <p className="hidden text-xs text-gray-500 lg:block">{catalogTotal} книг</p>
             </div>
-            <div className="relative z-10 mt-7 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 sm:absolute sm:bottom-8 sm:right-8 sm:mt-0 sm:w-[340px] sm:border-0 sm:pt-0">
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{catalogTotal}</p><p className="text-[11px] text-[#e8ddff]">книг в библиотеке</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress > 0 && book.progress < 100).length}</p><p className="text-[11px] text-slate-300">читаю на странице</p></div>
-              <div className="rounded-xl bg-white/10 p-3 backdrop-blur"><p className="text-xl font-semibold text-white">{books.filter((book) => book.progress === 100).length}</p><p className="text-[11px] text-slate-300">прочитано на странице</p></div>
-            </div>
-          </section>
-
-          <p className="mb-4 text-xs text-muted-foreground" role="status">{storageMessage || "Подготовка локальной библиотеки…"}</p>
-          <div className="mb-5 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Библиотека</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Выберите книгу из своей коллекции или откройте файл с устройства</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={deviceBookInputRef}
-                type="file"
-                accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                multiple
-                className="hidden"
-                onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)}
-              />
-              <button onClick={() => deviceBookInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90" type="button">
-                <Upload className="h-4 w-4" /> Добавить книги
-              </button>
-              <button onClick={() => changeSection("search")} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground transition hover:text-foreground" type="button">
-                <Search className="h-4 w-4" /> Найти книгу
-              </button>
-            </div>
+            <div className="flex w-full items-center justify-end gap-2 md:w-auto">
+              <button type="button" onClick={handleThemeToggle} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10" aria-label={isDarkMode ? "Светлая тема" : "Тёмная тема"} title="Переключить тему">{isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+              <button type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10 disabled:opacity-50" title="Импорт резервной копии"><Upload className="h-5 w-5" /></button>
+              <button type="button" disabled={backupBusy} onClick={handleBackupExport} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10 disabled:opacity-50" title="Экспорт резервной копии"><Download className="h-5 w-5" /></button>
+              <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2 font-semibold text-black shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-transform hover:scale-[1.02]"><Plus className="h-4 w-4" />Добавить</button>
+              <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void handleBackupImport(event.target.files?.[0])} />
+            <input ref={deviceBookInputRef} type="file" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="hidden" onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)} />
           </div>
-
+        </div>
+        <div className="mx-auto max-w-7xl px-4 pt-8">
+          <p className="mb-7 text-sm text-gray-400" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
           <BookGrid
             books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
@@ -884,18 +844,14 @@ export default function HomePage() {
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onSearchChange={(query) => { setSearchQuery(query); setCatalogPage(1); }}
             sortBy={sortBy}
-            onSortChange={setSortBy}
+            onSortChange={(nextSort) => { setSortBy(nextSort); setCatalogPage(1); }}
             {...(["library", "reading", "favorites"].includes(activeSection) ? { currentPage: catalogPage, totalBooks: catalogTotal, onPageChange: setCatalogPage } : {})}
           />
         </div>
       </main>
-    );
-  };
-
-  return (
-    <div className="min-h-screen bg-background text-foreground">
+    );<div className="min-h-screen bg-background text-foreground">
       <div className="flex h-[100dvh] overflow-hidden">
         {!currentBook && (
           <div className="hidden h-full shrink-0 md:block">
