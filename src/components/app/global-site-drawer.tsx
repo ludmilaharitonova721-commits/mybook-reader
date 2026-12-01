@@ -40,7 +40,7 @@ export default function GlobalSiteDrawer() {
         aria-expanded={open}
         aria-controls="my-book-reader-site-drawer"
         onClick={() => setOpen(value => !value)}
-        className="fixed left-3 top-3 z-[10000] flex h-11 w-11 items-center justify-center rounded-xl border border-[#d9dfd2] bg-[#f8f7f2]/95 text-[#435b4b] shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#78927a]"
+        id="my-book-reader-menu-button" className="fixed left-3 top-3 z-[10000] flex h-11 w-11 items-center justify-center rounded-xl border bg-card text-primary shadow-lg backdrop-blur transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
@@ -53,13 +53,13 @@ export default function GlobalSiteDrawer() {
             onClick={() => setOpen(false)}
             className="absolute inset-0 z-0 h-full w-full cursor-default bg-slate-950/65 backdrop-blur-sm"
           />
-          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r border-[#dfe4d9] bg-[#f8f7f2] px-4 pb-6 pt-20 text-[#354638] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" style={{ backgroundColor: "#f8f7f2", color: "#354638", opacity: 1, isolation: "isolate" }}>
-            <div className="mb-4 border-b border-[#dfe4d9] pb-4 dark:border-slate-700">
+          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r bg-sidebar px-4 pb-6 pt-20 text-sidebar-foreground shadow-2xl">
+            <div className="drawer-brand mb-4 border-b pb-4">
               <div className="text-lg font-bold tracking-wide">MY BOOK READER</div>
-              <p className="mt-1 text-xs text-[#687666] dark:text-slate-400">Все разделы сайта в одном меню</p>
+              <p className="drawer-caption mt-1 text-xs text-muted-foreground">Все разделы сайта в одном меню</p>
             </div>
 
-            <a href={href("/list_publication/?editor=1")} onClick={() => setOpen(false)} className="mb-4 flex min-h-12 items-center gap-3 rounded-xl bg-[#435b4b] px-4 py-3 font-semibold text-white shadow-md transition hover:bg-[#354a3c]">
+            <a href={href("/list_publication/?editor=1")} onClick={() => setOpen(false)} className="mb-4 flex min-h-12 items-center gap-3 rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground shadow-md transition hover:brightness-105">
               <LogIn className="h-5 w-5" />
               <span>Вход автора</span>
               <span className="ml-auto text-xs opacity-80">Войти →</span>
@@ -67,14 +67,14 @@ export default function GlobalSiteDrawer() {
 
             <nav className="flex flex-col gap-1">
               {items.map(({ label, href: path, icon: Icon }) => (
-                <a key={path} href={href(path)} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-[#e9eee5] dark:hover:bg-slate-800">
-                  <Icon className="h-[18px] w-[18px] shrink-0 text-[#607761] dark:text-emerald-300" />
+                <a key={path} href={href(path)} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-sidebar-accent">
+                  <Icon className="drawer-icon h-[18px] w-[18px] shrink-0 text-primary" />
                   <span>{label}</span>
                 </a>
               ))}
             </nav>
 
-            <div className="mt-auto border-t border-[#dfe4d9] pt-4 text-xs text-[#7a8476] dark:border-slate-700 dark:text-slate-400">
+            <div className="drawer-brand mt-auto border-t pt-4 text-xs text-muted-foreground">
               My Book Reader · Lina1209 Mirror Studio
             </div>
           </aside>
