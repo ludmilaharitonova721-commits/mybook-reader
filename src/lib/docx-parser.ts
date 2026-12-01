@@ -180,7 +180,7 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
             }),
         ),
     );
-    const text = parsedRows.map((row) => row.map((cell) => cell.map((run) => run.text).join("")).join("\\t")).join("\\n");
+    const text = parsedRows.map((row) => row.map((cell) => cell.map((run) => run.text).join("")).join("\t")).join("\n");
     return text.trim() ? { type: "table", text, rows: parsedRows } : null;
   };
 
@@ -196,8 +196,8 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
     }
   });
 
-  const content = blocks.map((block) => block.text).join("\\n\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+  const content = blocks.map((block) => block.text).join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!content) throw new Error("В DOCX не найден читаемый текст. Возможно, документ содержит только изображения.");
   return { content, paragraphs: paragraphCount, blocks };
-}\
+}
 }
