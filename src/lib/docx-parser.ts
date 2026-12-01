@@ -1,6 +1,22 @@
+export interface DocxRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
+
+export interface DocxBlock {
+  type: "paragraph" | "table";
+  text: string;
+  style?: string;
+  runs?: DocxRun[];
+  rows?: DocxRun[][][];
+}
+
 export interface ParsedDocx {
   content: string;
   paragraphs: number;
+  blocks: DocxBlock[];
 }
 
 const ZIP_END = 0x06054b50;
@@ -123,40 +139,64 @@ export async function parseDocx(file: File): Promise<ParsedDocx> {
   const body = Array.from(document.getElementsByTagName("*")).find((node) => node.localName.toLowerCase() === "body");
   if (!body) throw new Error("В DOCX не найден текст документа.");
 
-  const blocks: string[] = [];
+  const blocks: DocxBlock[] = [];
   let paragraphCount = 0;
-  const readParagraph = (paragraph: Element) => {
-    const text = elementText(paragraph);
-    if (text) {
-      blocks.push(text);
-      paragraphCount += 1;
-    }
-  };
-  const readTable = (table: Element) => {
-    const rows = Array.from(table.children).filter((node) => node.localName.toLowerCase() === "tr");
-    rows.forEach((row) => {
-      const cells = Array.from(row.children).filter((node) => node.localName.toLowerCase() === "tc");
-      const values = cells.map((cell) =>
-        Array.from(cell.children)
-          .filter((node) => node.localName.toLowerCase() === "p")
-          .map(elementText)
-          .filter(Boolean)
-          .join("\n"),
-      );
-      if (values.some(Boolean)) {
-        blocks.push(values.join("\t"));
-        paragraphCount += values.filter(Boolean).length;
+  const descendants = (root: Element, name: string) =>
+    Array.from(root.getElementsByTagName("*")).filter((node) => node.localName.toLowerCase() === name);
+  const readRuns = (paragraph: Element): DocxRun[] => {
+    const runs = descendants(paragraph, "r").filter((run) => {
+      let parent = run.parentElement;
+      while (parent && parent !== paragraph) {
+        if (parent.localName.toLowerCase() === "p") return false;
+        parent = parent.parentElement;
       }
+      return true;
     });
+    return runs.map((run) => {
+      const properties = descendants(run, "rpr")[0];
+      const has = (name: string) => Boolean(properties && descendants(properties, name).some((item) => item.getAttribute("val") !== "0" && item.getAttribute("val") !== "false"));
+      return { text: elementText(run), bold: has("b"), italic: has("i"), underline: has("u") };
+    }).filter((run) => run.text.length > 0);
+  };
+  const paragraphStyle = (paragraph: Element) => descendants(paragraph, "pstyle")[0]?.getAttribute("val") ?? "";
+  const readParagraph = (paragraph: Element): DocxBlock | null => {
+    const runs = readRuns(paragraph);
+    const text = runs.map((run) => run.text).join("").trim();
+    if (!text) return null;
+    paragraphCount += 1;
+    return { type: "paragraph", text, style: paragraphStyle(paragraph), runs };
+  };
+  const readTable = (table: Element): DocxBlock | null => {
+    const rows = Array.from(table.children).filter((node) => node.localName.toLowerCase() === "tr");
+    const parsedRows = rows.map((row) =>
+      Array.from(row.children)
+        .filter((node) => node.localName.toLowerCase() === "tc")
+        .map((cell) =>
+          Array.from(cell.children)
+            .filter((node) => node.localName.toLowerCase() === "p")
+            .flatMap((paragraph) => {
+              const block = readParagraph(paragraph);
+              return block?.runs ?? [];
+            }),
+        ),
+    );
+    const text = parsedRows.map((row) => row.map((cell) => cell.map((run) => run.text).join("")).join("\\t")).join("\\n");
+    return text.trim() ? { type: "table", text, rows: parsedRows } : null;
   };
 
   Array.from(body.children).forEach((node) => {
     const name = node.localName.toLowerCase();
-    if (name === "p") readParagraph(node);
-    if (name === "tbl") readTable(node);
+    if (name === "p") {
+      const paragraph = readParagraph(node);
+      if (paragraph) blocks.push(paragraph);
+    }
+    if (name === "tbl") {
+      const table = readTable(node);
+      if (table) blocks.push(table);
+    }
   });
 
-  const content = blocks.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+  const content = blocks.map((block) => block.text).join("\\n\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
   if (!content) throw new Error("В DOCX не найден читаемый текст. Возможно, документ содержит только изображения.");
-  return { content, paragraphs: paragraphCount };
-}
+  return { content, paragraphs: paragraphCount, blocks };
+}\n}
