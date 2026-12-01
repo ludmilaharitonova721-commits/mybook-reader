@@ -39,7 +39,7 @@ interface BookAddDialogProps {
   collections: Collection[];
 }
 
-const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }];
+const BOOK_FORMATS = [{ value: "txt", label: "TXT" }, { value: "epub", label: "EPUB" }, { value: "pdf", label: "PDF" }, { value: "fb2", label: "FB2" }, { value: "rtf", label: "RTF" }];
 
 export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: BookAddDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -200,11 +200,11 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
 
         {!isSuccess && (
           <section className="space-y-2 rounded-xl border p-4">
-            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB или PDF)</FormLabel>
+            <FormLabel htmlFor="book-file">Файл книги (TXT, EPUB, PDF, FB2 или RTF)</FormLabel>
             <Input
               id="book-file"
               type="file"
-              accept=".txt,.epub,.pdf,text/plain,application/epub+zip,application/pdf"
+              accept=".txt,.epub,.pdf,.fb2,.rtf,text/plain,application/epub+zip,application/pdf,application/x-fictionbook+xml,application/rtf,text/rtf"
               onChange={(event) => {
                 const selected = event.target.files?.[0] ?? null;
                 if (!selected) return;
@@ -217,9 +217,9 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                   event.target.value = "";
                   return;
                 }
-                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+                const sizeLimit = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
                 if (selected.size > sizeLimit) {
-                  setFileError(isPdf ? "Размер PDF-файла на первом этапе не должен превышать 50 МБ." : isEpub ? "Размер EPUB-файла не должен превышать 20 МБ." : "Размер TXT-файла не должен превышать 5 МБ.");
+                  setFileError(isPdf ? "PDF: максимум 50 МБ." : isEpub ? "EPUB: максимум 20 МБ." : (isFb2 || isRtf) ? "FB2/RTF: максимум 10 МБ." : "TXT: максимум 5 МБ.");
                   setBookFile(null);
                   event.target.value = "";
                   return;
@@ -227,15 +227,15 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 setFileError("");
                 setBookFile(selected);
                 if (!form.getValues("title")) {
-                  form.setValue("title", selected.name.replace(/\.(txt|epub|pdf)$/i, ""));
+                  form.setValue("title", selected.name.replace(/\\.(txt|epub|pdf|fb2|rtf)$/i, ""));
                 }
                 if ((isEpub || isPdf) && !form.getValues("author")) {
                   form.setValue("author", "Автор не указан");
                 }
-                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : "txt");
+                form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : "txt");
               }}
             />
-            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ. PDF сохраняется целиком и открывается постранично; OCR пока не включён.</p>
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ. PDF открывается постранично; OCR пока не включён.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
             {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           </section>
