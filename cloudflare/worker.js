@@ -127,7 +127,7 @@ export default {
       if (!origin || !originAllowed) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: cors });
     }
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (origin && !originAllowed) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
 
