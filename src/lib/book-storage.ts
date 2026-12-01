@@ -9,7 +9,7 @@ export interface StoredBook {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
   dateAdded: string;
   content?: string;
   totalPages?: number;
