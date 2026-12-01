@@ -428,9 +428,11 @@ export default function HomePage() {
     }
 
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
-    const bookContent = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    const rawText = data.bookFile && !isEpub && !isPdf ? await data.bookFile.text() : undefined;
+    const parsedFb2 = isFb2 && rawText ? parseFb2Text(rawText) : undefined;
+    const bookContent = isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText;
     if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
-      throw new Error("TXT-файл пустой или не содержит читаемого текста.");
+      throw new Error("Файл пустой или не содержит читаемого текста.");
     }
     const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
     const bookPages = chapters
