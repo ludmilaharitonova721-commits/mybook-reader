@@ -1,3 +1,5 @@
+import type { DocxBlock } from "@/lib/docx-parser";
+
 export interface StoredBook {
   id: string;
   title: string;
@@ -13,6 +15,7 @@ export interface StoredBook {
   dateAdded: string;
   content?: string;
   ocrText?: string;
+  docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: Array<{ title: string; content: string }>;
   description?: string;
