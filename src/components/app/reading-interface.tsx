@@ -38,10 +38,10 @@ interface ReadingInterfaceProps {
 const sampleContent = `Файл книги ещё не импортирован.\n\nСейчас в библиотеке сохраняются только название, автор и обложка. Чтобы читать настоящие страницы, необходимо добавить загрузку и разбор файла книги.\n\nЭтот экран пока работает в демонстрационном режиме и не показывает содержимое выбранной книги.`;
 
 const themeClasses: Record<string, string> = {
-  light: "bg-[#f8f6f0] text-[#29271f]",
-  sepia: "bg-[#f1e6d2] text-[#453728]",
-  dark: "bg-[#20211f] text-[#e9e5dc]",
-  night: "bg-[#101310] text-[#c5d6b8]",
+  light: "bg-[#faf9ff] text-[#2d2540]",
+  sepia: "bg-[#f1edfb] text-[#40334f]",
+  dark: "bg-[#1b1930] text-[#f0ecff]",
+  night: "bg-[#0c1020] text-[#d8e7ff]",
 };
 
 export default function ReadingInterface({
@@ -111,7 +111,7 @@ export default function ReadingInterface({
   };
 
   const family = settings.fontFamily === "inter" ? "font-sans" : settings.fontFamily === "system" ? "font-sans" : "font-serif";
-  const contentColor = settings.theme === "dark" || settings.theme === "night" ? "text-inherit" : "text-[#39362f]";
+  const contentColor = "text-inherit";
   const paragraphs = content.split("\n").filter((paragraph) => paragraph.trim());
   const pageWidthClass = settings.pageWidth === "narrow" ? "max-w-[48ch]" : settings.pageWidth === "wide" ? "max-w-[82ch]" : "max-w-[66ch]";
 

@@ -14,7 +14,7 @@ const links = [
 
 export default function SiteNavigation({ active }: { active?: string }) {
   return (
-    <nav aria-label="Переход между разделами My Book Reader" className="border-b border-[#e4e0d6] bg-white/90 px-3 py-2 shadow-sm backdrop-blur">
+    <nav aria-label="Переход между разделами My Book Reader" className="site-navigation border-b bg-card/80 px-3 py-2 shadow-sm backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto">
         {links.map(({ id, label, href, icon: Icon }) => {
           const selected = active === id;
@@ -23,7 +23,7 @@ export default function SiteNavigation({ active }: { active?: string }) {
               key={id}
               href={APP_BASE_PATH + href}
               aria-current={selected ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm ${selected ? "bg-[#435b4b] text-white shadow-sm" : "border border-[#e4e0d6] bg-[#f8f7f2] text-[#59634f] hover:bg-[#edf1e8]"}`}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm ${selected ? "border border-primary bg-primary text-primary-foreground shadow-sm" : "border border-border bg-card text-foreground hover:bg-accent"}`}
             >
               <Icon className="h-4 w-4" />
               <span>{label}</span>
