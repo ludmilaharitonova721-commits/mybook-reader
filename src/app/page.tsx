@@ -497,10 +497,12 @@ export default function HomePage() {
       }
 
       if (bookToOpen.fileFormat === "epub" && !bookToOpen.chapters?.length && bookToOpen.fileBlob) {
-        const parsed = await parseEpub(bookToOpen.fileBlob);
+        const epubFile = new File([bookToOpen.fileBlob], `${bookToOpen.title}.epub`, { type: "application/epub+zip" });
+        const parsed = await parseEpub(epubFile);
         bookToOpen = { ...bookToOpen, title: parsed.title || bookToOpen.title, author: parsed.author || bookToOpen.author, chapters: parsed.chapters };
       } else if (bookToOpen.fileFormat === "docx" && !bookToOpen.content && bookToOpen.fileBlob) {
-        const parsed = await parseDocx(bookToOpen.fileBlob);
+        const docxFile = new File([bookToOpen.fileBlob], `${bookToOpen.title}.docx`, { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+        const parsed = await parseDocx(docxFile);
         bookToOpen = { ...bookToOpen, content: parsed.content, docxBlocks: parsed.blocks };
       } else if ((bookToOpen.fileFormat === "fb2" || bookToOpen.fileFormat === "rtf" || bookToOpen.fileFormat === "txt") && !bookToOpen.content && bookToOpen.fileBlob) {
         const rawText = await bookToOpen.fileBlob.text();
