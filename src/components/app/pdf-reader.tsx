@@ -152,7 +152,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         }
         loadedDocument = document;
         documentRef.current = document;
-        setPageCount(document.numPages);
+        setPageCount(pdfDocument.numPages);
         onPageCountRef.current(document.numPages);
         setLoading(false);
       } catch (cause) {
@@ -217,8 +217,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   }, [currentPage, containerWidth, zoom, pageCount]);
 
   const runOcr = useCallback(async () => {
-    const document = documentRef.current;
-    if (!document || ocrBusy) return;
+    const pdfDocument = documentRef.current;
+    if (!pdfDocument || ocrBusy) return;
     ocrCancelledRef.current = false;
     setOcrBusy(true);
     setOcrProgress(0);
@@ -231,14 +231,14 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       if (ocrCancelledRef.current) return;
       worker = await api.createWorker("rus+eng");
       ocrWorkerRef.current = worker;
-      for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
         if (ocrCancelledRef.current) break;
         setOcrStatus(`Распознаём страницу ${pageNumber} из ${document.numPages}…`);
-        const page = await document.getPage(pageNumber);
+        const page = await pdfDocument.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
         const scale = Math.min(2, 1800 / Math.max(base.width, base.height));
         const viewport = page.getViewport({ scale });
-        const canvas = document.createElement("canvas");
+        const canvas = window.document.createElement("canvas");
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         const context = canvas.getContext("2d", { willReadFrequently: true });
