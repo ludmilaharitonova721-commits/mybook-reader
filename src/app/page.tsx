@@ -11,6 +11,7 @@ import { AdvancedBookSearch } from "@/components/app/search-interface";
 import { BookCollectionManager } from "@/components/app/collections-manager";
 import { BookAddDialog } from "@/components/app/book-add-dialog";
 import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
+import SiteNavigation from "@/components/app/site-navigation";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
@@ -819,25 +820,33 @@ export default function HomePage() {
     }
 
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto bg-[#0b0c10] pb-24 text-gray-200 md:pb-10">
-        <div className="sticky top-0 z-40 border-b border-white/5 bg-[#0b0c10]/90 py-4 backdrop-blur-md md:top-0">
+      <main className="min-w-0 flex-1 overflow-y-auto bg-background pb-24 text-foreground md:pb-10">
+        <section className="border-b border-border/70 bg-card/55 px-4 pb-5 pt-5 backdrop-blur-sm">
+          <div className="mx-auto max-w-7xl pl-12 sm:pl-14">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">MYBOOK UNIVERSE</p>
+            <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Книги, к которым хочется возвращаться</h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Личная библиотека, удобная читалка и пространство для публикаций.</p>
+          </div>
+        </section>
+        <SiteNavigation active={activeSection === "reading" ? "reader" : "library"} />
+        <div className="sticky top-0 z-40 border-b border-border/70 bg-background/90 py-4 backdrop-blur-md md:top-0">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row">
             <div className="flex w-full items-center gap-3 md:w-auto">
-              <h1 className="shrink-0 font-serif text-2xl text-amber-100 sm:text-3xl">{pageTitle}</h1>
-              <p className="hidden text-xs text-gray-500 lg:block">{catalogTotal} книг</p>
+              <h2 className="shrink-0 font-serif text-2xl text-foreground sm:text-3xl">{pageTitle}</h2>
+              <p className="hidden text-xs text-muted-foreground lg:block">{catalogTotal} книг</p>
             </div>
             <div className="flex w-full items-center justify-end gap-2 md:w-auto">
-              <button type="button" onClick={handleThemeToggle} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10" aria-label={isDarkMode ? "Светлая тема" : "Тёмная тема"} title="Переключить тему">{isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
-              <button type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10 disabled:opacity-50" title="Импорт резервной копии"><Upload className="h-5 w-5" /></button>
+              <button type="button" onClick={handleThemeToggle} className="rounded-full border border-border bg-card p-2 text-foreground transition hover:bg-accent" aria-label={isDarkMode ? "Светлая тема" : "Тёмная тема"} title="Переключить тему">{isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+              <button type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()} className="rounded-full border border-border bg-card p-2 text-foreground transition hover:bg-accent disabled:opacity-50" title="Импорт резервной копии"><Upload className="h-5 w-5" /></button>
               <button type="button" disabled={backupBusy} onClick={handleBackupExport} className="rounded-full bg-white/5 p-2 transition hover:bg-white/10 disabled:opacity-50" title="Экспорт резервной копии"><Download className="h-5 w-5" /></button>
-              <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2 font-semibold text-black shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-transform hover:scale-[1.02]"><Plus className="h-4 w-4" />Добавить</button>
+              <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground shadow-sm transition hover:brightness-105"><Plus className="h-4 w-4" />Добавить</button>
               <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void handleBackupImport(event.target.files?.[0])} />
             <input ref={deviceBookInputRef} type="file" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="hidden" onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)} />
           </div>
         </div>
         </div>
         <div className="mx-auto max-w-7xl px-4 pt-8">
-          <p className="mb-7 text-sm text-gray-400" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
+          <p className="mb-7 text-sm text-muted-foreground" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
           <BookGrid
             books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
