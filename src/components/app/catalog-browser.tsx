@@ -38,6 +38,7 @@ const getBookText = (book: CatalogBook) => [book.content ?? "", ...(book.chapter
 const dateLabel = (value: string) => value ? new Date(value).toLocaleDateString("ru-RU") : "Не указана";
 
 export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: CatalogBrowserProps) {
+  const isAuthorMode = mode === "authors";
   const [books, setBooks] = useState<CatalogBook[]>(fallbackBooks);
   const [query, setQuery] = useState("");
   const [letter, setLetter] = useState("");
@@ -118,17 +119,17 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     if (query.trim() && !text.includes(query.trim().toLocaleLowerCase("ru"))) return false;
     if (genre && !(book.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).includes(genre)) return false;
     if (letter) {
-      const source = mode === "authors" ? book.author : book.title;
+      const source = isAuthorMode ? book.author : book.title;
       if ((source || "•").trim().charAt(0).toLocaleUpperCase("ru") !== letter) return false;
     }
     return true;
-  }).sort((a, b) => (mode === "authors" ? String(a.author ?? "").localeCompare(String(b.author ?? ""), "ru") : a.title.localeCompare(b.title, "ru"))), [books, genre, letter, mode, query]);
+  }).sort((a, b) => (isAuthorMode ? String(a.author ?? "").localeCompare(String(b.author ?? ""), "ru") : a.title.localeCompare(b.title, "ru"))), [books, genre, letter, mode, query]);
 
   const selected = selectedId ? books.find((book) => book.id === selectedId) : undefined;
   const authorNames = useMemo(() => [...new Set(matchingBooks.map((book) => String(book.author ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")), [matchingBooks]);
   const authorBooks = selectedAuthor ? books.filter((book) => String(book.author ?? "").trim().toLocaleLowerCase("ru") === selectedAuthor.toLocaleLowerCase("ru")).sort((a, b) => a.title.localeCompare(b.title, "ru")) : [];
-  const heading = mode === "authors" ? "Авторы" : mode === "titles" ? "Книги по алфавиту" : "Жанры";
-  const description = mode === "authors"
+  const heading = isAuthorMode ? "Авторы" : mode === "titles" ? "Книги по алфавиту" : "Жанры";
+  const description = isAuthorMode
     ? "Алфавитный указатель авторов общей и личной библиотеки"
     : mode === "titles"
       ? "Алфавитный каталог названий книг"
@@ -293,7 +294,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     );
   }
 
-  if (mode === "authors") {
+  if (isAuthorMode) {
     return (
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
