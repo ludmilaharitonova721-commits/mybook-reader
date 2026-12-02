@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import Link from "next/link";
 
 const API = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 
@@ -77,7 +76,7 @@ export default function CreatorApplicationPage() {
   return (
     <main className="min-h-screen bg-[#090b16] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto max-w-4xl">
-        <Link href="/mybook-reader/" className="inline-flex items-center gap-2 text-sm text-violet-200/70 transition hover:text-white">← MyBook Universe</Link>
+        <a href="/mybook-reader/" className="inline-flex items-center gap-2 text-sm text-violet-200/70 transition hover:text-white">← MyBook Universe</a>
         <section className="relative mt-6 overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#17152b] via-[#151a31] to-[#10243a] p-6 shadow-[0_20px_70px_-30px_rgba(130,100,255,0.5)] sm:p-10">
           <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-violet-100/10" />
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-200/70">MyBook Universe · Творческое пространство</p>
