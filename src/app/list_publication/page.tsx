@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, EyeOff, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import SiteNavigation from "@/components/app/site-navigation";
+import PublicationFeedback from "@/components/app/publication-feedback";
 
 type Publication = {
   id: string;
@@ -13,6 +14,7 @@ type Publication = {
   category: string;
   coverUrl: string;
   author: string;
+  authorId?: string | null;
   createdAt: string;
   updatedAt: string;
   published: boolean;
@@ -368,13 +370,14 @@ export default function PublicationsPage() {
             <div className="rounded-[2rem] border border-white/10 bg-white/5 p-6 sm:p-10">
               <span className="rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-xs text-amber-400">{selected.category}</span>
               <h1 className="mt-6 text-3xl font-serif font-semibold sm:text-5xl">{selected.title}</h1>
-              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400"><span>{selected.author}</span><span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
+              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400">{selected.authorId ? <a href={appPath("/authors/" + encodeURIComponent(selected.authorId))} className="text-amber-300 hover:underline">{selected.author}</a> : <span>{selected.author}</span>}<span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
               {selected.excerpt && <p className="mt-8 border-l-2 border-amber-500/50 pl-5 text-lg text-gray-300">{selected.excerpt}</p>}
               <div className="prose prose-invert mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content) }} />
               <div className="mt-10 flex flex-wrap gap-3 border-t border-white/10 pt-6">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><Share2 className="h-4 w-4" /> Поделиться</button>
                 {isAdmin && <><button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><FilePenLine className="h-4 w-4" /> Изменить</button><button onClick={() => void removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400"><Trash2 className="h-4 w-4" /> Удалить</button></>}
               </div>
+              <PublicationFeedback publicationId={selected.id} />
             </div>
           </article>
         ) : (
