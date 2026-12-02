@@ -39,6 +39,7 @@ export default function AuthorCabinetPage() {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState("Статьи");
+  const [coverUrl, setCoverUrl] = useState("");
   const [profileName, setProfileName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
@@ -93,16 +94,17 @@ export default function AuthorCabinetPage() {
   };
 
   const openNew = () => {
-    setEditing(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Статьи"); setEditorOpen(true);
+    setEditing(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Статьи"); setCoverUrl(""); setEditorOpen(true);
   };
   const openEdit = (item: Publication) => {
-    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content); setCategory(item.category); setEditorOpen(true);
+    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
   };
   const saveWork = async (status: "draft" | "pending") => {
     if (!title.trim() || !content.replace(/<[^>]*>/g, "").trim()) { setNotice("Заполните название и текст произведения."); return; }
     setBusy(true);
     try {
-      const body = { title, excerpt, content, category, status };
+      const articleHtml = content.trim().split(/\n{2,}/).map(paragraph => "<p>" + paragraph.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</p>").join("");
+      const body = { title, excerpt, content: articleHtml, category, coverUrl, status };
       await request(editing ? "/api/author/publications/" + encodeURIComponent(editing) : "/api/author/publications", {
         method: editing ? "PATCH" : "POST", body: JSON.stringify(body),
       }, token);
@@ -187,7 +189,7 @@ export default function AuthorCabinetPage() {
           </section>
         </div>
       </div>
-      {editorOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><section className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12141a] p-6 shadow-2xl"><div className="mb-6 flex items-center justify-between"><h2 className="text-2xl font-serif text-white">{editing ? "Редактировать произведение" : "Новая публикация"}</h2><button onClick={()=>setEditorOpen(false)} aria-label="Закрыть"><X /></button></div><div className="space-y-4"><label className="block text-sm">Название<input value={title} onChange={e=>setTitle(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm">Краткое описание<textarea rows={2} value={excerpt} onChange={e=>setExcerpt(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm">Раздел<select value={category} onChange={e=>setCategory(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white"><option>Статьи</option><option>Стихи</option><option>Научные труды</option><option>Заметки</option><option>Обзоры</option><option>Литература</option><option>Другое</option></select></label><label className="block text-sm">Текст произведения (поддерживается HTML разметка)<textarea rows={12} value={content} onChange={e=>setContent(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-sm text-white" /></label></div><div className="mt-7 flex flex-wrap justify-end gap-3"><button onClick={()=>setEditorOpen(false)} className="rounded-xl border border-white/10 px-4 py-2">Отмена</button><button disabled={busy} onClick={()=>saveWork("draft")} className="rounded-xl border border-amber-500/30 px-4 py-2 text-amber-300">Сохранить черновик</button><button disabled={busy} onClick={()=>saveWork("pending")} className="rounded-xl bg-amber-500 px-5 py-2 font-bold text-black disabled:opacity-50">Отправить на одобрение</button></div></section></div>}
+      {editorOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><section className="max-h-[94vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12141a] p-6 shadow-2xl"><div className="mb-6 flex items-center justify-between"><h2 className="text-2xl font-serif text-white">{editing ? "Редактировать произведение" : "Новая публикация"}</h2><button onClick={()=>setEditorOpen(false)} aria-label="Закрыть"><X /></button></div><div className="space-y-4"><label className="block text-sm">Название<input value={title} onChange={e=>setTitle(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm">Краткое описание<textarea rows={2} value={excerpt} onChange={e=>setExcerpt(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm">Раздел<select value={category} onChange={e=>setCategory(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white"><option>Статьи</option><option>Стихи</option><option>Научные труды</option><option>Исследования</option><option>Заметки</option><option>Обзоры</option><option>Литература</option><option>Другое</option></select></label><label className="block text-sm">Ссылка на обложку (HTTPS)<input type="url" value={coverUrl} onChange={e=>setCoverUrl(e.target.value)} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm">Текст произведения (поддерживается HTML разметка)<textarea rows={12} value={content} onChange={e=>setContent(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 font-mono text-sm text-white" /></label></div><div className="mt-7 flex flex-wrap justify-end gap-3"><button onClick={()=>setEditorOpen(false)} className="rounded-xl border border-white/10 px-4 py-2">Отмена</button><button disabled={busy} onClick={()=>saveWork("draft")} className="rounded-xl border border-amber-500/30 px-4 py-2 text-amber-300">Сохранить черновик</button><button disabled={busy} onClick={()=>saveWork("pending")} className="rounded-xl bg-amber-500 px-5 py-2 font-bold text-black disabled:opacity-50">Отправить на одобрение</button></div></section></div>}
       {notice && <div role="status" className="fixed bottom-5 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-amber-500/30 bg-[#1b1b1b] px-5 py-3 text-sm text-amber-100 shadow-xl">{notice}<button onClick={()=>setNotice("")} className="ml-4 text-amber-400">×</button></div>}
     </main>
   );
