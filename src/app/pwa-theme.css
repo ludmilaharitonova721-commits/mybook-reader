@@ -310,3 +310,90 @@ main :where(input, textarea, select, button) {
   main :where(p, li, dd, dt, blockquote) { line-height: 1.74; }
   h1, h2, h3, h4, h5, h6 { line-height: 1.28; }
 }
+
+
+/* Editorial presentation for author discovery and book information */
+.author-profile-page {
+  --author-copy-width: 72ch;
+}
+.author-profile-hero {
+  isolation: isolate;
+}
+.author-profile-hero h1 {
+  font-family: var(--font-editorial);
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+}
+.author-profile-bio {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card));
+}
+.author-profile-bio h2,
+.author-profile-page > div > section h2 {
+  font-family: var(--font-editorial);
+  letter-spacing: -0.015em;
+}
+.author-profile-bio > p:first-of-type {
+  max-width: var(--author-copy-width);
+  font-size: 1rem;
+  line-height: 1.9;
+  letter-spacing: 0.012em;
+  color: color-mix(in srgb, var(--color-foreground) 82%, var(--color-muted-foreground));
+}
+.author-profile-bio blockquote {
+  max-width: 62ch;
+  margin-top: 1.5rem;
+  padding: .9rem 1.15rem;
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0 .85rem .85rem 0;
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  font-family: var(--font-editorial);
+  font-size: 1.08rem;
+  line-height: 1.75;
+}
+.author-publication-card {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  border-radius: var(--reader-radius-md);
+  line-height: 1.65;
+}
+.author-publication-card h3,
+.author-work-card h3,
+.author-directory-card > span:nth-of-type(2) {
+  font-family: var(--font-editorial);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.author-publication-card p {
+  line-height: 1.7;
+}
+.author-publication-card > span:last-child {
+  margin-top: auto;
+  padding-top: .8rem;
+}
+.author-work-card,
+.author-directory-card {
+  border-color: var(--color-border);
+  box-shadow: var(--reader-shadow-card);
+}
+.author-directory-card {
+  min-height: 10.5rem;
+}
+.author-directory-card > span:last-child {
+  line-height: 1.55;
+}
+.book-detail-description {
+  max-width: 70ch;
+  font-size: 1rem !important;
+  line-height: 1.85 !important;
+  letter-spacing: .008em;
+}
+@media (max-width: 640px) {
+  .author-profile-bio > p:first-of-type,
+  .book-detail-description {
+    font-size: .96rem;
+    line-height: 1.82;
+  }
+  .author-directory-card { min-height: 9rem; }
+}
