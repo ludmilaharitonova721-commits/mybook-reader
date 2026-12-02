@@ -117,9 +117,9 @@ export const BookGrid: React.FC<BookGridProps> = ({
                 tabIndex={0}
                 onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onBookRead(book); } }}
                 aria-label={`Открыть книгу: ${book.title}`}
-                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-card/90 shadow-[0_8px_28px_-18px_rgba(0,0,0,0.65)] transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#9b83e8]/25 bg-[#111020]/95 shadow-[0_12px_36px_-18px_rgba(130,100,255,0.38)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-[#b9a5ff]/65 hover:shadow-[0_18px_48px_-18px_rgba(130,100,255,0.58)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="relative aspect-[3/4] max-h-[260px] overflow-hidden bg-gradient-to-br from-[#24203b] via-[#33274f] to-[#6b58a5]">
+                <div className="relative aspect-[3/4] max-h-[260px] overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_20%_15%,rgba(164,132,255,0.34),transparent_48%),linear-gradient(145deg,#111629_0%,#252044_52%,#55417f_100%)]">
                   {book.coverUrl && !imageErrors[book.id] ? (
                     <img
                       src={book.coverUrl}
@@ -137,6 +137,7 @@ export const BookGrid: React.FC<BookGridProps> = ({
                       <span className="relative mt-2 text-[9px] font-semibold tracking-[0.28em] text-white/55">MYBOOK UNIVERSE</span>
                     </div>
                   )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080812]/45 via-transparent to-white/[0.06]" />
                   <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
                     <span className="max-w-[75%] rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[10px] font-semibold text-white/90 backdrop-blur">{book.genre || "Книга"}</span>
                   </div>
@@ -167,15 +168,15 @@ export const BookGrid: React.FC<BookGridProps> = ({
                       </div>
                     )}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <button type="button" onClick={e => { e.stopPropagation(); onBookRead(book); }} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-2 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110 sm:text-sm">
+                      <button type="button" onClick={e => { e.stopPropagation(); onBookRead(book); }} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8066d9] to-[#5595d8] px-2 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-6px_rgba(145,115,255,0.8)] transition hover:brightness-110 sm:text-sm">
                         <BookOpen className="h-3.5 w-3.5" /> Читать
                       </button>
                       {book.fileFormat && onBookDownload ? (
-                        <button type="button" onClick={e => { e.stopPropagation(); onBookDownload(book); }} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/70 px-2 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-accent sm:text-sm">
+                        <button type="button" onClick={e => { e.stopPropagation(); onBookDownload(book); }} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#9b83e8]/35 bg-white/[0.045] px-2 py-2 text-xs font-semibold text-foreground backdrop-blur transition hover:border-[#b9a5ff]/70 hover:bg-white/[0.09] sm:text-sm">
                           <ArrowUpRight className="h-3.5 w-3.5" /> Скачать
                         </button>
                       ) : (
-                        <button type="button" onClick={e => { e.stopPropagation(); onBookDetails(book); }} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-background/70 px-2 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-accent sm:text-sm">
+                        <button type="button" onClick={e => { e.stopPropagation(); onBookDetails(book); }} className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#9b83e8]/35 bg-white/[0.045] px-2 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition hover:bg-white/[0.09] sm:text-sm">
                           Подробнее
                         </button>
                       )}
