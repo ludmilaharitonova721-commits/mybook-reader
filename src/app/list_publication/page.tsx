@@ -155,6 +155,7 @@ export default function PublicationsPage() {
   const [notice, setNotice] = useState("");
   const coverInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const viewedIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
     try {
@@ -200,6 +201,17 @@ export default function PublicationsPage() {
     const value = item?.content || "";
     editorRef.current.innerHTML = value.includes("<") ? sanitizeArticle(value) : value ? "<p>" + value.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>" : "";
   }, [editorOpen, editingId, items, serverItems]);
+
+  useEffect(() => {
+    if (!selectedId || !apiAvailable) return;
+    const current = serverItems.find((item) => item.id === selectedId);
+    if (!current || !(current.status === "published" || current.published) || viewedIdsRef.current.has(selectedId)) return;
+    viewedIdsRef.current.add(selectedId);
+    apiFetch("/api/publications/" + encodeURIComponent(selectedId))
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data) => { if (data.item) setServerItems((previous) => previous.map((item) => item.id === selectedId ? data.item : item)); })
+      .catch(() => viewedIdsRef.current.delete(selectedId));
+  }, [selectedId, apiAvailable, serverItems]);
 
   const published = useMemo(() => (apiAvailable ? serverItems : items).filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
   const allAdminItems = useMemo(() => [...serverItems, ...items.filter((item) => !serverItems.some((remote) => remote.id === item.id))], [serverItems, items]);
@@ -345,6 +357,9 @@ export default function PublicationsPage() {
   const openArticle = async (item: Publication) => {
     setSelectedId(item.id);
     window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id));
+    if (!apiAvailable && (item.status === "published" || item.published)) {
+      setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, views: (entry.views || 0) + 1 } : entry));
+    }
   };
   const socialShareUrl = (network: string, item: Publication) => {
     const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
