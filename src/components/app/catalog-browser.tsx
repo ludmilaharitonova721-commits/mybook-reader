@@ -38,11 +38,13 @@ const getBookText = (book: CatalogBook) => [book.content ?? "", ...(book.chapter
 const dateLabel = (value: string) => value ? new Date(value).toLocaleDateString("ru-RU") : "Не указана";
 
 export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: CatalogBrowserProps) {
+  const isAuthorMode = mode === "authors";
   const [books, setBooks] = useState<CatalogBook[]>(fallbackBooks);
   const [query, setQuery] = useState("");
   const [letter, setLetter] = useState("");
   const [genre, setGenre] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [password, setPassword] = useState("");
@@ -85,6 +87,8 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     let cancelled = false;
     const objectUrls: string[] = [];
     setIsAdmin(Boolean(window.sessionStorage.getItem(TOKEN_KEY)));
+    const requestedAuthor = new URLSearchParams(window.location.search).get("author");
+    if (requestedAuthor) setSelectedAuthor(requestedAuthor);
     void getStoredBooks().then((stored) => {
       if (cancelled) return;
       const restored = stored.map((book) => {
@@ -115,15 +119,17 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     if (query.trim() && !text.includes(query.trim().toLocaleLowerCase("ru"))) return false;
     if (genre && !(book.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).includes(genre)) return false;
     if (letter) {
-      const source = mode === "authors" ? book.author : book.title;
+      const source = isAuthorMode ? book.author : book.title;
       if ((source || "•").trim().charAt(0).toLocaleUpperCase("ru") !== letter) return false;
     }
     return true;
-  }).sort((a, b) => (mode === "authors" ? a.author.localeCompare(b.author, "ru") : a.title.localeCompare(b.title, "ru"))), [books, genre, letter, mode, query]);
+  }).sort((a, b) => (isAuthorMode ? String(a.author ?? "").localeCompare(String(b.author ?? ""), "ru") : a.title.localeCompare(b.title, "ru"))), [books, genre, letter, mode, query]);
 
   const selected = selectedId ? books.find((book) => book.id === selectedId) : undefined;
-  const heading = mode === "authors" ? "Авторы" : mode === "titles" ? "Книги по алфавиту" : "Жанры";
-  const description = mode === "authors"
+  const authorNames = useMemo(() => [...new Set(matchingBooks.map((book) => String(book.author ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")), [matchingBooks]);
+  const authorBooks = selectedAuthor ? books.filter((book) => String(book.author ?? "").trim().toLocaleLowerCase("ru") === selectedAuthor.toLocaleLowerCase("ru")).sort((a, b) => a.title.localeCompare(b.title, "ru")) : [];
+  const heading = isAuthorMode ? "Авторы" : mode === "titles" ? "Книги по алфавиту" : "Жанры";
+  const description = isAuthorMode
     ? "Алфавитный указатель авторов общей и личной библиотеки"
     : mode === "titles"
       ? "Алфавитный каталог названий книг"
@@ -244,6 +250,67 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     } catch (error) { setNotice(error instanceof Error ? error.message : "Ошибка оценки."); }
   };
 
+  const openAuthor = (name: string) => {
+    setSelectedAuthor(name);
+    setSelectedId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", "authors");
+    url.searchParams.set("author", name);
+    window.history.replaceState({}, "", url.toString());
+  };
+  const closeAuthor = () => {
+    setSelectedAuthor(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("author");
+    window.history.replaceState({}, "", url.toString());
+  };
+
+  if (selectedAuthor) {
+    return (
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+        <div className="mx-auto max-w-6xl">
+          <button type="button" onClick={closeAuthor} className="mb-6 inline-flex items-center gap-2 rounded-xl border border-violet-300/25 bg-[#111020] px-4 py-2 text-sm font-medium text-violet-100 hover:border-violet-200/60"><ArrowLeft className="h-4 w-4" /> К списку авторов</button>
+          <section className="relative overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#111020] via-[#211b3b] to-[#101a30] p-6 shadow-[0_18px_55px_-25px_rgba(130,100,255,0.55)] sm:p-9">
+            <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-violet-200/10" />
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-violet-100"><UserRound className="h-10 w-10" /></div>
+              <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-200/70">MyBook Universe · Авторская страница</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">{selectedAuthor}</h1><p className="mt-2 text-sm text-violet-100/70">{authorBooks.length} {authorBooks.length === 1 ? "произведение" : "произведений"} в каталоге</p></div>
+            </div>
+          </section>
+          <section className="mt-6 rounded-2xl border border-violet-300/15 bg-[#111020]/80 p-5 sm:p-7">
+            <h2 className="text-lg font-semibold text-white">Об авторе</h2>
+            <p className="mt-2 text-sm leading-7 text-white/65">Биография и творческий путь пока не добавлены. Здесь появятся рассказ автора о себе, литературные интересы и личное обращение к читателям.</p>
+          </section>
+          <section className="mt-6">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 className="font-serif text-2xl font-semibold text-white">Произведения автора</h2><p className="mt-1 text-sm text-white/55">Выберите книгу, чтобы открыть её карточку и перейти к чтению.</p></div><span className="text-xs text-violet-200/70">{authorBooks.length} книг</span></div>
+            {authorBooks.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{authorBooks.map((book) => <article key={book.id} className="overflow-hidden rounded-2xl border border-violet-300/20 bg-[#111020] shadow-[0_12px_36px_-18px_rgba(130,100,255,0.42)]">
+              <button type="button" onClick={() => { closeAuthor(); void openDetails(book); }} className="block w-full text-left"><div className="aspect-[3/4] max-h-[250px] overflow-hidden bg-gradient-to-br from-[#17152b] to-[#3b3261]">{book.coverUrl ? <img src={book.coverUrl} alt={"Обложка «" + book.title + "»"} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-violet-100"><BookOpen className="h-10 w-10" /></div>}</div><div className="p-3"><h3 className="line-clamp-2 font-serif text-sm font-semibold text-white">{book.title}</h3><p className="mt-1 text-xs text-violet-200/70">{book.genre || "Книга"}</p></div></button>
+              <div className="px-3 pb-3"><button type="button" disabled={busy} onClick={() => void readBook(book)} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#8066d9] to-[#5595d8] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><BookOpen className="h-3.5 w-3.5" /> Читать</button></div>
+            </article>)}</div> : <div className="rounded-2xl border border-dashed border-violet-300/20 bg-[#111020]/70 p-8 text-center text-sm text-white/60">У этого автора пока нет опубликованных книг в каталоге.</div>}
+          </section>
+          <section className="mt-7 rounded-2xl border border-violet-300/15 bg-[#111020]/75 p-5 sm:p-6"><h2 className="font-semibold text-white">Ваше место в MyBook Universe</h2><p className="mt-2 text-sm leading-6 text-white/60">Хотите поделиться собственными историями или прочитать своё произведение голосом? Познакомьтесь с возможностями публикации и аудиотеки.</p><div className="mt-4 flex flex-wrap gap-2"><a href="/mybook-reader/list_publication/" className="rounded-xl border border-violet-300/30 px-4 py-2 text-sm font-semibold text-violet-100 hover:bg-white/5">Публикации</a><a href="/mybook-reader/audiobooks/" className="rounded-xl border border-violet-300/30 px-4 py-2 text-sm font-semibold text-violet-100 hover:bg-white/5">Аудиотека</a></div></section>
+        </div>
+      </main>
+    );
+  }
+
+  if (isAuthorMode) {
+    return (
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+        <div className="mx-auto max-w-7xl">
+          <section className="mb-7 rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#111020] via-[#211b3b] to-[#101a30] p-6 shadow-[0_18px_55px_-25px_rgba(130,100,255,0.45)] sm:p-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-200/70">MyBook Universe · Творческие страницы</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">Авторы</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">Знакомьтесь с авторами, открывайте их книги и переходите от одного произведения к другому.</p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row"><label className="relative block min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-200/60" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти автора…" className="h-11 w-full rounded-xl border border-violet-200/20 bg-black/20 pl-10 pr-4 text-sm text-white outline-none placeholder:text-white/40 focus:ring-2 focus:ring-violet-400/30" /></label></div>
+          </section>
+          <div className="mb-4 flex flex-wrap gap-1.5">{ALPHABET.map((char) => { const exists = authorNames.some((name) => name.charAt(0).toLocaleUpperCase("ru") === char); return <button key={char} type="button" disabled={!exists} onClick={() => setLetter(letter === char ? "" : char)} className={"h-9 min-w-9 rounded-lg border px-2 text-sm font-medium transition disabled:opacity-25 " + (letter === char ? "border-violet-300 bg-violet-500/30 text-white" : "border-violet-200/15 bg-[#111020] text-violet-100 hover:bg-white/10")}>{char}</button>; })}</div>
+          <div className="mb-4 flex items-center justify-between"><h2 className="font-serif text-xl font-semibold text-white">{letter ? "Авторы на «" + letter + "»" : "Все авторы"}</h2><span className="text-xs text-violet-200/70">{authorNames.filter((name) => !letter || name.charAt(0).toLocaleUpperCase("ru") === letter).length} авторов</span></div>
+          {authorNames.filter((name) => !letter || name.charAt(0).toLocaleUpperCase("ru") === letter).length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{authorNames.filter((name) => !letter || name.charAt(0).toLocaleUpperCase("ru") === letter).map((name) => { const count = books.filter((book) => String(book.author ?? "").trim().toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru")).length; return <button key={name} type="button" onClick={() => openAuthor(name)} className="group flex min-h-40 flex-col items-start rounded-2xl border border-violet-300/20 bg-gradient-to-br from-[#17152b] via-[#171a31] to-[#292044] p-4 text-left shadow-[0_12px_36px_-18px_rgba(130,100,255,0.42)] transition hover:-translate-y-1 hover:border-violet-200/60"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-violet-100"><UserRound className="h-5 w-5" /></span><span className="mt-4 line-clamp-2 font-serif text-base font-semibold text-white">{name}</span><span className="mt-1 text-xs text-violet-100/60">{count} {count === 1 ? "книга" : "книг"} · открыть страницу ↗</span></button>; })}</div> : <div className="rounded-2xl border border-dashed border-violet-300/20 bg-[#111020]/70 p-10 text-center text-sm text-white/60">Пока нет авторов для выбранной буквы.</div>}
+          {notice && <p role="status" className="mt-5 rounded-xl border border-violet-300/15 bg-[#111020] px-4 py-3 text-sm text-violet-100">{notice}</p>}
+        </div>
+      </main>
+    );
+  }
+
   if (selected) {
     const text = getBookText(selected);
     const words = selected.isRemote ? Number(selected.content ? getWords(selected.content) : 0) : getWords(text);
@@ -325,8 +392,8 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
           const count = books.filter((book) => (book.genre || "Без жанра").split(/[,;]+/).map((value) => value.trim()).includes(item)).length;
           const palettes = ["from-violet-950 via-indigo-950 to-slate-950", "from-sky-950 via-blue-950 to-slate-950", "from-fuchsia-950 via-purple-950 to-slate-950", "from-indigo-950 via-slate-900 to-cyan-950"];
           return <button key={item} type="button" onClick={() => { setGenre(genre === item ? "" : item); setLetter(""); }} aria-pressed={genre === item} className={"group relative min-h-36 overflow-hidden rounded-2xl border p-4 text-left shadow-[0_12px_34px_-18px_rgba(130,100,255,0.55)] transition duration-300 hover:-translate-y-1 hover:border-violet-300/60 hover:shadow-[0_18px_42px_-16px_rgba(130,100,255,0.55)] " + (genre === item ? "border-violet-300 bg-violet-950/80 ring-2 ring-violet-400/40" : "border-white/10 bg-gradient-to-br " + palettes[index % palettes.length])}><span className="pointer-events-none absolute -right-7 -top-8 h-28 w-28 rounded-full border border-white/15 transition group-hover:scale-125" /><span className="pointer-events-none absolute -bottom-12 -left-6 h-32 w-32 rounded-full border border-white/10" /><span className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-violet-100"><Tags className="h-5 w-5" /></span><span className="relative mt-5 block font-serif text-base font-semibold text-white sm:text-lg">{item}</span><span className="relative mt-1 block text-xs text-white/65">{count} книг · открыть раздел ↗</span></button>;
-        })}</div>{genre && <button type="button" onClick={() => setGenre("")} className="mt-4 rounded-full border border-violet-300/30 bg-violet-400/10 px-4 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-400/20">Показать все жанры</button>}</section> : <section className="mb-6 rounded-2xl border border-border bg-card p-4"><div className="mb-3 flex items-center gap-2 text-sm font-semibold">{mode === "authors" ? <UserRound className="h-4 w-4 text-primary" /> : <BookOpen className="h-4 w-4 text-primary" />}{mode === "authors" ? "Алфавит авторов" : "Алфавит названий"}</div><div className="flex flex-wrap gap-1.5">{ALPHABET.map((char) => {
-          const exists = books.some((book) => ((mode === "authors" ? book.author : book.title) || "").trim().charAt(0).toLocaleUpperCase("ru") === char);
+        })}</div>{genre && <button type="button" onClick={() => setGenre("")} className="mt-4 rounded-full border border-violet-300/30 bg-violet-400/10 px-4 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-400/20">Показать все жанры</button>}</section> : <section className="mb-6 rounded-2xl border border-border bg-card p-4"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4 text-primary" />{"Алфавит названий"}</div><div className="flex flex-wrap gap-1.5">{ALPHABET.map((char) => {
+          const exists = books.some((book) => (book.title || "").trim().charAt(0).toLocaleUpperCase("ru") === char);
           return <button key={char} type="button" disabled={!exists} onClick={() => setLetter(letter === char ? "" : char)} className={"h-9 min-w-9 rounded-lg border px-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-25 " + (letter === char ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted")}>{char}</button>;
         })}</div></section>}
         <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{genre || letter ? "Книги этого раздела" : "Все записи"}</h2><span className="text-xs text-muted-foreground">{formatNumber(matchingBooks.length)} книг{loading ? " · обновление…" : ""}</span></div>
