@@ -23,7 +23,7 @@ type CatalogBook = StoredBook & {
   isRemote?: boolean;
 };
 
-type AuthorProfile = { slug: string; displayName: string; bio: string; interests: string; avatarUrl: string; quote: string; links: Array<{ label: string; url: string }> };
+type AuthorProfile = { slug: string; displayName: string; bio: string; interests: string; avatarUrl: string; quote: string; links: Array<{ label: string; url: string }>; publications?: Array<{ id: string; title: string; excerpt: string; category: string; cover_url?: string; created_at?: string }> };
 
 interface CatalogBrowserProps {
   mode: CatalogMode;
@@ -137,10 +137,14 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
         if (!response.ok) return null;
         return await response.json() as { items?: AuthorProfile[] };
       })
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled) return;
         const profile = (data?.items ?? []).find((item) => item.displayName.trim().toLocaleLowerCase("ru") === selectedAuthor.trim().toLocaleLowerCase("ru"));
-        setAuthorProfile(profile ?? null);
+        if (!profile) { setAuthorProfile(null); return; }
+        const detailResponse = await fetch(API_URL + "/api/authors/" + encodeURIComponent(profile.slug));
+        if (!detailResponse.ok) { setAuthorProfile(profile); return; }
+        const detail = await detailResponse.json() as { item?: AuthorProfile };
+        if (!cancelled) setAuthorProfile(detail.item ?? profile);
       })
       .catch(() => { if (!cancelled) setAuthorProfile(null); });
     return () => { cancelled = true; };
@@ -314,6 +318,10 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
             <h2 className="text-lg font-semibold text-white">Об авторе</h2>
             <p className="mt-2 whitespace-pre-line text-sm leading-7 text-white/65">{authorProfile?.bio || "Биография и творческий путь пока не добавлены. Здесь появятся рассказ автора о себе, литературные интересы и личное обращение к читателям."}</p>{authorProfile?.interests && <p className="mt-3 text-sm text-violet-200/75"><span className="font-semibold text-violet-100">Интересы:</span> {authorProfile.interests}</p>}{authorProfile?.quote && <blockquote className="mt-4 border-l-2 border-violet-300/50 pl-4 font-serif italic text-violet-100/80">«{authorProfile.quote}»</blockquote>}
           </section>
+          {authorProfile?.publications?.length ? <section className="mt-6 rounded-2xl border border-violet-300/15 bg-[#111020]/80 p-5 sm:p-7">
+            <div className="mb-4"><h2 className="font-serif text-2xl font-semibold text-white">Публикации автора</h2><p className="mt-1 text-sm text-white/55">Статьи, заметки и другие материалы из авторской ленты.</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">{authorProfile.publications.map((publication) => <a key={publication.id} href={"/mybook-reader/list_publication/?article=" + encodeURIComponent(publication.id)} className="rounded-xl border border-violet-200/15 bg-white/[0.03] p-4 transition hover:border-violet-200/40 hover:bg-white/[0.06]"><span className="text-[11px] uppercase tracking-wider text-violet-200/60">{publication.category || "Публикация"}</span><h3 className="mt-2 font-serif text-base font-semibold text-white">{publication.title}</h3>{publication.excerpt && <p className="mt-2 line-clamp-3 text-sm leading-6 text-white/55">{publication.excerpt}</p>}<span className="mt-3 inline-block text-xs font-semibold text-violet-200">Открыть публикацию ↗</span></a>)}</div>
+          </section> : null}
           <section className="mt-6">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 className="font-serif text-2xl font-semibold text-white">Произведения автора</h2><p className="mt-1 text-sm text-white/55">Выберите книгу, чтобы открыть её карточку и перейти к чтению.</p></div><span className="text-xs text-violet-200/70">{authorBooks.length} книг</span></div>
             {authorBooks.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{authorBooks.map((book) => <article key={book.id} className="overflow-hidden rounded-2xl border border-violet-300/20 bg-[#111020] shadow-[0_12px_36px_-18px_rgba(130,100,255,0.42)]">
