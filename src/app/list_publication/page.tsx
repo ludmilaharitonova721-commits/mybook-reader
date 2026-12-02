@@ -226,7 +226,7 @@ export default function PublicationsPage() {
     return viewItems.filter((item) => (activeCategory === "Все материалы" || item.category === activeCategory)
       && (!normalized || (item.title + " " + item.excerpt + " " + item.content).toLocaleLowerCase("ru").includes(normalized)));
   }, [viewItems, activeCategory, query]);
-  const selected = items.find((item) => item.id === selectedId) ?? serverItems.find((item) => item.id === selectedId) ?? null;
+  const selected = serverItems.find((item) => item.id === selectedId) ?? items.find((item) => item.id === selectedId) ?? null;
   const featured = visible[0];
   const otherItems = visible.filter((item) => item.id !== featured?.id);
 
