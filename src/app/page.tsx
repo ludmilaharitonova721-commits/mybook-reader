@@ -528,6 +528,25 @@ export default function HomePage() {
     setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
   };
 
+  const handleBookDownload = async (book: { id: string; title: string; fileFormat?: string }) => {
+    try {
+      const fileBlob = await getStoredBookFile(book.id);
+      if (!fileBlob) {
+        setStorageMessage("Файл этой книги не найден в хранилище устройства. Добавьте книгу заново, чтобы скачать оригинал.");
+        return;
+      }
+      const url = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${(book.title || "book").replace(/[\\/:*?"<>|]+/g, "_")}.${book.fileFormat || "bin"}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось скачать файл книги.");
+    }
+  };
   const handleBookAdded = async (data: AddedBookData, openAfterImport = true) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
@@ -876,9 +895,10 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 pt-8">
           <p className="mb-7 text-sm text-muted-foreground" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
           <BookGrid
-            books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
+            books={visibleBooks.map((book) => ({ ...book, fileFormat: book.fileFormat, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
+            onBookDownload={handleBookDownload}
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
