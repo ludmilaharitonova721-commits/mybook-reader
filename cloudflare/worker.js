@@ -136,7 +136,7 @@ export default {
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         if (await isRateLimited(env.DB, ip)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
         const body = await readJson(request);
-        const email = cleanString(body?.email, 254).toLowerCase();
+        const email = (cleanString(body?.email, 254) || String(env.ADMIN_EMAIL).trim()).toLowerCase();
         const validEmail = safeEqual(email, String(env.ADMIN_EMAIL).trim().toLowerCase());
         const validPassword = safeEqual(String(body?.password || ""), env.ADMIN_PASSWORD);
         await recordAttempt(env.DB, ip);
