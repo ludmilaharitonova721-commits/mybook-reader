@@ -277,6 +277,26 @@ export async function handleAuthorApi(request, env, cors) {
     }
   }
 
+  if (method === "POST" && path === "/api/admin/link-author-profile") {
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+    const [payload, signature, extra] = token.split(".");
+    let isOwner = false;
+    if (payload && signature && !extra && env.SESSION_SECRET) {
+      try {
+        const expected = await sign(payload, env.SESSION_SECRET);
+        const data = JSON.parse(new TextDecoder().decode(fromB64url(payload)));
+        isOwner = expected === signature && data.sub === "owner" && Number(data.exp) > Math.floor(Date.now() / 1000);
+      } catch { /* invalid owner session */ }
+    }
+    if (!isOwner) return json({ error: "Требуется вход владельца." }, 401, cors);
+    const body = await request.json().catch(() => null);
+    const authorId = clean(body?.authorId, 100);
+    const author = await env.DB.prepare("SELECT display_name FROM authors WHERE id=? AND status='active'").bind(authorId).first();
+    if (!author) return json({ error: "Профиль автора не найден." }, 404, cors);
+    const result = await env.DB.prepare("UPDATE publications SET author_id=? WHERE author_id IS NULL AND lower(trim(author))=lower(trim(?))").bind(authorId, author.display_name).run();
+    return json({ ok: true, linked: Number(result.meta?.changes || 0) }, 200, cors);
+  }
+
   if (method === "GET" && path === "/api/admin/comments") {
     const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const [payload, signature] = token.split(".");
