@@ -40,20 +40,20 @@ export default function GlobalSiteDrawer() {
         aria-expanded={open}
         aria-controls="my-book-reader-site-drawer"
         onClick={() => setOpen(value => !value)}
-        id="my-book-reader-menu-button" className="fixed left-3 top-3 z-[10000] flex h-11 w-11 items-center justify-center rounded-xl border bg-card text-primary shadow-lg backdrop-blur transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        id="my-book-reader-menu-button" className="fixed left-3 top-3 z-[10000] flex h-11 w-11 md:hidden items-center justify-center rounded-xl border bg-card text-primary shadow-lg backdrop-blur transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[9998] isolate" role="presentation">
+        <div className="fixed inset-0 z-[9998] isolate md:hidden" role="presentation">
           <button
             type="button"
             aria-label="Закрыть меню"
             onClick={() => setOpen(false)}
             className="absolute inset-0 z-0 h-full w-full cursor-default bg-slate-950/65 backdrop-blur-sm"
           />
-          <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r bg-sidebar px-4 pb-6 pt-20 text-sidebar-foreground shadow-2xl">
+          <aside id="my-book-reader-site-drawer" aria-label="Меню MyBook Universe" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r bg-sidebar px-4 pb-6 pt-20 text-sidebar-foreground shadow-2xl">
             <div className="drawer-brand mb-4 border-b pb-4">
               <div className="text-lg font-bold tracking-wide">MYBOOK UNIVERSE</div>
               <p className="drawer-caption mt-1 text-xs text-muted-foreground">Библиотека, чтение и публикации</p>
