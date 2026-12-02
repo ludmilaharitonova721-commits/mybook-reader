@@ -110,6 +110,7 @@ export async function handleAuthorApi(request, env, cors) {
   const requireSession = () => session || null;
 
   if (method === "POST" && path === "/api/auth/register") {
+    if (!env.SESSION_SECRET) return json({ error: "Регистрация временно недоступна: не настроен секрет сессии." }, 503, cors);
     const body = await request.json().catch(() => null);
     const displayName = clean(body?.displayName, 80);
     const email = clean(body?.email, 254).toLowerCase();
@@ -230,7 +231,7 @@ export async function handleAuthorApi(request, env, cors) {
     try {
       const fields = publicationFields(body);
       const old = await env.DB.prepare("SELECT status,published FROM publications WHERE id=? AND author_id=?").bind(authorPublicationMatch[1], session.authorId).first();
-      const status = ["draft","pending","published"].includes(body?.status) ? body.status : old.status;
+      const status = ["draft","pending"].includes(body?.status) ? body.status : old.status;
       await env.DB.prepare("UPDATE publications SET title=?,excerpt=?,content=?,category=?,cover_url=?,author_signature=?,seo_title=?,meta_description=?,status=?,published=?,updated_at=? WHERE id=? AND author_id=?")
         .bind(fields.title, fields.excerpt, fields.content, fields.category, fields.coverUrl, fields.authorSignature, fields.seoTitle, fields.metaDescription, status, status === "published" ? 1 : 0, new Date().toISOString(), authorPublicationMatch[1], session.authorId).run();
       return json({ ok: true, id: authorPublicationMatch[1], status }, 200, cors);
