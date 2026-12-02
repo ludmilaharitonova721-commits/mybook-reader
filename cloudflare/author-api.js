@@ -159,6 +159,18 @@ export async function handleAuthorApi(request, env, cors) {
     return json({ token, expiresIn: SESSION_TTL_SECONDS, user: { id: row.id, displayName: row.display_name, email: row.email, role: "author" } }, 200, cors);
   }
 
+  if (method === "GET" && path === "/api/community/stats") {
+    const [authors, works, views, firstAuthor] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total FROM authors WHERE status='active'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM publications WHERE published=1 AND status='published'").first(),
+      env.DB.prepare("SELECT COALESCE(SUM(views),0) AS total FROM publications WHERE published=1 AND status='published'").first(),
+      env.DB.prepare("SELECT MIN(created_at) AS first_date FROM authors WHERE status='active'").first(),
+    ]);
+    const firstDate = firstAuthor?.first_date ? new Date(firstAuthor.first_date).getTime() : Date.now();
+    const daysTogether = Math.max(0, Math.floor((Date.now() - firstDate) / 86400000));
+    return json({ daysTogether, authors: Number(authors?.total || 0), works: Number(works?.total || 0), views: Number(views?.total || 0) }, 200, cors);
+  }
+
   if (method === "GET" && path === "/api/authors") {
     const rows = await env.DB.prepare("SELECT a.id,a.display_name,a.bio,a.avatar_url,a.created_at,COUNT(p.id) AS works_count,COALESCE(SUM(p.views),0) AS views_count FROM authors a LEFT JOIN publications p ON p.author_id=a.id AND p.published=1 AND p.status='published' WHERE a.status='active' GROUP BY a.id ORDER BY a.created_at DESC LIMIT 100").all();
     return json({ items: (rows.results || []).map((row) => ({ id: row.id, displayName: row.display_name, bio: row.bio || "", avatarUrl: row.avatar_url || "", works: Number(row.works_count || 0), views: Number(row.views_count || 0) })) }, 200, cors);
