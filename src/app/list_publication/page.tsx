@@ -372,7 +372,7 @@ export default function PublicationsPage() {
             <div className="rounded-[2rem] border border-white/10 bg-white/5 p-6 sm:p-10">
               <span className="rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-xs text-amber-400">{selected.category}</span>
               <h1 className="mt-6 text-3xl font-serif font-semibold sm:text-5xl">{selected.title}</h1>
-              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400">{selected.authorId ? <a href={appPath("/authors/" + encodeURIComponent(selected.authorId))} className="text-amber-300 hover:underline">{selected.author}</a> : <span>{selected.author}</span>}<span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
+              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400">{selected.authorId ? <a href={appPath("/author-profile?id=" + encodeURIComponent(selected.authorId))} className="text-amber-300 hover:underline">{selected.author}</a> : <span>{selected.author}</span>}<span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
               {selected.excerpt && <p className="mt-8 border-l-2 border-amber-500/50 pl-5 text-lg text-gray-300">{selected.excerpt}</p>}
               <div className="prose prose-invert mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content) }} />
               <div className="mt-10 flex flex-wrap gap-3 border-t border-white/10 pt-6">
