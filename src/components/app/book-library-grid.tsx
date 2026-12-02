@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, ImageIcon, Plus } from "lucide-react";
+import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, ImageIcon, Plus, ArrowUpRight } from "lucide-react";
 
 interface Book {
   id: string;
@@ -31,57 +31,160 @@ interface BookGridProps {
 
 const PAGE_SIZE = 24;
 
-export const BookGrid: React.FC<BookGridProps> = ({ books, onBookRead, onBookDetails, onFavoriteToggle, onBookAdd, searchQuery, onSearchChange, sortBy, onSortChange, currentPage, totalBooks, onPageChange }) => {
+const bookDescriptions: Record<string, string> = {
+  "Евгений Онегин": "Роман в стихах о любви, дружбе и выборе. История Онегина и Татьяны раскрывает характеры героев на фоне жизни русского общества.",
+  "Идиот": "Князь Мышкин возвращается в Петербург и сталкивается с миром страстей, денег и соперничества. Роман о доброте, сострадании и человеческой природе.",
+  "Анна Каренина": "История любви Анны и Вронского переплетается с судьбами нескольких семей. Роман о чувствах, ответственности и правилах общества.",
+  "Мастер и Маргарита": "В Москве появляется загадочный Воланд, и привычный мир меняется. Фантастика, сатира, любовь и история Понтия Пилата соединяются в одном романе.",
+  "Преступление и наказание": "Студент Раскольников пытается оправдать страшный поступок собственной теорией. Психологический роман о вине, совести и нравственном выборе.",
+  "Война и мир": "Судьбы нескольких дворянских семей разворачиваются на фоне наполеоновских войн. Масштабный роман о любви, истории и поиске смысла жизни.",
+};
+
+export const BookGrid: React.FC<BookGridProps> = ({
+  books, onBookRead, onBookDetails, onFavoriteToggle, onBookAdd,
+  searchQuery, onSearchChange, sortBy, onSortChange,
+  currentPage, totalBooks, onPageChange,
+}) => {
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const [localPage, setLocalPage] = useState(1);
+
   const filteredAndSortedBooks = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase();
     const filtered = books.filter(book => [book.title, book.author, book.genre].some(value => String(value ?? "").toLocaleLowerCase().includes(q)));
-    return filtered.sort((a,b) => {
+    return filtered.sort((a, b) => {
       if (sortBy === "title") return String(a.title ?? "").localeCompare(String(b.title ?? ""));
       if (sortBy === "author") return String(a.author ?? "").localeCompare(String(b.author ?? ""));
       if (sortBy === "progress") return (b.progress ?? 0) - (a.progress ?? 0);
       return new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();
     });
   }, [books, searchQuery, sortBy]);
+
   const external = typeof currentPage === "number" && typeof totalBooks === "number" && Boolean(onPageChange);
   const page = external ? currentPage : localPage;
   const count = external ? totalBooks : filteredAndSortedBooks.length;
   const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const shown = external ? books : filteredAndSortedBooks.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
   const goTo = (next: number) => external ? onPageChange?.(next) : setLocalPage(next);
-  const pageNumbers = Array.from({length:pageCount}, (_,i)=>i+1).filter(n => pageCount <= 7 || n === 1 || n === pageCount || Math.abs(n-safePage)<=1);
+  const pageNumbers = Array.from({ length: pageCount }, (_, i) => i + 1).filter(n => pageCount <= 7 || n === 1 || n === pageCount || Math.abs(n - safePage) <= 1);
 
-  return <div className="space-y-6">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:flex-1">
-        <div className="relative w-full sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"/>
-          <input value={searchQuery} onChange={e=>{onSearchChange(e.target.value);goTo(1);}} placeholder="Поиск книг или авторов..." className="w-full rounded-full border border-border bg-card py-2 pl-10 pr-4 text-sm text-foreground outline-none transition focus:border-ring"/>
+  return (
+    <div className="space-y-7">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card/70 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:flex-1">
+          <div className="relative w-full sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={searchQuery}
+              onChange={e => { onSearchChange(e.target.value); goTo(1); }}
+              placeholder="Найти книгу или автора…"
+              aria-label="Поиск по библиотеке"
+              className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-4 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+            />
+          </div>
+          <select
+            value={sortBy}
+            onChange={e => { onSortChange(e.target.value as BookGridProps["sortBy"]); goTo(1); }}
+            aria-label="Сортировка книг"
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-ring sm:w-auto"
+          >
+            <option value="dateAdded">Сначала новые</option>
+            <option value="title">По названию</option>
+            <option value="author">По автору</option>
+            <option value="progress">По прогрессу</option>
+          </select>
         </div>
-        <select value={sortBy} onChange={e=>{onSortChange(e.target.value as BookGridProps["sortBy"]);goTo(1);}} className="hidden rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground outline-none focus:border-ring md:block">
-          <option value="dateAdded">По дате</option><option value="title">По названию</option><option value="author">По автору</option><option value="progress">По прогрессу</option>
-        </select>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{count ? `Книги ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, count)} из ${count}` : "Пока нет книг"}</p>
+          <button onClick={onBookAdd} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-105">
+            <Plus className="h-4 w-4" /> Добавить книгу
+          </button>
+        </div>
       </div>
-      <button onClick={onBookAdd} className="flex items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-4 py-2 text-sm text-primary transition hover:bg-primary/15 sm:hidden"><Plus className="h-4 w-4"/>Добавить книгу</button>
-      <p className="hidden text-xs text-muted-foreground sm:block">{count ? `Показано ${(safePage-1)*PAGE_SIZE+1}–${Math.min(safePage*PAGE_SIZE,count)} из ${count}` : " "}</p>
+
+      {shown.length ? (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map(book => {
+            const description = bookDescriptions[book.title] || `${book.genre || "Книга из вашей коллекции"}. Откройте книгу, чтобы продолжить чтение и познакомиться с её содержанием.`;
+            const progress = Math.min(100, Math.max(0, book.progress || 0));
+            return (
+              <article
+                key={book.id}
+                onClick={() => onBookRead(book)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onBookRead(book); } }}
+                aria-label={`Открыть книгу: ${book.title}`}
+                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-secondary via-muted to-primary/10">
+                  {book.coverUrl && !imageErrors[book.id] ? (
+                    <img
+                      src={book.coverUrl}
+                      alt={`Иллюстрация к книге ${book.title}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                      onError={() => setImageErrors(previous => ({ ...previous, [book.id]: true }))}
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                      <ImageIcon className="h-10 w-10 opacity-60" />
+                      <span className="text-xs">Обложка не добавлена</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/10 to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/75">{book.genre || "Книга"}</span>
+                    <p className="mt-1 line-clamp-2 font-serif text-xl font-semibold leading-tight text-white drop-shadow sm:text-2xl">{book.title || "Без названия"}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={e => { e.stopPropagation(); onFavoriteToggle(book.id); }}
+                    aria-label={book.isFavorite ? "Убрать из избранного" : "В избранное"}
+                    aria-pressed={Boolean(book.isFavorite)}
+                    className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70"
+                  >
+                    <Heart className={`h-4 w-4 ${book.isFavorite ? "fill-rose-400 text-rose-400" : ""}`} />
+                  </button>
+                </div>
+
+                <div className="flex flex-1 flex-col p-5">
+                  <p className="text-sm font-semibold text-foreground">{book.author || "Автор не указан"}</p>
+                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                  <div className="mt-auto pt-5">
+                    <div className="mb-3 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">{progress === 100 ? "Книга прочитана" : progress > 0 ? "Ваш прогресс" : "Ещё не начата"}</span>
+                      {progress > 0 && <span className="font-semibold tabular-nums text-primary">{progress}%</span>}
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+                    </div>
+                    <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                      {progress > 0 && progress < 100 ? "Продолжить чтение" : progress === 100 ? "Открыть книгу" : "Начать читать"}
+                      <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-card/50 py-20 text-center">
+          <BookOpen className="mx-auto mb-4 h-14 w-14 text-muted-foreground/50" />
+          <h2 className="text-xl font-semibold text-foreground">{searchQuery ? "Ничего не найдено" : "В библиотеке пока пусто"}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{searchQuery ? "Попробуйте изменить поисковый запрос." : "Добавьте первую книгу, чтобы начать свою коллекцию."}</p>
+          {!searchQuery && <button onClick={onBookAdd} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground"><Plus className="h-4 w-4" /> Добавить книгу</button>}
+        </div>
+      )}
+
+      {pageCount > 1 && (
+        <nav aria-label="Страницы библиотеки" className="flex flex-wrap justify-center gap-2 pb-6">
+          {safePage > 1 && <button onClick={() => goTo(safePage - 1)} className="flex h-10 items-center gap-1 rounded-xl border border-border bg-card px-3 text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4" />Назад</button>}
+          {pageNumbers.map((n, i) => <React.Fragment key={n}>{i > 0 && pageNumbers[i - 1] !== n - 1 && <span className="flex h-10 items-center px-1 text-muted-foreground">…</span>}<button onClick={() => goTo(n)} className={`h-10 w-10 rounded-xl transition ${safePage === n ? "bg-primary font-bold text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-accent"}`}>{n}</button></React.Fragment>)}
+          {safePage < pageCount && <button onClick={() => goTo(safePage + 1)} className="flex h-10 items-center gap-1 rounded-xl border border-border bg-card px-3 text-muted-foreground hover:bg-accent">Далее<ChevronRight className="h-4 w-4" /></button>}
+        </nav>
+      )}
     </div>
-    {shown.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-6">
-      {shown.map(book=><article key={book.id} onClick={()=>onBookRead(book)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onBookRead(book);}}} className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card transition duration-300 hover:border-primary/50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50">
-        <div className="relative aspect-[2/3] overflow-hidden bg-gradient-to-br from-secondary to-muted">
-          {book.coverUrl && !imageErrors[book.id] ? <img src={book.coverUrl} alt={book.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" onError={()=>setImageErrors(prev=>({...prev,[book.id]:true}))}/> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center text-muted-foreground"><ImageIcon className="h-10 w-10"/><span className="font-serif text-sm">{book.title}</span></div>}
-          <button type="button" onClick={e=>{e.stopPropagation();onFavoriteToggle(book.id);}} aria-label={book.isFavorite?"Убрать из избранного":"В избранное"} aria-pressed={Boolean(book.isFavorite)} className="absolute left-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur transition hover:bg-black/65"><Heart className={`h-4 w-4 ${book.isFavorite?"fill-current":""}`}/></button>
-          {book.progress>0 && <div className="absolute bottom-0 left-0 h-1 w-full bg-black/50"><div className="h-full bg-amber-500" style={{width:`${Math.min(100,Math.max(0,book.progress))}%`}}/></div>}
-        </div>
-        <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
-          <h3 className="line-clamp-2 text-sm font-semibold leading-tight text-card-foreground transition-colors group-hover:text-primary">{book.title||"Без названия"}</h3>
-          <p className="mt-2 truncate text-xs text-muted-foreground">{book.author||"Автор не указан"}</p>
-          {book.progress>0 && <p className="mt-2 text-[10px] text-primary">{book.progress}% прочитано</p>}
-        </div>
-      </article>)}
-    </div> : <div className="py-20 text-center"><BookOpen className="mx-auto mb-4 h-16 w-16 text-gray-600"/><h2 className="text-xl text-foreground">{searchQuery?"Ничего не найдено":"Здесь пока пусто"}</h2><p className="mt-2 text-muted-foreground">{searchQuery?"Попробуйте изменить запрос":"Добавьте первую книгу, чтобы начать читать."}</p>{!searchQuery&&<button onClick={onBookAdd} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground"><Plus className="h-4 w-4"/>Добавить книгу</button>}</div>}
-    {pageCount>1&&<nav aria-label="Страницы библиотеки" className="mt-12 flex flex-wrap justify-center gap-2">{safePage>1&&<button onClick={()=>goTo(safePage-1)} className="flex h-10 items-center gap-1 rounded-full border border-border bg-card px-3 text-muted-foreground hover:bg-accent"><ChevronLeft className="h-4 w-4"/>Назад</button>}{pageNumbers.map((n,i)=><React.Fragment key={n}>{i>0&&pageNumbers[i-1]!==n-1&&<span className="flex h-10 items-center px-1 text-gray-600">…</span>}<button onClick={()=>goTo(n)} className={`h-10 w-10 rounded-full transition ${safePage===n?"bg-primary font-bold text-primary-foreground":"border border-border bg-card text-muted-foreground hover:bg-accent"}`}>{n}</button></React.Fragment>)}{safePage<pageCount&&<button onClick={()=>goTo(safePage+1)} className="flex h-10 items-center gap-1 rounded-full border border-border bg-card px-3 text-muted-foreground hover:bg-accent">Далее<ChevronRight className="h-4 w-4"/></button>}</nav>}
-  </div>;
+  );
 };
