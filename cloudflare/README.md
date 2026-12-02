@@ -9,7 +9,7 @@ This folder contains the first server API implementation for the Publications se
 
 ## Important: deployment is intentionally manual
 
-The source is committed to the feature branch `feature/server-publications-api`. The D1 migration was applied manually to the production database, but the Worker source still needs to be deployed and its live routes verified. Keep the feature branch separate from `main` until those checks pass.
+The canonical Worker source is `main:cloudflare/worker.js`, deployed as `my-book-reader-api`. The old `feature/server-publications-api` branch is historical and must not be used for production deployment. The production health endpoint has previously returned `ok: true`; verify it again after any deployment.
 
 ## 1. Back up and migrate D1
 
@@ -43,7 +43,7 @@ If the Pages site moves to another origin, update `ALLOWED_ORIGIN` in `worker.js
 ## 3. Routes
 
 - `GET /` or `GET /health` — health check.
-- `POST /api/auth/login` — JSON body `{"password":"..."}`; returns a short-lived token.
+- `POST /api/auth/login` — JSON body `{"email":"...","password":"..."}`; checks `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then returns a short-lived owner token.
 - `GET /api/publications` — published articles only.
 - `GET /api/publications/:id` — one published article and increments its view count.
 - `GET /api/admin/publications` — all records; requires `Authorization: Bearer <token>`.
@@ -59,7 +59,7 @@ For now `coverUrl` must be an HTTPS URL. The existing browser editor can store u
 
 ## 5. Frontend integration
 
-The `list_publication/page.tsx` branch now calls the API for public listing, author login, admin listing, create/update/delete, and view counts. The author token is held in `sessionStorage` for the browser session. Local browser items remain as an offline fallback/backup and are not automatically migrated to the server. Only authenticated author changes are sent to D1. Do not expose the owner password in client code.
+The `src/app/list_publication/page.tsx` page calls the API for public listing, owner login, admin listing, create/update/delete, and view counts. The public blog loads article details from `GET /api/publications/:id` when a reader opens a post. The author token is held in `sessionStorage` for the browser session. Local browser items remain as an offline fallback/backup and are not automatically migrated to the server. Only authenticated author changes are sent to D1. Do not expose the owner password in client code.
 
 ## Security notes
 
@@ -73,8 +73,8 @@ The `list_publication/page.tsx` branch now calls the API for public listing, aut
 
 The repository now includes `wrangler.toml` and a manual workflow at `.github/workflows/deploy-publications-worker.yml`. To authorize it:
 
-1. In GitHub repository Settings → Secrets and variables → Actions, add repository secret `CLOUDFLARE_API_TOKEN`. Create a Cloudflare API token with permission to edit Workers Scripts and access the account's D1 resources.
+1. The deployment workflow checks out `main` (not the historical feature branch). In GitHub repository Settings → Secrets and variables → Actions, add repository secret `CLOUDFLARE_API_TOKEN`. Create a Cloudflare API token with permission to edit Workers Scripts and access the account's D1 resources.
 2. Under the same Actions settings, add repository variable `CLOUDFLARE_ACCOUNT_ID` with the account ID.
-3. Open Actions → “Deploy Publications API Worker” → Run workflow. The workflow checks out `feature/server-publications-api` and deploys the Worker using the D1 binding in `wrangler.toml`.
+3. Open Actions → “Deploy MyBook Reader API Worker” → Run workflow. The workflow checks out `main` and deploys the canonical Worker using the D1 binding in `wrangler.toml`.
 
 The workflow is manual only; commits and pull requests do not deploy automatically. Keep `ADMIN_PASSWORD` and `SESSION_SECRET` configured as Worker secrets in Cloudflare; they are not stored in GitHub. After a successful run, verify `https://my-book-reader-api.ludmilaharitonova721.workers.dev/health` returns JSON with `ok: true`.

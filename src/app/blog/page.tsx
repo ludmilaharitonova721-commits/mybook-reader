@@ -21,7 +21,7 @@ type BlogPost = {
   published?: boolean;
 };
 
-const API_URL = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
+const API_URL = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
@@ -96,7 +96,7 @@ function formatDate(value?: string) {
   return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
 }
 
-function readingTime(content: string) {
+function readingTime(content = "") {
   const plain = content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   return Math.max(1, Math.ceil(plain.split(" ").filter(Boolean).length / 180));
 }
@@ -108,6 +108,7 @@ export default function BlogPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Все записи");
   const [selected, setSelected] = useState<BlogPost | null>(null);
+  const [selectedLoading, setSelectedLoading] = useState(false);
 
   const loadPosts = async () => {
     setLoading(true);
@@ -131,6 +132,27 @@ export default function BlogPage() {
   };
 
   useEffect(() => { void loadPosts(); }, []);
+
+  useEffect(() => {
+    if (!selected?.id || selected.content?.trim()) return;
+    let cancelled = false;
+    setSelectedLoading(true);
+    fetch(API_URL + "/api/publications/" + encodeURIComponent(selected.id), { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("Не удалось загрузить полный текст публикации.");
+        return response.json();
+      })
+      .then((data) => {
+        if (!cancelled && data.item) setSelected(data.item as BlogPost);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Не удалось загрузить полный текст. Попробуйте открыть запись ещё раз.");
+      })
+      .finally(() => {
+        if (!cancelled) setSelectedLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [selected?.id, selected?.content]);
 
   const categories = useMemo(() => ["Все записи", ...Array.from(new Set(posts.map((post) => post.category || "Без рубрики")))], [posts]);
   const visible = useMemo(() => {
@@ -194,6 +216,7 @@ export default function BlogPage() {
               </div>
               <h1 className="font-serif text-3xl leading-tight text-white sm:text-5xl">{selected.title}</h1>
               {selected.excerpt && <p className="mt-5 text-lg leading-8 text-gray-400 italic border-l-2 border-amber-500/50 pl-4">{selected.excerpt}</p>}
+              {selectedLoading && <p className="mt-6 text-sm text-amber-300">Загружаем полный текст…</p>}
               
               <div className="prose prose-invert prose-amber mt-9 max-w-none leading-8 [&_img]:rounded-2xl [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-2xl [&_iframe]:border-0 [&_a]:text-amber-400" dangerouslySetInnerHTML={{ __html: cleanArticle(selected.content || "") }} />
               
@@ -281,7 +304,7 @@ export default function BlogPage() {
                       <div className="flex flex-col justify-center p-6 sm:p-10">
                         <span className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-500">Главная запись · {featured.category || "Блог"}</span>
                         <h3 className="mt-4 font-serif text-3xl leading-tight text-white group-hover:text-amber-100 transition sm:text-4xl">{featured.title}</h3>
-                        <p className="mt-4 line-clamp-3 text-sm leading-7 text-gray-400">{featured.excerpt || featured.content.replace(/<[^>]*>/g, " ").slice(0, 220)}</p>
+                        <p className="mt-4 line-clamp-3 text-sm leading-7 text-gray-400">{featured.excerpt || (featured.content || "").replace(/<[^>]*>/g, " ").slice(0, 220)}</p>
                         <div className="mt-7 flex flex-wrap items-center gap-4 text-xs text-gray-500">
                           <span>{formatDate(featured.createdAt)}</span>
                           <span>{readingTime(featured.content)} мин. чтения</span>
@@ -305,7 +328,7 @@ export default function BlogPage() {
                           <div className="flex flex-1 flex-col p-5">
                             <div className="text-xs font-semibold uppercase tracking-wider text-amber-500/80">{post.category || "Без рубрики"} · {formatDate(post.createdAt)}</div>
                             <h3 className="mt-3 font-serif text-2xl leading-snug text-white group-hover:text-amber-100 transition line-clamp-2">{post.title}</h3>
-                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-400 flex-1">{post.excerpt || post.content.replace(/<[^>]*>/g, " ").slice(0, 150)}</p>
+                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-400 flex-1">{post.excerpt || (post.content || "").replace(/<[^>]*>/g, " ").slice(0, 150)}</p>
                             <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-amber-400 group-hover:translate-x-1 transition-transform">Читать запись <ChevronRight className="h-4 w-4" /></span>
                           </div>
                         </button>
