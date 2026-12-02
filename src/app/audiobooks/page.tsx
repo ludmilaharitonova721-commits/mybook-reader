@@ -239,7 +239,7 @@ export default function AudiobooksPage() {
               <div className="min-w-0 flex flex-col justify-center">
                 <span className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-500">{selected.genre}</span>
                 <h1 className="mt-3 text-3xl font-serif font-bold text-white sm:text-4xl">{selected.title}</h1>
-                <p className="mt-3 text-sm text-gray-400">Автор: <span className="text-gray-200">{selected.author || "не указан"}</span> · Читает: <span className="text-gray-200">{selected.narrator || "не указан"}</span></p>
+                <p className="mt-3 text-sm text-gray-400">Автор: {selected.author ? <Link href={"/?section=authors&author=" + encodeURIComponent(selected.author)} className="font-medium text-amber-200 underline-offset-4 hover:underline">{selected.author} · страница автора ↗</Link> : <span className="text-gray-200">не указан</span>} · Читает: <span className="text-gray-200">{selected.narrator || "не указан"}</span></p>
                 <p className="mt-5 text-sm leading-7 text-gray-400 line-clamp-4">{selected.description}</p>
                 <div className="mt-6 flex flex-wrap gap-4 text-xs text-gray-400">
                   <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-amber-500"/> {duration(selected.durationSeconds)}</span>
