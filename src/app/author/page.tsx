@@ -158,7 +158,7 @@ export default function AuthorCabinetPage() {
           <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl" />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-500 bg-indigo-950 text-3xl font-bold text-amber-400">{user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0,1).toUpperCase()}</div>
-            <div className="flex-1 text-center sm:text-left"><h1 className="text-3xl font-serif font-bold text-white">Кабинет автора</h1><p className="mt-1 text-gray-400">Добро пожаловать, {user.displayName}</p><Link href={"/authors/" + user.id} className="mt-2 inline-block text-sm text-amber-400 hover:underline">Посмотреть публичную страницу →</Link></div>
+            <div className="flex-1 text-center sm:text-left"><h1 className="text-3xl font-serif font-bold text-white">Кабинет автора</h1><p className="mt-1 text-gray-400">Добро пожаловать, {user.displayName}</p><Link href={"/author-profile?id=" + encodeURIComponent(user.id)} className="mt-2 inline-block text-sm text-amber-400 hover:underline">Посмотреть публичную страницу →</Link></div>
             <button onClick={openNew} className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-6 py-3 font-bold text-black shadow-lg hover:bg-amber-400"><Plus className="h-5 w-5" /> Новая публикация</button>
           </div>
         </section>
