@@ -657,6 +657,28 @@ export default function HomePage() {
     if (deviceBookInputRef.current) deviceBookInputRef.current.value = "";
   };
 
+  const handleBookDownload = async (book: BookData) => {
+    try {
+      const fileBlob = book.fileBlob ?? await getStoredBookFile(book.id);
+      if (!fileBlob) {
+        setStorageMessage("Исходный файл этой книги не сохранён — скачать можно только книги, добавленные файлом.");
+        return;
+      }
+      const extension = book.fileFormat || "txt";
+      const url = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${(book.title || "Книга").replace(/[\\\\/:*?"<>|]+/g, "_")}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setStorageMessage(`Подготовлен файл для скачивания: ${book.title}.`);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось скачать книгу.");
+    }
+  };
+
   const visibleBooks = books;
 
   const pageTitle = activeSection === "reading" ? "Читаю сейчас" : activeSection === "favorites" ? "Избранное" : "Моя библиотека";
@@ -879,6 +901,7 @@ export default function HomePage() {
             books={visibleBooks.map((book) => ({ ...book, dateAdded: book.dateAdded.toISOString() }))}
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
+            onBookDownload={(book) => void handleBookDownload(book as BookData)}
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
