@@ -192,6 +192,12 @@ export async function handleAuthorApi(request, env, cors) {
     return json({ items: (rows.results || []).map(toPublication) }, 200, cors);
   }
 
+  if (method === "GET" && path === "/api/author/comments") {
+    if (!requireSession()) return json({ error: "Требуется вход автора." }, 401, cors);
+    const rows = await env.DB.prepare("SELECT c.id,c.publication_id,c.body,c.created_at,p.title AS publication_title,a.display_name AS reader_name FROM publication_comments c JOIN publications p ON p.id=c.publication_id JOIN authors a ON a.id=c.author_id WHERE p.author_id=? AND c.status='visible' ORDER BY c.created_at DESC LIMIT 300").bind(session.authorId).all();
+    return json({ items: rows.results || [] }, 200, cors);
+  }
+
   if (method === "POST" && path === "/api/author/publications") {
     if (!requireSession()) return json({ error: "Требуется вход автора." }, 401, cors);
     const body = await request.json().catch(() => null);
@@ -233,11 +239,12 @@ export async function handleAuthorApi(request, env, cors) {
     const exists = await env.DB.prepare("SELECT id FROM publications WHERE id=? AND published=1 AND status='published'").bind(publicationId).first();
     if (!exists) return json({ error: "Публикация не найдена." }, 404, cors);
     if (method === "GET" && action === "feedback") {
-      const [likes, comments] = await Promise.all([
+      const [likes, comments, liked] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS total FROM publication_likes WHERE publication_id=?").bind(publicationId).first(),
         env.DB.prepare("SELECT c.id,c.body,c.created_at,a.display_name FROM publication_comments c JOIN authors a ON a.id=c.author_id WHERE c.publication_id=? AND c.status='visible' ORDER BY c.created_at DESC LIMIT 100").bind(publicationId).all(),
+        session ? env.DB.prepare("SELECT id FROM publication_likes WHERE publication_id=? AND author_id=?").bind(publicationId, session.authorId).first() : Promise.resolve(null),
       ]);
-      return json({ likes: Number(likes?.total || 0), comments: (comments.results || []).map((row) => ({ id: row.id, body: row.body, createdAt: row.created_at, author: row.display_name })) }, 200, cors);
+      return json({ likes: Number(likes?.total || 0), liked: Boolean(liked), comments: (comments.results || []).map((row) => ({ id: row.id, body: row.body, createdAt: row.created_at, author: row.display_name })) }, 200, cors);
     }
     if (!requireSession()) return json({ error: "Войдите в аккаунт автора, чтобы оставить реакцию." }, 401, cors);
     if (method === "POST" && action === "like") {
