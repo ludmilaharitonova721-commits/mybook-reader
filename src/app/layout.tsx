@@ -77,16 +77,17 @@ export default function RootLayout({
               <a href={`${APP_ROOT}?section=library`} className="hover:text-amber-400 transition">Библиотека</a>
               <a href={`${APP_ROOT}?section=reading`} className="hover:text-amber-400 transition">Читалка</a>
               <a href={`${APP_ROOT}list_publication/`} className="hover:text-amber-400 transition">Публикации</a>
+              <a href={`${APP_ROOT}authors/`} className="hover:text-amber-400 transition">Авторы</a>
               <a href={`${APP_ROOT}blog`} className="hover:text-amber-400 transition">Блог автора</a>
               <a href={`${APP_ROOT}audiobooks/`} className="hover:text-amber-400 transition">Аудиокниги</a>
             </nav>
 
             {/* Вход и Регистрация */}
             <div className="flex items-center space-x-4">
-              <button className="text-sm hover:text-white transition hidden sm:block">Вход</button>
-              <button className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 text-black text-sm font-semibold shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:scale-105 transition-transform">
+              <a href={`${APP_ROOT}author/`} className="text-sm hover:text-amber-400 transition hidden sm:block">Вход</a>
+              <a href={`${APP_ROOT}author/?mode=register`} className="rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-1.5 text-sm font-semibold text-black shadow-[0_0_15px_rgba(245,158,11,0.4)] transition-transform hover:scale-105">
                 Регистрация
-              </button>
+              </a>
             </div>
 
           </div>
