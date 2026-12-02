@@ -103,7 +103,7 @@ export const BookGrid: React.FC<BookGridProps> = ({
       </div>
 
       {shown.length ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.map(book => {
             const description = bookDescriptions[book.title];
             const progress = Math.min(100, Math.max(0, book.progress || 0));
@@ -115,9 +115,9 @@ export const BookGrid: React.FC<BookGridProps> = ({
                 tabIndex={0}
                 onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onBookRead(book); } }}
                 aria-label={`Открыть книгу: ${book.title}`}
-                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-border/70 bg-gradient-to-br from-card via-card to-primary/[0.06] shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_14px_38px_-18px_hsl(var(--primary)/0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#24203b] via-[#33274f] to-[#6b58a5]">
+                <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#17152a] via-[#30264c] to-[#7055a9]">
                   {book.coverUrl && !imageErrors[book.id] ? (
                     <img
                       src={book.coverUrl}
@@ -130,40 +130,40 @@ export const BookGrid: React.FC<BookGridProps> = ({
                     <div className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden text-white">
                       <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full border border-white/15" />
                       <div className="absolute -bottom-16 -left-12 h-52 w-52 rounded-full border border-white/15" />
-                      <BookOpen className="relative h-12 w-12 text-white/75" strokeWidth={1.2} />
-                      <span className="relative mt-4 font-serif text-5xl font-semibold">{(book.title || "К").trim().charAt(0).toLocaleUpperCase()}</span>
-                      <span className="relative mt-2 text-[9px] font-semibold tracking-[0.28em] text-white/55">MYBOOK UNIVERSE</span>
+                      <BookOpen className="relative h-9 w-9 text-white/80" strokeWidth={1.2} />
+                      <span className="relative mt-2 font-serif text-4xl font-semibold">{(book.title || "К").trim().charAt(0).toLocaleUpperCase()}</span>
+                      <span className="relative mt-1 text-[8px] font-semibold tracking-[0.22em] text-white/65">MYBOOK UNIVERSE</span>
                     </div>
                   )}
-                  <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
-                    <span className="max-w-[75%] rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[10px] font-semibold text-white/90 backdrop-blur">{book.genre || "Книга"}</span>
+                  <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2.5">
+                    <span className="max-w-[75%] rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[9px] font-semibold text-white backdrop-blur-md">{book.genre || "Книга"}</span>
                   </div>
                   <button
                     type="button"
                     onClick={e => { e.stopPropagation(); onFavoriteToggle(book.id); }}
                     aria-label={book.isFavorite ? "Убрать из избранного" : "В избранное"}
                     aria-pressed={Boolean(book.isFavorite)}
-                    className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70"
+                    className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white shadow-sm backdrop-blur-md transition hover:scale-105 hover:bg-black/70"
                   >
                     <Heart className={`h-4 w-4 ${book.isFavorite ? "fill-rose-400 text-rose-400" : ""}`} />
                   </button>
                 </div>
 
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="line-clamp-2 font-serif text-xl font-semibold leading-snug text-foreground">{book.title || "Без названия"}</h3>
-                  <p className="mt-2 text-sm font-medium text-primary">{book.author || "Автор не указан"}</p>
-                  {description && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{description}</p>}
-                  <div className="mt-auto pt-5">
-                    <div className="mb-3 flex items-center justify-between gap-3 text-xs">
+                <div className="flex flex-1 flex-col p-3.5">
+                  <h3 className="line-clamp-2 font-serif text-[17px] font-semibold leading-snug tracking-tight text-foreground">{book.title || "Без названия"}</h3>
+                  <p className="mt-1.5 truncate text-xs font-semibold tracking-wide text-primary">{book.author || "Автор не указан"}</p>
+                  {description && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{description}</p>}
+                  <div className="mt-auto pt-3">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
                       <span className="text-muted-foreground">{progress === 100 ? "Книга прочитана" : progress > 0 ? "Ваш прогресс" : "Ещё не начата"}</span>
                       {progress > 0 && <span className="font-semibold tabular-nums text-primary">{progress}%</span>}
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-1 overflow-hidden rounded-full bg-muted/80">
                       <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
                     </div>
-                    <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                    <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                       {progress > 0 && progress < 100 ? "Продолжить чтение" : progress === 100 ? "Открыть книгу" : "Начать читать"}
-                      <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </div>
                   </div>
                 </div>
