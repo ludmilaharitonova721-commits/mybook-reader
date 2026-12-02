@@ -97,16 +97,18 @@ export default function AuthorCabinetPage() {
     setEditing(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Статьи"); setCoverUrl(""); setEditorOpen(true);
   };
   const openEdit = (item: Publication) => {
-    const container = document.createElement("div");
-    container.innerHTML = item.content;
-    const plainText = container.innerText || container.textContent || "";
-    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(plainText); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
+    // Keep the original sanitized article markup in the editor so editing a work
+    // does not silently flatten headings, lists, links, or emphasis.
+    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content || ""); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
   };
   const saveWork = async (status: "draft" | "pending") => {
     if (!title.trim() || !content.trim()) { setNotice("Заполните название и текст произведения."); return; }
     setBusy(true);
     try {
-      const articleHtml = content.trim().split(/\n{2,}/).map(paragraph => "<p>" + paragraph.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</p>").join("");
+      const hasMarkup = /<\/?[a-z][^>]*>/i.test(content);
+      const articleHtml = hasMarkup
+        ? content.trim()
+        : content.trim().split(/\n{2,}/).map(paragraph => "<p>" + paragraph.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</p>").join("");
       const body = { title, excerpt, content: articleHtml, category, coverUrl, status };
       await request(editing ? "/api/author/publications/" + encodeURIComponent(editing) : "/api/author/publications", {
         method: editing ? "PATCH" : "POST", body: JSON.stringify(body),
