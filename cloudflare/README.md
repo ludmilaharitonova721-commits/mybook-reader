@@ -84,7 +84,7 @@ The workflow is manual only; commits and pull requests do not deploy automatical
 
 The multi-author implementation lives in `author-api.js`, imported by the existing `cloudflare/worker.js`. It keeps the existing owner login based on `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET`; it does not replace the current Worker or reuse the separate `cloudflare/publications-api` service.
 
-Before deploying this version, back up the D1 database and apply `migrations/0004_author_accounts.sql` **once** in the existing `my-book-reader-publications` database. This migration adds author accounts, publication ownership, likes, and comments. It does not delete or rewrite existing publication rows. Existing publications remain public as before, but are not automatically assigned to a new author profile.
+Before deploying this version, back up the D1 database and apply `migrations/0004_author_accounts.sql` **once** in the existing `my-book-reader-publications` database. This migration adds author accounts, publication ownership, likes, and comments. It does not delete or rewrite existing publication rows. Existing publications remain public as before, but are not automatically assigned to a new author profile. After registering the matching author name, sign in as the site owner in Publications and use the author cabinet action to link matching legacy works; this action only links records with no existing author ID and an exact case-insensitive name match.
 
 New API routes:
 
@@ -96,6 +96,7 @@ New API routes:
 - `GET /api/author/comments` — comments on the signed-in author's works.
 - `GET /api/publications/:id/feedback`, `POST /api/publications/:id/like`, `POST /api/publications/:id/comments` — reader feedback. Reactions and comments require an author account.
 - `GET /api/admin/comments`, `PATCH /api/admin/comments/:id` — owner moderation of visible/hidden comments.
+- `POST /api/admin/link-author-profile` — owner-only linking of legacy publications whose author label exactly matches the selected profile name.
 
 Author passwords are stored as salted PBKDF2-SHA-256 hashes; the browser receives only a short-lived signed token. Registration is limited by IP. Author-created works default to draft or pending approval; only the owner can approve them through the existing owner publication controls. The author profile is public; email and password data are not exposed.
 
