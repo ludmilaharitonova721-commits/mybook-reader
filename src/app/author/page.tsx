@@ -117,6 +117,18 @@ export default function AuthorCabinetPage() {
     try { await request("/api/author/publications/" + encodeURIComponent(id), { method: "DELETE" }, token); await refresh(token); }
     catch (error) { setNotice(error instanceof Error ? error.message : "Не удалось удалить."); }
   };
+  const linkLegacyWorks = async () => {
+    const ownerToken = window.sessionStorage.getItem("my-book-reader-admin-token") || "";
+    if (!ownerToken) { setNotice("Сначала войдите как владелец в разделе публикаций, затем вернитесь сюда."); return; }
+    setBusy(true);
+    try {
+      const result = await request("/api/admin/link-author-profile", { method: "POST", body: JSON.stringify({ authorId: user?.id }) }, ownerToken);
+      await refresh(token);
+      setNotice(result.linked ? `К публичной странице автора привязано прежних произведений: ${result.linked}.` : "Новых непривязанных произведений с таким именем автора не найдено.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Не удалось связать публикации."); }
+    finally { setBusy(false); }
+  };
+
   const saveProfile = async () => {
     setBusy(true);
     try {
@@ -159,7 +171,7 @@ export default function AuthorCabinetPage() {
           <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl" />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row">
             <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-500 bg-indigo-950 text-3xl font-bold text-amber-400">{user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user.displayName.slice(0,1).toUpperCase()}</div>
-            <div className="flex-1 text-center sm:text-left"><h1 className="text-3xl font-serif font-bold text-white">Кабинет автора</h1><p className="mt-1 text-gray-400">Добро пожаловать, {user.displayName}</p><Link href={"/author-profile?id=" + encodeURIComponent(user.id)} className="mt-2 inline-block text-sm text-amber-400 hover:underline">Посмотреть публичную страницу →</Link></div>
+            <div className="flex-1 text-center sm:text-left"><h1 className="text-3xl font-serif font-bold text-white">Кабинет автора</h1><p className="mt-1 text-gray-400">Добро пожаловать, {user.displayName}</p><Link href={"/author-profile?id=" + encodeURIComponent(user.id)} className="mt-2 inline-block text-sm text-amber-400 hover:underline">Посмотреть публичную страницу →</Link><button onClick={linkLegacyWorks} className="mt-2 block text-left text-xs text-gray-500 hover:text-amber-300">Подключить прежние публикации владельца</button></div>
             <button onClick={openNew} className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-6 py-3 font-bold text-black shadow-lg hover:bg-amber-400"><Plus className="h-5 w-5" /> Новая публикация</button>
           </div>
         </section>
