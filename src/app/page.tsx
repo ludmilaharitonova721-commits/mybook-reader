@@ -836,7 +836,6 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        </div>
         <div className="mx-auto max-w-7xl px-4 pt-8">
           <p className="mb-7 text-sm text-gray-400" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
           <BookGrid
