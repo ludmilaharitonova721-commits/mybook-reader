@@ -59,6 +59,7 @@ export default function AuthorCabinetPage() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "register") setMode("register");
     const saved = window.sessionStorage.getItem(TOKEN_KEY);
     if (!saved) return;
     setToken(saved);
