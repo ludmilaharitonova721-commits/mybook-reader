@@ -17,6 +17,7 @@ type Submission = {
   sampleUrl: string;
   message: string;
   rightsConfirmed: boolean;
+  profilePublicationConsent: boolean;
   voiceSampleConsent: boolean;
   status: "pending" | "approved" | "rejected";
   adminNote: string;
@@ -70,7 +71,7 @@ export default function CreatorSubmissionsAdminPage() {
     setError("");
     setNotice("");
     try {
-      if (status === "approved" && (item.type === "author" || item.type === "both")) {
+      if (status === "approved" && item.profilePublicationConsent && (item.type === "author" || item.type === "both")) {
         const profile = await fetch(API + "/api/admin/authors", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -125,7 +126,7 @@ export default function CreatorSubmissionsAdminPage() {
               <span className={"rounded-full border px-3 py-1 text-xs " + (item.status === "pending" ? "border-amber-300/30 bg-amber-300/10 text-amber-100" : item.status === "approved" ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-100" : "border-rose-300/30 bg-rose-300/10 text-rose-100")}>{item.status === "pending" ? "На рассмотрении" : item.status === "approved" ? "Одобрена" : "Отклонена"}</span>
             </div>
             {item.bio && <p className="mt-4 whitespace-pre-line text-sm leading-6 text-white/75">{item.bio}</p>}
-            {item.interests && <p className="mt-3 text-sm text-white/55"><strong className="text-white/75">Интересы:</strong> {item.interests}</p>}
+            {item.interests && <p className="mt-3 text-sm text-white/55"><strong className="text-white/75">Интересы:</strong> {item.interests}</p>}{(item.type === "author" || item.type === "both") && <p className="mt-2 text-xs text-white/45">Разрешение на публикацию биографии: {item.profilePublicationConsent ? "есть" : "не дано"}</p>}
             {item.workTitle && <p className="mt-3 text-sm text-white/55"><strong className="text-white/75">Озвучивание:</strong> {item.workTitle}</p>}
             {item.sampleUrl && <p className="mt-3 text-sm"><a href={item.sampleUrl} target="_blank" rel="noreferrer" className="text-sky-300 underline underline-offset-4">Открыть аудиообразец ↗</a></p>}
             {item.message && <p className="mt-3 rounded-xl bg-white/[0.04] p-3 text-sm leading-6 text-white/65">{item.message}</p>}
