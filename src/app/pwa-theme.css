@@ -250,3 +250,109 @@ main :where(button,[role="button"]) { transition:background-color .18s ease,bord
 @media (max-width:767px) { body:has(header.fixed.left-0.right-0.top-0) main:not(.reader-mobile-safe) { padding-top:calc(3.5rem + 1rem) !important; } }
 @media (min-width:768px) { aside,[data-sidebar="navigation"] { scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--color-primary) 32%,transparent) transparent; } }
 nav[aria-label="Разделы приложения"] { scrollbar-color:color-mix(in srgb,var(--color-primary) 28%,transparent) transparent; } nav[aria-label="Разделы приложения"]::-webkit-scrollbar { width:6px; } nav[aria-label="Разделы приложения"]::-webkit-scrollbar-thumb { border-radius:999px; background:color-mix(in srgb,var(--color-primary) 25%,transparent); } nav[aria-label="Разделы приложения"]::-webkit-scrollbar-track { background:transparent; }
+
+
+/* MyBook Reader library + audio visual system, safely scoped.
+   Publication/blog/auth pages keep the existing global theme. */
+.library-theme, .audio-theme {
+  color-scheme: dark;
+  --color-background: #17151d;
+  --color-foreground: #f4f0f5;
+  --color-card: #211e29;
+  --color-card-foreground: #f4f0f5;
+  --color-popover: #292532;
+  --color-popover-foreground: #f4f0f5;
+  --color-primary: #b9a6d8;
+  --color-primary-foreground: #292236;
+  --color-secondary: #303b36;
+  --color-secondary-foreground: #d9e8df;
+  --color-muted: #292631;
+  --color-muted-foreground: #b7afbd;
+  --color-accent: #34463e;
+  --color-accent-foreground: #d9eee3;
+  --color-border: rgba(207, 190, 220, .18);
+  --color-input: #25212c;
+  --color-ring: #c2addf;
+  --color-sidebar: #1c1923;
+  --color-sidebar-foreground: #f4f0f5;
+  --color-sidebar-primary: #b9a6d8;
+  --color-sidebar-primary-foreground: #292236;
+  --color-sidebar-accent: #303b36;
+  --color-sidebar-accent-foreground: #d9e8df;
+  --surface-glass: rgba(33, 30, 41, .88);
+  --shadow-card: 0 14px 36px rgba(7, 5, 12, .25);
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .16), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .12), transparent 32rem);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+html:not(.dark) .library-theme, html:not(.dark) .audio-theme {
+  color-scheme: light;
+  --color-background: #f7f4f0;
+  --color-foreground: #39312f;
+  --color-card: #fffdfa;
+  --color-card-foreground: #39312f;
+  --color-popover: #fffdfa;
+  --color-popover-foreground: #39312f;
+  --color-primary: #806b9f;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e6eee8;
+  --color-secondary-foreground: #40564b;
+  --color-muted: #f0edf2;
+  --color-muted-foreground: #766e77;
+  --color-accent: #e0ebe3;
+  --color-accent-foreground: #40564b;
+  --color-border: #e5dfe5;
+  --color-input: #fffdfa;
+  --color-ring: #9a83b9;
+  --color-sidebar: #f0ecef;
+  --color-sidebar-foreground: #39312f;
+  --color-sidebar-primary: #806b9f;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #e2ebe4;
+  --color-sidebar-accent-foreground: #40564b;
+  --surface-glass: rgba(255, 253, 250, .9);
+  --shadow-card: 0 14px 36px rgba(67, 52, 62, .08);
+  background-image:
+    radial-gradient(ellipse at 82% 0%, rgba(185, 166, 216, .14), transparent 34rem),
+    radial-gradient(ellipse at 0% 100%, rgba(132, 169, 148, .13), transparent 32rem);
+}
+.library-theme :is(h1,h2,h3,h4,.font-display),
+.audio-theme :is(h1,h2,h3,h4,.font-display) {
+  font-family: 'Manrope', 'DM Sans', sans-serif;
+}
+.library-theme :is(input:not([type="color"]),textarea,select,[contenteditable="true"]),
+.audio-theme :is(input:not([type="color"]),textarea,select,[contenteditable="true"]) {
+  border-color: var(--color-border);
+  border-radius: .85rem;
+}
+.library-theme :focus-visible, .audio-theme :focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 3px;
+}
+.library-theme .group.overflow-hidden,
+.audio-theme .group.overflow-hidden {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+.library-theme .group.overflow-hidden:hover,
+.audio-theme .group.overflow-hidden:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+}
+.audio-theme .border-white\\/10 { border-color: var(--color-border) !important; }
+.audio-theme .bg-white\\/5 { background-color: color-mix(in srgb, var(--color-card) 88%, transparent) !important; }
+.audio-theme .text-gray-200, .audio-theme .text-gray-300 { color: var(--color-foreground) !important; }
+.audio-theme .text-gray-400, .audio-theme .text-gray-500, .audio-theme .text-gray-600 { color: var(--color-muted-foreground) !important; }
+.audio-theme .bg-\\[\\#0b0c10\\] { background-color: var(--color-background) !important; }
+.audio-theme .bg-amber-500 { background-color: var(--color-primary) !important; }
+.audio-theme .text-amber-400, .audio-theme .text-amber-500, .audio-theme .text-amber-300, .audio-theme .text-amber-200 { color: var(--color-primary) !important; }
+.audio-theme .border-amber-500, .audio-theme .border-amber-500\\/30 { border-color: var(--color-primary) !important; }
+.audio-theme input { color: var(--color-foreground); }
+@media (prefers-reduced-motion: reduce) {
+  .library-theme *, .audio-theme * { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
