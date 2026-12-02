@@ -84,7 +84,7 @@ The workflow is manual only; commits and pull requests do not deploy automatical
 
 The multi-author implementation lives in `author-api.js`, imported by the existing `cloudflare/worker.js`. It keeps the existing owner login based on `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET`; it does not replace the current Worker or reuse the separate `cloudflare/publications-api` service.
 
-Before deploying this version, back up the D1 database and apply `migrations/0003_author_accounts.sql` **once** in the existing `my-book-reader-publications` database. This migration adds author accounts, publication ownership, likes, and comments. It does not delete or rewrite existing publication rows. Existing publications remain public as before, but are not automatically assigned to a new author profile.
+Before deploying this version, back up the D1 database and apply `migrations/0004_author_accounts.sql` **once** in the existing `my-book-reader-publications` database. This migration adds author accounts, publication ownership, likes, and comments. It does not delete or rewrite existing publication rows. Existing publications remain public as before, but are not automatically assigned to a new author profile.
 
 New API routes:
 
