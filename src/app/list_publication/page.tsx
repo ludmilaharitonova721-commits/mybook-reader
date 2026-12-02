@@ -6,6 +6,8 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 import SiteNavigation from "@/components/app/site-navigation";
 import PublicationFeedback from "@/components/app/publication-feedback";
 
+type CommunityStats = { daysTogether: number; authors: number; works: number; views: number };
+
 type Publication = {
   id: string;
   title: string;
@@ -130,6 +132,7 @@ export default function PublicationsPage() {
   const [items, setItems] = useState<Publication[]>(starterPublications);
   const [serverItems, setServerItems] = useState<Publication[]>([]);
   const [apiAvailable, setApiAvailable] = useState(false);
+  const [communityStats, setCommunityStats] = useState<CommunityStats>({ daysTogether: 0, authors: 0, works: 0, views: 0 });
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState("mila997@yandex.ru");
@@ -175,6 +178,11 @@ export default function PublicationsPage() {
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); })
       .catch(() => setApiAvailable(false));
+
+    apiFetch("/api/community/stats")
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data) => setCommunityStats({ daysTogether: Number(data.daysTogether || 0), authors: Number(data.authors || 0), works: Number(data.works || 0), views: Number(data.views || 0) }))
+      .catch(() => undefined);
 
     const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
     if (savedToken) apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
@@ -384,6 +392,15 @@ export default function PublicationsPage() {
           </article>
         ) : (
           <>
+            <section aria-label="Статистика сообщества" className="mb-8 flex flex-wrap items-center justify-center gap-6 rounded-2xl border border-white/10 bg-black/40 px-6 py-4 text-sm text-gray-300 backdrop-blur-md">
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.daysTogether.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Дней вместе</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.authors.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Авторов</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.works.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Произведений</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(communityStats.views)}</span><span className="text-xs uppercase tracking-widest text-gray-500">Просмотров</span></div>
+            </section>
             <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 sm:px-10">
               <div className="relative max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 px-4 py-1 text-xs text-amber-300"><Sparkles className="h-3.5 w-3.5" /> Публикации</span><h1 className="mt-6 text-4xl font-serif font-bold sm:text-6xl">Авторское пространство</h1><p className="mt-4 max-w-2xl text-gray-400">Статьи, заметки, книжные обзоры и истории, которыми хочется поделиться.</p></div>
             </section>
