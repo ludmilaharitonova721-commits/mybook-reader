@@ -18,20 +18,22 @@ export default function PublicationFeedback({ publicationId }: { publicationId: 
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch(API + "/api/publications/" + encodeURIComponent(publicationId) + "/feedback", { cache: "no-store" });
+    const response = await fetch(API + "/api/publications/" + encodeURIComponent(publicationId) + "/feedback", { cache: "no-store", headers: token ? { Authorization: "Bearer " + token } : {} });
     if (!response.ok) return;
     const data = await response.json();
     setLikes(Number(data.likes || 0));
+    setLiked(Boolean(data.liked));
     setComments(Array.isArray(data.comments) ? data.comments : []);
-  }, [publicationId]);
+  }, [publicationId, token]);
 
   useEffect(() => {
     setToken(window.sessionStorage.getItem(TOKEN_KEY) || "");
-    load().catch(() => setNotice("Отзывы временно недоступны."));
-  }, [load]);
+  }, []);
+
+  useEffect(() => { load().catch(() => setNotice("Отзывы временно недоступны.")); }, [load]);
 
   const react = async () => {
-    if (!token) { setNotice("Чтобы поставить отметку «Нравится», войдите в аккаунт автора или читателя."); return; }
+    if (!token) { setNotice("Чтобы поставить отметку «Нравится», войдите в аккаунт."); return; }
     setBusy(true);
     try {
       const response = await fetch(API + "/api/publications/" + encodeURIComponent(publicationId) + "/like", { method: "POST", headers: { Authorization: "Bearer " + token } });
