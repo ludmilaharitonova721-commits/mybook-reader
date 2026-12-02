@@ -5,30 +5,17 @@ import { PwaRegister } from '@/components/app/pwa-register'
 import GlobalSiteDrawer from '@/components/app/global-site-drawer'
 import KatiReadingAssistant from '@/components/app/kati-reading-assistant'
 
-// Подключаем красивые шрифты от Google
-import { Inter, Playfair_Display } from 'next/font/google'
-
-const inter = Inter({ 
-  subsets: ['latin', 'cyrillic'], 
-  variable: '--font-inter',
-})
-
-const playfair = Playfair_Display({ 
-  subsets: ['latin', 'cyrillic'], 
-  variable: '--font-playfair',
-})
-
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === 'production' ? '/mybook-reader' : '')
 const APP_ROOT = APP_BASE_PATH ? (APP_BASE_PATH.endsWith('/') ? APP_BASE_PATH : `${APP_BASE_PATH}/`) : '/'
 
 export const metadata = {
-  title: 'MyBook Universe',
-  description: 'Творческая вселенная: книги, публикации и аудио.',
+  title: 'My Book Reader',
+  description: 'Личная библиотека и удобная читалка книг.',
   manifest: `${APP_ROOT}manifest.webmanifest`,
-  applicationName: 'MyBook Universe',
+  applicationName: 'My Book Reader',
   appleWebApp: {
     capable: true,
-    title: 'MyBook',
+    title: 'My Book',
     statusBarStyle: 'default' as const,
   },
   icons: {
@@ -41,7 +28,7 @@ export const metadata = {
 }
 
 export const viewport = {
-  themeColor: '#0b0c10', // Изменили цвет на темный
+  themeColor: '#6750a4',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -53,51 +40,15 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="ru" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}`}>
+    <html lang="ru" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try { const saved = localStorage.getItem("my-book-reader-theme"); document.documentElement.classList.toggle("dark", saved !== "light"); } catch { document.documentElement.classList.add("dark"); }` }} />
       </head>
-      {/* Добавили стили фона и текста, чтобы весь сайт стал темным */}
-      <body className="bg-[#0b0c10] text-gray-200 min-h-screen font-sans antialiased selection:bg-amber-500/30">
-        
-        {/* Ваше выезжающее меню слева. Мы добавим поверх него красивую шапку */}
-       {/* <GlobalSiteDrawer /> */}
-        
-        {/* Главная шапка сайта (Стеклянная панель) */}
-        <header className="fixed top-0 w-full z-50 bg-[#0b0c10]/80 backdrop-blur-md border-b border-white/10">
-          <div className="container mx-auto px-4 h-16 flex justify-between items-center">
-            
-            {/* Логотип */}
-            <a href={APP_ROOT} className="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-amber-200 to-amber-500 font-serif">
-              MyBook Universe
-            </a>
-
-            {/* Навигация для ПК */}
-            <nav className="hidden md:flex space-x-6 text-sm text-gray-300">
-              <a href={`${APP_ROOT}?section=library`} className="hover:text-amber-400 transition">Библиотека</a>
-              <a href={`${APP_ROOT}?section=reading`} className="hover:text-amber-400 transition">Читалка</a>
-              <a href={`${APP_ROOT}list_publication/`} className="hover:text-amber-400 transition">Публикации</a>
-              <a href={`${APP_ROOT}blog`} className="hover:text-amber-400 transition">Блог автора</a>
-              <a href={`${APP_ROOT}audiobooks/`} className="hover:text-amber-400 transition">Аудиокниги</a>
-            </nav>
-
-            {/* Вход и Регистрация */}
-            <div className="flex items-center space-x-4">
-              <button className="text-sm hover:text-white transition hidden sm:block">Вход</button>
-              <button className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 text-black text-sm font-semibold shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:scale-105 transition-transform">
-                Регистрация
-              </button>
-            </div>
-
-          </div>
-        </header>
-
+      <body>
+        <GlobalSiteDrawer />
         <PwaRegister />
         <LanguageProvider defaultLanguage="ru">
-          {/* Отступ сверху, чтобы контент не залезал под шапку */}
-          <main className="pt-16">
-            {children}
-          </main>
+          {children}
           <KatiReadingAssistant />
         </LanguageProvider>
       </body>
