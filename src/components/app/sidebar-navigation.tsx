@@ -35,9 +35,15 @@ const groups = [
     title: "АВТОРАМ И ЧИТАТЕЛЯМ",
     items: [
       { id: "publications", label: "Публикации", icon: Newspaper },
-      { id: "editor", label: "Редактор публикаций", icon: PenSquare },
+      { id: "editor", label: "Войти как автор", icon: PenSquare },
       { id: "blog", label: "Блог автора", icon: NotebookPen },
       { id: "audiobooks", label: "Аудиокниги", icon: Headphones },
+    ],
+  },
+  {
+    title: "ПРИЛОЖЕНИЕ",
+    items: [
+      { id: "settings", label: "Настройки", icon: Settings },
     ],
   },
 ];
