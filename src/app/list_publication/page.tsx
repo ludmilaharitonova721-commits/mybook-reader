@@ -28,24 +28,10 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
 const STORAGE_KEY = "my-book-reader-publications-v1";
-const API_URLS = [
-  "https://my-book-reader-api.ludmilaharitonova721.workers.dev",
-  "https://my-book-reader-api.ludmilaharitonova72.workers.dev",
-];
-let activeApiUrl = API_URLS[0];
+const API_URL = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
-  let lastError: unknown;
-  for (const baseUrl of [activeApiUrl, ...API_URLS.filter((url) => url !== activeApiUrl)]) {
-    try {
-      const response = await fetch(baseUrl + path, init);
-      activeApiUrl = baseUrl;
-      return response;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error("Не удалось связаться с сервером публикаций.");
+  return fetch(API_URL + path, init);
 }
 
 const TOKEN_KEY = "my-book-reader-admin-token";
@@ -208,6 +194,31 @@ export default function PublicationsPage() {
       && (!normalized || (item.title + " " + item.excerpt + " " + item.content).toLocaleLowerCase("ru").includes(normalized)));
   }, [viewItems, activeCategory, query]);
   const selected = items.find((item) => item.id === selectedId) ?? serverItems.find((item) => item.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selectedId || selected?.content?.trim()) return;
+    let cancelled = false;
+    apiFetch("/api/publications/" + encodeURIComponent(selectedId))
+      .then((response) => {
+        if (!response.ok) throw new Error("Не удалось загрузить полный текст публикации.");
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled || !data.item) return;
+        setServerItems((previous) => {
+          const exists = previous.some((item) => item.id === data.item.id);
+          return exists
+            ? previous.map((item) => item.id === data.item.id ? data.item : item)
+            : [data.item, ...previous];
+        });
+        setItems((previous) => previous.map((item) => item.id === data.item.id ? data.item : item));
+      })
+      .catch(() => {
+        if (!cancelled) setNotice("Не удалось загрузить полный текст публикации. Попробуйте открыть её ещё раз.");
+      });
+    return () => { cancelled = true; };
+  }, [selectedId, selected?.content]);
+
   const featured = visible[0];
   const otherItems = visible.filter((item) => item.id !== featured?.id);
 
