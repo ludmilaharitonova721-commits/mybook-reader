@@ -2,12 +2,13 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, BarChart3, Check, Eye, FilePenLine, Heart, LogOut, MessageSquare, Plus, Save, Settings, UserRound, X } from "lucide-react";
+import { ArrowLeft, BookOpen, BarChart3, Check, Eye, FilePenLine, LogOut, MessageSquare, Plus, Save, Settings, UserRound, X } from "lucide-react";
 
 const API = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 const TOKEN_KEY = "my-book-reader-author-token";
 type Author = { id: string; displayName: string; email: string; bio: string; avatarUrl: string };
 type Publication = { id: string; title: string; excerpt: string; content: string; category: string; coverUrl: string; author: string; status: "draft" | "pending" | "published"; views: number; createdAt: string; updatedAt: string };
+type AuthorComment = { id: string; body: string; created_at: string; publication_title: string; reader_name: string };
 
 async function request(path: string, init: RequestInit = {}, token = "") {
   const headers = new Headers(init.headers);
@@ -23,7 +24,8 @@ export default function AuthorCabinetPage() {
   const [token, setToken] = useState("");
   const [user, setUser] = useState<Author | null>(null);
   const [items, setItems] = useState<Publication[]>([]);
-  const [stats, setStats] = useState({ total: 0, published: 0, drafts: 0, pending: 0, views: 0 });
+  const [stats, setStats] = useState({ total: 0, published: 0, drafts: 0, pending: 0, views: 0, likes: 0, comments: 0 });
+  const [comments, setComments] = useState<AuthorComment[]>([]);
   const [activeTab, setActiveTab] = useState<"works" | "stats" | "comments" | "settings">("works");
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -42,10 +44,12 @@ export default function AuthorCabinetPage() {
   const [avatarUrl, setAvatarUrl] = useState("");
 
   const refresh = useCallback(async (session: string) => {
-    const [me, publications] = await Promise.all([
+    const [me, publications, feedback] = await Promise.all([
       request("/api/author/me", {}, session),
       request("/api/author/publications", {}, session),
+      request("/api/author/comments", {}, session),
     ]);
+    setComments(feedback.items || []);
     setUser(me.user);
     setProfileName(me.user.displayName);
     setBio(me.user.bio || "");
@@ -164,8 +168,8 @@ export default function AuthorCabinetPage() {
           </aside>
           <section className="min-w-0 rounded-[2rem] border border-white/10 bg-white/5 p-6 sm:p-8">
             {activeTab === "works" && <><div className="mb-6 flex items-center justify-between"><h2 className="text-2xl font-serif text-white">Мои произведения</h2><span className="text-sm text-gray-500">Всего: {items.length}</span></div>{items.length ? <div className="space-y-4">{items.map(item=><article key={item.id} className="flex flex-col justify-between gap-4 rounded-xl border border-white/5 bg-black/20 p-5 sm:flex-row sm:items-center"><div className="min-w-0"><h3 className="font-semibold text-white">{item.title}</h3><p className="mt-1 text-xs text-gray-500">{item.category} · {new Date(item.updatedAt).toLocaleDateString("ru-RU")}</p><span className="mt-2 inline-flex rounded-md bg-white/5 px-2 py-1 text-[10px] uppercase tracking-wider text-amber-300">{item.status === "published" ? "Опубликовано" : item.status === "pending" ? "На одобрении" : "Черновик"}</span></div><div className="flex items-center gap-4 text-sm text-gray-400"><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4 text-amber-400" />{item.views}</span><button onClick={()=>openEdit(item)} title="Редактировать" className="rounded-lg bg-white/5 p-2 hover:text-amber-400"><FilePenLine className="h-4 w-4" /></button><button onClick={()=>deleteWork(item.id)} title="Удалить" className="rounded-lg bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"><X className="h-4 w-4" /></button></div></article>)}</div> : <div className="rounded-xl border border-dashed border-white/10 p-10 text-center text-gray-500">Пока нет произведений. Нажмите «Новая публикация», чтобы начать.</div>}</>}
-            {activeTab === "stats" && <><h2 className="mb-6 text-2xl font-serif text-white">Статистика прочтений</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Произведений",value:stats.total,icon:BookOpen},{label:"Опубликовано",value:stats.published,icon:Check},{label:"Просмотров",value:stats.views,icon:Eye},{label:"Черновиков",value:stats.drafts,icon:FilePenLine}].map(card=><div key={card.label} className="rounded-xl border border-white/5 bg-black/20 p-5 text-center"><card.icon className="mx-auto mb-3 h-7 w-7 text-amber-400" /><p className="text-3xl font-bold text-white">{card.value.toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-gray-500">{card.label}</p></div>)}</div><p className="mt-5 text-sm text-gray-500">На одобрении: {stats.pending}. Показатели загружаются из базы публикаций.</p></>}
-            {activeTab === "comments" && <><h2 className="mb-4 text-2xl font-serif text-white">Отзывы и комментарии</h2><p className="text-sm leading-6 text-gray-400">Читатели могут оставлять отзывы под опубликованными произведениями. Управление комментариями и ответы автора будут доступны здесь после подключения отдельной ленты обсуждений.</p><Link href="/list_publication" className="mt-5 inline-flex items-center gap-2 text-sm text-amber-400 hover:underline"><MessageSquare className="h-4 w-4" /> Перейти к стене публикаций</Link></>}
+            {activeTab === "stats" && <><h2 className="mb-6 text-2xl font-serif text-white">Статистика прочтений</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Произведений",value:stats.total,icon:BookOpen},{label:"Опубликовано",value:stats.published,icon:Check},{label:"Просмотров",value:stats.views,icon:Eye},{label:"Отметок «Нравится»",value:stats.likes,icon:Check},{label:"Комментариев",value:stats.comments,icon:MessageSquare},{label:"Черновиков",value:stats.drafts,icon:FilePenLine}].map(card=><div key={card.label} className="rounded-xl border border-white/5 bg-black/20 p-5 text-center"><card.icon className="mx-auto mb-3 h-7 w-7 text-amber-400" /><p className="text-3xl font-bold text-white">{card.value.toLocaleString("ru-RU")}</p><p className="mt-1 text-sm text-gray-500">{card.label}</p></div>)}</div><p className="mt-5 text-sm text-gray-500">На одобрении: {stats.pending}. Показатели загружаются из базы публикаций.</p></>}
+            {activeTab === "comments" && <><h2 className="mb-5 text-2xl font-serif text-white">Отзывы и комментарии</h2>{comments.length ? <div className="space-y-3">{comments.map(comment=><article key={comment.id} className="rounded-xl border border-white/5 bg-black/20 p-4"><p className="text-sm text-amber-300">{comment.reader_name} · {comment.publication_title}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-300">{comment.body}</p><p className="mt-2 text-xs text-gray-600">{new Date(comment.created_at).toLocaleString("ru-RU")}</p></article>)}</div> : <p className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-gray-500">Пока нет комментариев к вашим опубликованным произведениям.</p>}</>}
             {activeTab === "settings" && <><h2 className="mb-6 text-2xl font-serif text-white">Настройки публичного профиля</h2><div className="max-w-xl space-y-4"><label className="block text-sm text-gray-300">Имя или псевдоним<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={80} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm text-gray-300">Ссылка на аватар (HTTPS)<input value={avatarUrl} onChange={e=>setAvatarUrl(e.target.value)} placeholder="https://…" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><label className="block text-sm text-gray-300">О себе<textarea rows={5} maxLength={2000} value={bio} onChange={e=>setBio(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white" /></label><button disabled={busy} onClick={saveProfile} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-6 py-3 font-bold text-black disabled:opacity-50"><Save className="h-4 w-4" /> Сохранить профиль</button></div></>}
           </section>
         </div>
