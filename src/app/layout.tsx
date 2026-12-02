@@ -76,14 +76,14 @@ export default function RootLayout({
             </nav>
 
             <div className="flex shrink-0 items-center gap-3">
-              <a href={`${APP_ROOT}list_publication/?login=1`} className="hidden text-sm text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-primary)] sm:block">
+              <a href={`${APP_ROOT}list_publication/?editor=1`} className="hidden text-sm text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-primary)] sm:block">
                 Вход
               </a>
               <a
-                href={`${APP_ROOT}list_publication/?register=1`}
+                href={`${APP_ROOT}list_publication/?editor=1`}
                 className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-lg shadow-[var(--color-primary)]/20 transition hover:-translate-y-0.5 hover:brightness-110"
               >
-                Регистрация
+                Кабинет автора
               </a>
             </div>
           </div>
