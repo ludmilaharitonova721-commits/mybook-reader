@@ -349,6 +349,20 @@ export default function PublicationsPage() {
     setSelectedId(item.id);
     window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id));
   };
+  const socialShareUrl = (network: string, item: Publication) => {
+    const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
+    const text = item.title + (item.excerpt ? " — " + item.excerpt : "");
+    const encodedUrl = encodeURIComponent(url);
+    const encodedText = encodeURIComponent(text);
+    if (network === "vk") return "https://vk.com/share.php?url=" + encodedUrl + "&title=" + encodeURIComponent(item.title);
+    if (network === "telegram") return "https://t.me/share/url?url=" + encodedUrl + "&text=" + encodedText;
+    if (network === "whatsapp") return "https://wa.me/?text=" + encodedText + "%20" + encodedUrl;
+    if (network === "x") return "https://twitter.com/intent/tweet?url=" + encodedUrl + "&text=" + encodedText;
+    if (network === "linkedin") return "https://www.linkedin.com/sharing/share-offsite/?url=" + encodedUrl;
+    if (network === "pinterest") return "https://pinterest.com/pin/create/button/?url=" + encodedUrl + "&description=" + encodedText + (item.coverUrl.startsWith("https://") ? "&media=" + encodeURIComponent(item.coverUrl) : "");
+    return url;
+  };
+
   const sharePublication = async (item: Publication) => {
     const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
     try {
@@ -385,6 +399,7 @@ export default function PublicationsPage() {
               <div className="prose prose-invert mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content) }} />
               <div className="mt-10 flex flex-wrap gap-3 border-t border-white/10 pt-6">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><Share2 className="h-4 w-4" /> Поделиться</button>
+                {([{id:"vk",label:"ВК"},{id:"telegram",label:"Telegram"},{id:"whatsapp",label:"WhatsApp"},{id:"x",label:"X"},{id:"linkedin",label:"LinkedIn"},{id:"pinterest",label:"Pinterest"}]).map(network=><a key={network.id} href={socialShareUrl(network.id, selected)} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/10 px-3 py-2 text-xs text-gray-300 transition hover:border-amber-500/40 hover:text-amber-300">{network.label}</a>)}
                 {isAdmin && <><button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><FilePenLine className="h-4 w-4" /> Изменить</button><button onClick={() => void removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400"><Trash2 className="h-4 w-4" /> Удалить</button></>}
               </div>
               <PublicationFeedback publicationId={selected.id} />
