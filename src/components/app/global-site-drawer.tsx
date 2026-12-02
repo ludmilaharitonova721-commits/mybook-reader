@@ -55,8 +55,8 @@ export default function GlobalSiteDrawer() {
           />
           <aside id="my-book-reader-site-drawer" aria-label="Меню My Book Reader" className="absolute inset-y-0 left-0 z-10 flex w-[min(86vw,340px)] flex-col overflow-y-auto border-r bg-sidebar px-4 pb-6 pt-20 text-sidebar-foreground shadow-2xl">
             <div className="drawer-brand mb-4 border-b pb-4">
-              <div className="text-lg font-bold tracking-wide">MY BOOK READER</div>
-              <p className="drawer-caption mt-1 text-xs text-muted-foreground">Все разделы сайта в одном меню</p>
+              <div className="text-lg font-bold tracking-wide">MYBOOK UNIVERSE</div>
+              <p className="drawer-caption mt-1 text-xs text-muted-foreground">Библиотека, чтение и публикации</p>
             </div>
 
             <a href={href("/list_publication/?editor=1")} onClick={() => setOpen(false)} className="mb-4 flex min-h-12 items-center gap-3 rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground shadow-md transition hover:brightness-105">
@@ -75,7 +75,7 @@ export default function GlobalSiteDrawer() {
             </nav>
 
             <div className="drawer-brand mt-auto border-t pt-4 text-xs text-muted-foreground">
-              My Book Reader · Lina1209 Mirror Studio
+              MyBook Universe · Lina1209 Mirror Studio
             </div>
           </aside>
         </div>
