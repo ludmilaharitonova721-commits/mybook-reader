@@ -1,4 +1,10 @@
-const ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
+const DEFAULT_ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
+
+function allowedOrigins(env) {
+  const configured = String(env.ALLOWED_ORIGINS || "")
+    .split(",").map((value) => value.trim()).filter(Boolean);
+  return new Set(configured.length ? configured : [DEFAULT_ALLOWED_ORIGIN]);
+}
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -8,11 +14,11 @@ const json = (data, status = 200, headers = {}) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
   });
 
-function corsHeaders(request) {
+function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  if (origin !== ALLOWED_ORIGIN) return {};
+  if (!origin || !allowedOrigins(env).has(origin)) return {};
   return {
-    "access-control-allow-origin": ALLOWED_ORIGIN,
+    "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "Content-Type, Authorization",
     "access-control-max-age": "86400",
@@ -114,13 +120,14 @@ async function requireAdmin(request, env) {
 
 export default {
   async fetch(request, env) {
-    const cors = corsHeaders(request);
     const origin = request.headers.get("Origin");
+    const originAllowed = !origin || allowedOrigins(env).has(origin);
+    const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") {
-      if (origin !== ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+      if (!origin || !originAllowed) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: cors });
     }
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (origin && !originAllowed) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
 
