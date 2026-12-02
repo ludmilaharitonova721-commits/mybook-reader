@@ -97,7 +97,10 @@ export default function AuthorCabinetPage() {
     setEditing(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Статьи"); setCoverUrl(""); setEditorOpen(true);
   };
   const openEdit = (item: Publication) => {
-    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(item.content); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
+    const container = document.createElement("div");
+    container.innerHTML = item.content;
+    const plainText = container.innerText || container.textContent || "";
+    setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(plainText); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
   };
   const saveWork = async (status: "draft" | "pending") => {
     if (!title.trim() || !content.replace(/<[^>]*>/g, "").trim()) { setNotice("Заполните название и текст произведения."); return; }
