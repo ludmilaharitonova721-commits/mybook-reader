@@ -51,7 +51,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
 }
 
 const TOKEN_KEY = "my-book-reader-admin-token";
-const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
+const categories = ["Все материалы", "Статьи", "Стихи", "Научные труды", "Исследования", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
 
 const starterPublications: Publication[] = [
   {
