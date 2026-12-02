@@ -90,6 +90,7 @@ New API routes:
 
 - `POST /api/auth/register` — create an author account (name, email, password of at least 10 characters).
 - `POST /api/auth/author-login` — sign in to an author account.
+- `GET /api/community/stats` — live community counters (days since the first registered author, active authors, published works, total views).
 - `GET /api/authors` and `GET /api/authors/:id` — public author directory and profile with published works.
 - `GET /api/author/me`, `PATCH /api/author/me` — private profile and real statistics.
 - `GET /api/author/publications`, `POST /api/author/publications`, `PATCH /api/author/publications/:id`, `DELETE /api/author/publications/:id` — own works only.
