@@ -1,4 +1,5 @@
 name: Deploy Next.js to GitHub Pages
+# Ensure merged main updates trigger a fresh Pages deployment.
 
 on:
   push:
