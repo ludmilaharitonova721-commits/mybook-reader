@@ -171,8 +171,12 @@ export async function handleAuthorApi(request, env, cors) {
     if (!requireSession()) return json({ error: "Требуется вход автора." }, 401, cors);
     const row = await env.DB.prepare("SELECT id,email,display_name,bio,avatar_url,created_at FROM authors WHERE id=? AND status='active'").bind(session.authorId).first();
     if (!row) return json({ error: "Аккаунт автора не найден." }, 404, cors);
-    const stats = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='published' AND published=1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END) AS drafts, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(views),0) AS views FROM publications WHERE author_id=?").bind(session.authorId).first();
-    return json({ user: profileFromRow(row), stats: { total: Number(stats?.total || 0), published: Number(stats?.published || 0), drafts: Number(stats?.drafts || 0), pending: Number(stats?.pending || 0), views: Number(stats?.views || 0) } }, 200, cors);
+    const [stats, likes, comments] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='published' AND published=1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END) AS drafts, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(views),0) AS views FROM publications WHERE author_id=?").bind(session.authorId).first(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM publication_likes l JOIN publications p ON p.id=l.publication_id WHERE p.author_id=?").bind(session.authorId).first(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM publication_comments c JOIN publications p ON p.id=c.publication_id WHERE p.author_id=? AND c.status='visible'").bind(session.authorId).first(),
+    ]);
+    return json({ user: profileFromRow(row), stats: { total: Number(stats?.total || 0), published: Number(stats?.published || 0), drafts: Number(stats?.drafts || 0), pending: Number(stats?.pending || 0), views: Number(stats?.views || 0), likes: Number(likes?.total || 0), comments: Number(comments?.total || 0) } }, 200, cors);
   }
 
   if (method === "PATCH" && path === "/api/author/me") {
