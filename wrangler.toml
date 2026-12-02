@@ -1,7 +1,6 @@
 name = "my-book-reader-api"
 main = "cloudflare/worker.js"
 compatibility_date = "2026-11-28"
-migrations_dir = "cloudflare/migrations"
 workers_dev = true
 
 [[d1_databases]]
