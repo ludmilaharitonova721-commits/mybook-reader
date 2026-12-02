@@ -78,3 +78,25 @@ The repository now includes `wrangler.toml` and a manual workflow at `.github/wo
 3. Open Actions → “Deploy Publications API Worker” → Run workflow. The workflow checks out `feature/server-publications-api` and deploys the Worker using the D1 binding in `wrangler.toml`.
 
 The workflow is manual only; commits and pull requests do not deploy automatically. Keep `ADMIN_PASSWORD` and `SESSION_SECRET` configured as Worker secrets in Cloudflare; they are not stored in GitHub. After a successful run, verify `https://my-book-reader-api.ludmilaharitonova721.workers.dev/health` returns JSON with `ok: true`.
+
+
+## 7. Multi-author publishing (new additive stage)
+
+The multi-author implementation lives in `author-api.js`, imported by the existing `cloudflare/worker.js`. It keeps the existing owner login based on `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET`; it does not replace the current Worker or reuse the separate `cloudflare/publications-api` service.
+
+Before deploying this version, back up the D1 database and apply `migrations/0003_author_accounts.sql` **once** in the existing `my-book-reader-publications` database. This migration adds author accounts, publication ownership, likes, and comments. It does not delete or rewrite existing publication rows. Existing publications remain public as before, but are not automatically assigned to a new author profile.
+
+New API routes:
+
+- `POST /api/auth/register` — create an author account (name, email, password of at least 10 characters).
+- `POST /api/auth/author-login` — sign in to an author account.
+- `GET /api/authors` and `GET /api/authors/:id` — public author directory and profile with published works.
+- `GET /api/author/me`, `PATCH /api/author/me` — private profile and real statistics.
+- `GET /api/author/publications`, `POST /api/author/publications`, `PATCH /api/author/publications/:id`, `DELETE /api/author/publications/:id` — own works only.
+- `GET /api/author/comments` — comments on the signed-in author's works.
+- `GET /api/publications/:id/feedback`, `POST /api/publications/:id/like`, `POST /api/publications/:id/comments` — reader feedback. Reactions and comments require an author account.
+- `GET /api/admin/comments`, `PATCH /api/admin/comments/:id` — owner moderation of visible/hidden comments.
+
+Author passwords are stored as salted PBKDF2-SHA-256 hashes; the browser receives only a short-lived signed token. Registration is limited by IP. Author-created works default to draft or pending approval; only the owner can approve them through the existing owner publication controls. The author profile is public; email and password data are not exposed.
+
+The new routes are source code only until the additive D1 migration is applied and the existing Worker is redeployed. Do not deploy this branch before the database backup and one-time migration. No production deployment or migration is performed by this PR.
