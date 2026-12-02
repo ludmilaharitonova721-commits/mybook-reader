@@ -23,13 +23,15 @@ type CatalogBook = StoredBook & {
   isRemote?: boolean;
 };
 
+type AuthorProfile = { slug: string; displayName: string; bio: string; interests: string; avatarUrl: string; quote: string; links: Array<{ label: string; url: string }> };
+
 interface CatalogBrowserProps {
   mode: CatalogMode;
   fallbackBooks: CatalogBook[];
   onReadBook: (id: string) => void;
 }
 
-const API_URL = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
+const API_URL = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 const TOKEN_KEY = "my-book-reader-admin-token";
 const ALPHABET = Array.from("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ");
 const formatNumber = (value: number) => new Intl.NumberFormat("ru-RU").format(value);
@@ -45,6 +47,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
   const [genre, setGenre] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
+  const [authorProfile, setAuthorProfile] = useState<AuthorProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [password, setPassword] = useState("");
@@ -112,6 +115,26 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
       objectUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [fallbackBooks]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedAuthor) {
+      setAuthorProfile(null);
+      return;
+    }
+    void fetch(API_URL + "/api/authors")
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return await response.json() as { items?: AuthorProfile[] };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const profile = (data?.items ?? []).find((item) => item.displayName.trim().toLocaleLowerCase("ru") === selectedAuthor.trim().toLocaleLowerCase("ru"));
+        setAuthorProfile(profile ?? null);
+      })
+      .catch(() => { if (!cancelled) setAuthorProfile(null); });
+    return () => { cancelled = true; };
+  }, [selectedAuthor]);
 
   const genres = useMemo(() => [...new Set(books.flatMap((book) => (book.genre || "Без жанра").split(/[,;]+/).map((item) => item.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "ru")), [books]);
   const matchingBooks = useMemo(() => books.filter((book) => {
@@ -273,13 +296,13 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
           <section className="relative overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#111020] via-[#211b3b] to-[#101a30] p-6 shadow-[0_18px_55px_-25px_rgba(130,100,255,0.55)] sm:p-9">
             <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-violet-200/10" />
             <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-violet-100"><UserRound className="h-10 w-10" /></div>
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-violet-100">{authorProfile?.avatarUrl ? <img src={authorProfile.avatarUrl} alt={"Портрет " + selectedAuthor} className="h-full w-full object-cover" /> : <UserRound className="h-10 w-10" />}</div>
               <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-200/70">MyBook Universe · Авторская страница</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">{selectedAuthor}</h1><p className="mt-2 text-sm text-violet-100/70">{authorBooks.length} {authorBooks.length === 1 ? "произведение" : "произведений"} в каталоге</p></div>
             </div>
           </section>
           <section className="mt-6 rounded-2xl border border-violet-300/15 bg-[#111020]/80 p-5 sm:p-7">
             <h2 className="text-lg font-semibold text-white">Об авторе</h2>
-            <p className="mt-2 text-sm leading-7 text-white/65">Биография и творческий путь пока не добавлены. Здесь появятся рассказ автора о себе, литературные интересы и личное обращение к читателям.</p>
+            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-white/65">{authorProfile?.bio || "Биография и творческий путь пока не добавлены. Здесь появятся рассказ автора о себе, литературные интересы и личное обращение к читателям."}</p>{authorProfile?.interests && <p className="mt-3 text-sm text-violet-200/75"><span className="font-semibold text-violet-100">Интересы:</span> {authorProfile.interests}</p>}{authorProfile?.quote && <blockquote className="mt-4 border-l-2 border-violet-300/50 pl-4 font-serif italic text-violet-100/80">«{authorProfile.quote}»</blockquote>}
           </section>
           <section className="mt-6">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 className="font-serif text-2xl font-semibold text-white">Произведения автора</h2><p className="mt-1 text-sm text-white/55">Выберите книгу, чтобы открыть её карточку и перейти к чтению.</p></div><span className="text-xs text-violet-200/70">{authorBooks.length} книг</span></div>
