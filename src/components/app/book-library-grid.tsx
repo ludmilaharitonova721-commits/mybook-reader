@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, ImageIcon, Plus, ArrowUpRight } from "lucide-react";
+import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, Plus, ArrowUpRight } from "lucide-react";
 
 interface Book {
   id: string;
@@ -105,7 +105,7 @@ export const BookGrid: React.FC<BookGridProps> = ({
       {shown.length ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map(book => {
-            const description = bookDescriptions[book.title] || `${book.genre || "Книга из вашей коллекции"}. Откройте книгу, чтобы продолжить чтение и познакомиться с её содержанием.`;
+            const description = bookDescriptions[book.title];
             const progress = Math.min(100, Math.max(0, book.progress || 0));
             return (
               <article
@@ -117,25 +117,26 @@ export const BookGrid: React.FC<BookGridProps> = ({
                 aria-label={`Открыть книгу: ${book.title}`}
                 className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-secondary via-muted to-primary/10">
+                <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br from-[#24203b] via-[#33274f] to-[#6b58a5]">
                   {book.coverUrl && !imageErrors[book.id] ? (
                     <img
                       src={book.coverUrl}
-                      alt={`Иллюстрация к книге ${book.title}`}
+                      alt={`Обложка книги ${book.title}`}
                       loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                      className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]"
                       onError={() => setImageErrors(previous => ({ ...previous, [book.id]: true }))}
                     />
                   ) : (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                      <ImageIcon className="h-10 w-10 opacity-60" />
-                      <span className="text-xs">Обложка не добавлена</span>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden text-white">
+                      <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full border border-white/15" />
+                      <div className="absolute -bottom-16 -left-12 h-52 w-52 rounded-full border border-white/15" />
+                      <BookOpen className="relative h-12 w-12 text-white/75" strokeWidth={1.2} />
+                      <span className="relative mt-4 font-serif text-5xl font-semibold">{(book.title || "К").trim().charAt(0).toLocaleUpperCase()}</span>
+                      <span className="relative mt-2 text-[9px] font-semibold tracking-[0.28em] text-white/55">MYBOOK UNIVERSE</span>
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/10 to-transparent" />
-                  <div className="absolute bottom-3 left-4 right-4">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/75">{book.genre || "Книга"}</span>
-                    <p className="mt-1 line-clamp-2 font-serif text-xl font-semibold leading-tight text-white drop-shadow sm:text-2xl">{book.title || "Без названия"}</p>
+                  <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
+                    <span className="max-w-[75%] rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[10px] font-semibold text-white/90 backdrop-blur">{book.genre || "Книга"}</span>
                   </div>
                   <button
                     type="button"
@@ -149,8 +150,9 @@ export const BookGrid: React.FC<BookGridProps> = ({
                 </div>
 
                 <div className="flex flex-1 flex-col p-5">
-                  <p className="text-sm font-semibold text-foreground">{book.author || "Автор не указан"}</p>
-                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                  <h3 className="line-clamp-2 font-serif text-xl font-semibold leading-snug text-foreground">{book.title || "Без названия"}</h3>
+                  <p className="mt-2 text-sm font-medium text-primary">{book.author || "Автор не указан"}</p>
+                  {description && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{description}</p>}
                   <div className="mt-auto pt-5">
                     <div className="mb-3 flex items-center justify-between gap-3 text-xs">
                       <span className="text-muted-foreground">{progress === 100 ? "Книга прочитана" : progress > 0 ? "Ваш прогресс" : "Ещё не начата"}</span>
