@@ -405,8 +405,8 @@ export default {
         if (Number(recent?.total || 0) >= 3) return json({ error: "SUBMISSION_RATE_LIMIT" }, 429, cors);
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
-        await env.DB.prepare("INSERT INTO creator_submissions (id,type,display_name,email,contact,bio,interests,work_title,sample_url,message,rights_confirmed,voice_sample_consent,privacy_consent,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)")
-          .bind(id,type,displayName,email,contact,bio,interests,workTitle,sampleUrl,message,body?.rightsConfirmed === true ? 1 : 0,body?.voiceSampleConsent === true ? 1 : 0,1,now).run();
+        await env.DB.prepare("INSERT INTO creator_submissions (id,type,display_name,email,contact,bio,interests,work_title,sample_url,message,rights_confirmed,profile_publication_consent,voice_sample_consent,privacy_consent,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?)")
+          .bind(id,type,displayName,email,contact,bio,interests,workTitle,sampleUrl,message,body?.rightsConfirmed === true ? 1 : 0,body?.profilePublicationConsent === true ? 1 : 0,body?.voiceSampleConsent === true ? 1 : 0,1,now).run();
         await env.DB.prepare("INSERT INTO creator_submission_attempts (ip,attempted_at) VALUES (?,datetime('now'))").bind(ip).run();
         return json({ ok: true, id, status: "pending", message: "Заявка отправлена на рассмотрение." }, 201, cors);
       }
@@ -428,7 +428,7 @@ export default {
       if (path === "/api/admin/creator-submissions" && request.method === "GET") {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
         const rows = await env.DB.prepare("SELECT * FROM creator_submissions ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 300").all();
-        return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, displayName: row.display_name, email: row.email, contact: row.contact, bio: row.bio, interests: row.interests, workTitle: row.work_title, sampleUrl: row.sample_url, message: row.message, rightsConfirmed: Boolean(row.rights_confirmed), voiceSampleConsent: Boolean(row.voice_sample_consent), status: row.status, adminNote: row.admin_note, createdAt: row.created_at, reviewedAt: row.reviewed_at })) }, 200, cors);
+        return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, displayName: row.display_name, email: row.email, contact: row.contact, bio: row.bio, interests: row.interests, workTitle: row.work_title, sampleUrl: row.sample_url, message: row.message, rightsConfirmed: Boolean(row.rights_confirmed), profilePublicationConsent: Boolean(row.profile_publication_consent), voiceSampleConsent: Boolean(row.voice_sample_consent), status: row.status, adminNote: row.admin_note, createdAt: row.created_at, reviewedAt: row.reviewed_at })) }, 200, cors);
       }
 
       const creatorSubmissionMatch = path.match(/^\\/api\\/admin\\/creator-submissions\\/([A-Za-z0-9_-]{1,100})$/);
