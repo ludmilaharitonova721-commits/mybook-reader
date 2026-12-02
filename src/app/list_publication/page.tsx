@@ -201,7 +201,7 @@ export default function PublicationsPage() {
     editorRef.current.innerHTML = value.includes("<") ? sanitizeArticle(value) : value ? "<p>" + value.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>" : "";
   }, [editorOpen, editingId, items, serverItems]);
 
-  const published = useMemo(() => apiAvailable ? serverItems : items.filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
+  const published = useMemo(() => (apiAvailable ? serverItems : items).filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
   const allAdminItems = useMemo(() => [...serverItems, ...items.filter((item) => !serverItems.some((remote) => remote.id === item.id))], [serverItems, items]);
   const viewItems = useMemo(() => isAdmin
     ? (activeView === "pending" ? allAdminItems.filter((item) => item.status === "pending")
