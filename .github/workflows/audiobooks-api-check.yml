@@ -36,5 +36,6 @@ jobs:
           db = sqlite3.connect(":memory:")
           db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0003_shared_library.sql").read_text())
-          print("Audiobook and shared library migration SQL is valid.")
+          db.executescript(Path("cloudflare/migrations/0004_creator_portal.sql").read_text())
+          print("Audiobook, shared library, and creator portal migration SQL is valid.")
           PY
