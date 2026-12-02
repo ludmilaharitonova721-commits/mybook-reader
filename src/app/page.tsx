@@ -10,8 +10,6 @@ import PdfReader from "@/components/app/pdf-reader";
 import { AdvancedBookSearch } from "@/components/app/search-interface";
 import { BookCollectionManager } from "@/components/app/collections-manager";
 import { BookAddDialog } from "@/components/app/book-add-dialog";
-import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
-import SiteNavigation from "@/components/app/site-navigation";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
@@ -822,13 +820,12 @@ export default function HomePage() {
     return (
       <main className="min-w-0 flex-1 overflow-y-auto bg-background pb-24 text-foreground md:pb-10">
         <section className="border-b border-border/70 bg-card/55 px-4 pb-5 pt-5 backdrop-blur-sm">
-          <div className="mx-auto max-w-7xl pl-12 sm:pl-14">
+          <div className="mx-auto max-w-7xl pt-16 sm:pt-0">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">MYBOOK UNIVERSE</p>
             <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Книги, к которым хочется возвращаться</h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Личная библиотека, удобная читалка и пространство для публикаций.</p>
           </div>
         </section>
-        <SiteNavigation active={activeSection === "reading" ? "reader" : "library"} />
         <div className="sticky top-0 z-40 border-b border-border/70 bg-background/90 py-4 backdrop-blur-md md:top-0">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row">
             <div className="flex w-full items-center gap-3 md:w-auto">
@@ -869,23 +866,17 @@ export default function HomePage() {
       <div className="flex h-[100dvh] overflow-hidden">
         {!currentBook && (
           <div className="hidden h-full shrink-0 md:block">
-            <SidebarNavigation
-              activeSection={activeSection}
-              onSectionChange={changeSection}
-              isDarkMode={isDarkMode}
-              onThemeToggle={handleThemeToggle}
-              onBookAdd={() => setIsBookAddDialogOpen(true)}
-            />
+            <SidebarNavigation activeSection={activeSection} onSectionChange={changeSection} />
           </div>
         )}
 
         {!currentBook && (
-          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-xl md:hidden">
+          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/95 pl-16 pr-4 backdrop-blur-xl md:hidden">
             <div className="flex items-center gap-2 font-semibold">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                 <BookOpen className="h-4 w-4" />
               </span>
-              My Book
+              <span className="leading-tight">MYBOOK UNIVERSE<small className="block text-[10px] font-normal text-muted-foreground">Библиотека и чтение</small></span>
             </div>
             <button onClick={handleThemeToggle} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground" aria-label={isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"} type="button">
               {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -898,7 +889,6 @@ export default function HomePage() {
 
         {renderContent()}
 
-        {!currentBook && <MobileBottomNavigation activeSection={activeSection} onSectionChange={changeSection} />}
       </div>
 
       <BookAddDialog
