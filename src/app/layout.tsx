@@ -8,13 +8,13 @@ import KatiReadingAssistant from '@/components/app/kati-reading-assistant'
 // Подключаем красивые шрифты от Google
 import { Inter, Playfair_Display } from 'next/font/google'
 
-const inter = Inter({ 
-  subsets: ['latin', 'cyrillic'], 
+const inter = Inter({
+  subsets: ['latin', 'cyrillic'],
   variable: '--font-inter',
 })
 
-const playfair = Playfair_Display({ 
-  subsets: ['latin', 'cyrillic'], 
+const playfair = Playfair_Display({
+  subsets: ['latin', 'cyrillic'],
   variable: '--font-playfair',
 })
 
@@ -41,7 +41,7 @@ export const metadata = {
 }
 
 export const viewport = {
-  themeColor: '#0b0c10', // Изменили цвет на темный
+  themeColor: '#100f1b',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -57,45 +57,41 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try { const saved = localStorage.getItem("my-book-reader-theme"); document.documentElement.classList.toggle("dark", saved !== "light"); } catch { document.documentElement.classList.add("dark"); }` }} />
       </head>
-      {/* Добавили стили фона и текста, чтобы весь сайт стал темным */}
-      <body className="bg-[#0b0c10] text-gray-200 min-h-screen font-sans antialiased selection:bg-amber-500/30">
-        
-        {/* Ваше выезжающее меню слева. Мы добавим поверх него красивую шапку */}
-       {/* <GlobalSiteDrawer /> */}
-        
-        {/* Главная шапка сайта (Стеклянная панель) */}
-        <header className="fixed top-0 w-full z-50 bg-[#0b0c10]/80 backdrop-blur-md border-b border-white/10">
-          <div className="container mx-auto px-4 h-16 flex justify-between items-center">
-            
-            {/* Логотип */}
-            <a href={APP_ROOT} className="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-amber-200 to-amber-500 font-serif">
+      <body className="min-h-screen font-sans antialiased selection:bg-[var(--color-primary)]/30">
+        <header className="fixed top-0 z-50 w-full border-b border-[var(--color-border)] bg-[var(--color-background)]/85 text-[var(--color-foreground)] shadow-sm backdrop-blur-xl">
+          <div className="container mx-auto flex h-16 items-center justify-between gap-4 px-4">
+            <a
+              href={APP_ROOT}
+              className="shrink-0 bg-gradient-to-r from-[var(--color-primary)] to-[#65a9e8] bg-clip-text font-serif text-xl font-bold text-transparent md:text-2xl"
+            >
               MyBook Universe
             </a>
 
-            {/* Навигация для ПК */}
-            <nav className="hidden md:flex space-x-6 text-sm text-gray-300">
-              <a href={`${APP_ROOT}?section=library`} className="hover:text-amber-400 transition">Библиотека</a>
-              <a href={`${APP_ROOT}?section=reading`} className="hover:text-amber-400 transition">Читалка</a>
-              <a href={`${APP_ROOT}list_publication/`} className="hover:text-amber-400 transition">Публикации</a>
-              <a href={`${APP_ROOT}blog`} className="hover:text-amber-400 transition">Блог автора</a>
-              <a href={`${APP_ROOT}audiobooks/`} className="hover:text-amber-400 transition">Аудиокниги</a>
+            <nav aria-label="Основная навигация" className="hidden items-center gap-5 text-sm text-[var(--color-muted-foreground)] lg:flex">
+              <a href={`${APP_ROOT}?section=library`} className="transition-colors hover:text-[var(--color-primary)]">Библиотека</a>
+              <a href={`${APP_ROOT}?section=reading`} className="transition-colors hover:text-[var(--color-primary)]">Читалка</a>
+              <a href={`${APP_ROOT}list_publication/`} className="transition-colors hover:text-[var(--color-primary)]">Публикации</a>
+              <a href={`${APP_ROOT}blog`} className="transition-colors hover:text-[var(--color-primary)]">Блог автора</a>
+              <a href={`${APP_ROOT}audiobooks/`} className="transition-colors hover:text-[var(--color-primary)]">Аудиокниги</a>
             </nav>
 
-            {/* Вход и Регистрация */}
-            <div className="flex items-center space-x-4">
-              <button className="text-sm hover:text-white transition hidden sm:block">Вход</button>
-              <button className="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 text-black text-sm font-semibold shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:scale-105 transition-transform">
+            <div className="flex shrink-0 items-center gap-3">
+              <a href={`${APP_ROOT}list_publication/?login=1`} className="hidden text-sm text-[var(--color-muted-foreground)] transition-colors hover:text-[var(--color-primary)] sm:block">
+                Вход
+              </a>
+              <a
+                href={`${APP_ROOT}list_publication/?register=1`}
+                className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-lg shadow-[var(--color-primary)]/20 transition hover:-translate-y-0.5 hover:brightness-110"
+              >
                 Регистрация
-              </button>
+              </a>
             </div>
-
           </div>
         </header>
 
         <PwaRegister />
         <LanguageProvider defaultLanguage="ru">
-          {/* Отступ сверху, чтобы контент не залезал под шапку */}
-          <main className="pt-16">
+          <main className="min-h-screen pt-16">
             {children}
           </main>
           <KatiReadingAssistant />
