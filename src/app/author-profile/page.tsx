@@ -14,7 +14,9 @@ export default function PublicAuthorPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
-    setAuthorId(new URLSearchParams(window.location.search).get("id") || "");
+    const id = new URLSearchParams(window.location.search).get("id") || "";
+    if (!id) { setError("Не указан профиль автора."); setLoading(false); return; }
+    setAuthorId(id);
   }, []);
   useEffect(() => {
     if (!authorId) return;
