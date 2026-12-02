@@ -103,7 +103,7 @@ export default function AuthorCabinetPage() {
     setEditing(item.id); setTitle(item.title); setExcerpt(item.excerpt); setContent(plainText); setCategory(item.category); setCoverUrl(item.coverUrl || ""); setEditorOpen(true);
   };
   const saveWork = async (status: "draft" | "pending") => {
-    if (!title.trim() || !content.replace(/<[^>]*>/g, "").trim()) { setNotice("Заполните название и текст произведения."); return; }
+    if (!title.trim() || !content.trim()) { setNotice("Заполните название и текст произведения."); return; }
     setBusy(true);
     try {
       const articleHtml = content.trim().split(/\n{2,}/).map(paragraph => "<p>" + paragraph.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</p>").join("");
