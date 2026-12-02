@@ -822,7 +822,7 @@ export default function HomePage() {
         <section className="relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-5 backdrop-blur-sm md:pb-10 md:pt-8">
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
-          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 pt-16 sm:pt-0 lg:flex-row lg:items-center">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.2em] text-primary">
                 <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_12px_var(--color-primary)]" />
