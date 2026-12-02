@@ -10,13 +10,17 @@ const destinations = {
   library: APP_BASE_PATH + "/",
   reader: APP_BASE_PATH + "/?section=reading",
   publications: APP_BASE_PATH + "/list_publication/",
+  authors: APP_BASE_PATH + "/authors/",
+  authorCabinet: APP_BASE_PATH + "/author/",
   audiobooks: APP_BASE_PATH + "/audiobooks/",
 };
 
 function answerFor(question: string): Omit<Message, "id" | "from"> {
   const q = question.toLocaleLowerCase("ru-RU");
   if (/аудио|слуш|озвуч|аудиокниг/.test(q)) return { text: "Аудиоистории и аудиокниги находятся в отдельном разделе. Загляни туда — там можно выбрать, что послушать.", href: destinations.audiobooks, linkLabel: "Открыть аудиокниги" };
-  if (/автор|опубликов|публикац|написать|разместить/.test(q)) return { text: "В разделе публикаций собраны материалы и авторские истории. Для создания публикации открой редактор публикаций.", href: destinations.publications, linkLabel: "Перейти к публикациям" };
+  if (/кабинет автора|регистрац|войти|аккаунт|стать автором|мой кабинет/.test(q)) return { text: "Чтобы стать автором, зарегистрируйся или войди в личный кабинет. Там можно оформить свою страницу, писать произведения и следить за статистикой.", href: destinations.authorCabinet, linkLabel: "Открыть кабинет автора" };
+  if (/автор|опубликов|публикац|написать|разместить/.test(q)) return { text: "На общей стене собраны публикации всех авторов. Можно открыть произведение, познакомиться с автором, поставить отметку «Нравится» и оставить комментарий. Для своих текстов войди в кабинет автора.", href: destinations.publications, linkLabel: "Открыть стену публикаций" };
+  if (/список авторов|каталог авторов|найти автора/.test(q)) return { text: "В каталоге авторов можно познакомиться с их личными страницами и опубликованными произведениями.", href: destinations.authors, linkLabel: "Открыть каталог авторов" };
   if (/читать|читалк|открыть книгу|страниц/.test(q)) return { text: "Для чтения открой библиотеку и выбери книгу. Если хочешь сразу перейти к режиму чтения, воспользуйся этой ссылкой.", href: destinations.reader, linkLabel: "Открыть читалку" };
   if (/найти|поиск|каталог|библиотек|книг/.test(q)) return { text: "Начни с библиотеки: там можно просматривать книги и искать нужную историю.", href: destinations.library, linkLabel: "Открыть библиотеку" };
   if (/привет|здравств|добрый|доброе/.test(q)) return { text: "Привет-привет! 💜 Я Кати, твоя помощница. Могу подсказать, где искать книги, как читать, слушать и находить публикации." };
@@ -24,7 +28,7 @@ function answerFor(question: string): Omit<Message, "id" | "from"> {
   return { text: "Я пока не уверена, что правильно поняла вопрос. Попробуй спросить меня о библиотеке, чтении, аудиокнигах или публикациях — и я покажу нужный раздел. 💜" };
 }
 
-const quickQuestions = ["Где найти книги?", "Как слушать аудиокниги?", "Как опубликовать историю?"];
+const quickQuestions = ["Где найти книги?", "Как слушать аудиокниги?", "Как стать автором?", "Где каталог авторов?"];
 
 export default function KatiReadingAssistant() {
   const [open, setOpen] = useState(false);

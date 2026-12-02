@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Clock3, Eye, EyeOff, FilePenLine, Plus, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import SiteNavigation from "@/components/app/site-navigation";
+import PublicationFeedback from "@/components/app/publication-feedback";
+
+type CommunityStats = { daysTogether: number; authors: number; works: number; views: number };
 
 type Publication = {
   id: string;
@@ -13,6 +16,7 @@ type Publication = {
   category: string;
   coverUrl: string;
   author: string;
+  authorId?: string | null;
   createdAt: string;
   updatedAt: string;
   published: boolean;
@@ -28,10 +32,7 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
 const STORAGE_KEY = "my-book-reader-publications-v1";
-const API_URLS = [
-  "https://my-book-reader-api.ludmilaharitonova721.workers.dev",
-  "https://my-book-reader-api.ludmilaharitonova72.workers.dev",
-];
+const API_URLS = ["https://my-book-reader-api.ludmilaharitonova721.workers.dev"];
 let activeApiUrl = API_URLS[0];
 
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
@@ -49,7 +50,7 @@ async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
 }
 
 const TOKEN_KEY = "my-book-reader-admin-token";
-const categories = ["Все материалы", "Статьи", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
+const categories = ["Все материалы", "Статьи", "Стихи", "Научные труды", "Исследования", "Заметки", "Обзоры", "Подборки", "Литература", "Другое", "Руны", "Истории"];
 
 const starterPublications: Publication[] = [
   {
@@ -128,6 +129,7 @@ export default function PublicationsPage() {
   const [items, setItems] = useState<Publication[]>(starterPublications);
   const [serverItems, setServerItems] = useState<Publication[]>([]);
   const [apiAvailable, setApiAvailable] = useState(false);
+  const [communityStats, setCommunityStats] = useState<CommunityStats>({ daysTogether: 0, authors: 0, works: 0, views: 0 });
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState("mila997@yandex.ru");
@@ -153,6 +155,7 @@ export default function PublicationsPage() {
   const [notice, setNotice] = useState("");
   const coverInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const viewedIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
     try {
@@ -174,6 +177,11 @@ export default function PublicationsPage() {
       .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); })
       .catch(() => setApiAvailable(false));
 
+    apiFetch("/api/community/stats")
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data) => setCommunityStats({ daysTogether: Number(data.daysTogether || 0), authors: Number(data.authors || 0), works: Number(data.works || 0), views: Number(data.views || 0) }))
+      .catch(() => undefined);
+
     const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
     if (savedToken) apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
@@ -194,7 +202,18 @@ export default function PublicationsPage() {
     editorRef.current.innerHTML = value.includes("<") ? sanitizeArticle(value) : value ? "<p>" + value.replace(/</g, "&lt;").replace(/>/g, "&gt;").split("\n\n").join("</p><p>") + "</p>" : "";
   }, [editorOpen, editingId, items, serverItems]);
 
-  const published = useMemo(() => apiAvailable ? serverItems : items.filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
+  useEffect(() => {
+    if (!selectedId || !apiAvailable) return;
+    const current = serverItems.find((item) => item.id === selectedId);
+    if (!current || !(current.status === "published" || current.published) || viewedIdsRef.current.has(selectedId)) return;
+    viewedIdsRef.current.add(selectedId);
+    apiFetch("/api/publications/" + encodeURIComponent(selectedId))
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((data) => { if (data.item) setServerItems((previous) => previous.map((item) => item.id === selectedId ? data.item : item)); })
+      .catch(() => viewedIdsRef.current.delete(selectedId));
+  }, [selectedId, apiAvailable, serverItems]);
+
+  const published = useMemo(() => (apiAvailable ? serverItems : items).filter((item) => item.status === "published" || item.published), [apiAvailable, serverItems, items]);
   const allAdminItems = useMemo(() => [...serverItems, ...items.filter((item) => !serverItems.some((remote) => remote.id === item.id))], [serverItems, items]);
   const viewItems = useMemo(() => isAdmin
     ? (activeView === "pending" ? allAdminItems.filter((item) => item.status === "pending")
@@ -207,7 +226,7 @@ export default function PublicationsPage() {
     return viewItems.filter((item) => (activeCategory === "Все материалы" || item.category === activeCategory)
       && (!normalized || (item.title + " " + item.excerpt + " " + item.content).toLocaleLowerCase("ru").includes(normalized)));
   }, [viewItems, activeCategory, query]);
-  const selected = items.find((item) => item.id === selectedId) ?? serverItems.find((item) => item.id === selectedId) ?? null;
+  const selected = serverItems.find((item) => item.id === selectedId) ?? items.find((item) => item.id === selectedId) ?? null;
   const featured = visible[0];
   const otherItems = visible.filter((item) => item.id !== featured?.id);
 
@@ -338,7 +357,24 @@ export default function PublicationsPage() {
   const openArticle = async (item: Publication) => {
     setSelectedId(item.id);
     window.history.pushState({}, "", appPath("/list_publication") + "?article=" + encodeURIComponent(item.id));
+    if (!apiAvailable && (item.status === "published" || item.published)) {
+      setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, views: (entry.views || 0) + 1 } : entry));
+    }
   };
+  const socialShareUrl = (network: string, item: Publication) => {
+    const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
+    const text = item.title + (item.excerpt ? " — " + item.excerpt : "");
+    const encodedUrl = encodeURIComponent(url);
+    const encodedText = encodeURIComponent(text);
+    if (network === "vk") return "https://vk.com/share.php?url=" + encodedUrl + "&title=" + encodeURIComponent(item.title);
+    if (network === "telegram") return "https://t.me/share/url?url=" + encodedUrl + "&text=" + encodedText;
+    if (network === "whatsapp") return "https://wa.me/?text=" + encodedText + "%20" + encodedUrl;
+    if (network === "x") return "https://twitter.com/intent/tweet?url=" + encodedUrl + "&text=" + encodedText;
+    if (network === "linkedin") return "https://www.linkedin.com/sharing/share-offsite/?url=" + encodedUrl;
+    if (network === "pinterest") return "https://pinterest.com/pin/create/button/?url=" + encodedUrl + "&description=" + encodedText + (item.coverUrl.startsWith("https://") ? "&media=" + encodeURIComponent(item.coverUrl) : "");
+    return url;
+  };
+
   const sharePublication = async (item: Publication) => {
     const url = new URL(appPath("/list_publication") + "?article=" + encodeURIComponent(item.id), window.location.origin).toString();
     try {
@@ -355,7 +391,9 @@ export default function PublicationsPage() {
           <div className="text-sm text-gray-400">{isAdmin ? <>Вы вошли как: <strong className="text-amber-400">{adminEmail}</strong></> : "Публичный каталог публикаций"}</div>
           <div className="flex flex-wrap items-center gap-3">
             <ThemeToggle />
-            {isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход автора</button>}
+            <a href={appPath("/authors")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-gray-300 hover:text-amber-400">Авторы</a>
+            <a href={appPath("/author")} className="rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-300 hover:bg-amber-500/20">Кабинет автора</a>
+            {isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход владельца</button>}
             <a href={appPath("/")} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
           </div>
         </header>
@@ -368,17 +406,28 @@ export default function PublicationsPage() {
             <div className="rounded-[2rem] border border-white/10 bg-white/5 p-6 sm:p-10">
               <span className="rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-xs text-amber-400">{selected.category}</span>
               <h1 className="mt-6 text-3xl font-serif font-semibold sm:text-5xl">{selected.title}</h1>
-              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400"><span>{selected.author}</span><span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
+              <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-400">{selected.authorId ? <a href={appPath("/author-profile?id=" + encodeURIComponent(selected.authorId))} className="text-amber-300 hover:underline">{selected.author}</a> : <span>{selected.author}</span>}<span>{dateLabel(selected.createdAt)}</span><span className="inline-flex items-center gap-1"><Eye className="h-4 w-4" /> {selected.views}</span></div>
               {selected.excerpt && <p className="mt-8 border-l-2 border-amber-500/50 pl-5 text-lg text-gray-300">{selected.excerpt}</p>}
               <div className="prose prose-invert mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeArticle(selected.content) }} />
               <div className="mt-10 flex flex-wrap gap-3 border-t border-white/10 pt-6">
                 <button onClick={() => void sharePublication(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><Share2 className="h-4 w-4" /> Поделиться</button>
+                {([{id:"vk",label:"ВК"},{id:"telegram",label:"Telegram"},{id:"whatsapp",label:"WhatsApp"},{id:"x",label:"X"},{id:"linkedin",label:"LinkedIn"},{id:"pinterest",label:"Pinterest"}]).map(network=><a key={network.id} href={socialShareUrl(network.id, selected)} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/10 px-3 py-2 text-xs text-gray-300 transition hover:border-amber-500/40 hover:text-amber-300">{network.label}</a>)}
                 {isAdmin && <><button onClick={() => openEdit(selected)} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm"><FilePenLine className="h-4 w-4" /> Изменить</button><button onClick={() => void removePublication(selected.id)} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400"><Trash2 className="h-4 w-4" /> Удалить</button></>}
               </div>
+              <PublicationFeedback publicationId={selected.id} />
             </div>
           </article>
         ) : (
           <>
+            <section aria-label="Статистика сообщества" className="mb-8 flex flex-wrap items-center justify-center gap-6 rounded-2xl border border-white/10 bg-black/40 px-6 py-4 text-sm text-gray-300 backdrop-blur-md">
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.daysTogether.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Дней вместе</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.authors.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Авторов</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{communityStats.works.toLocaleString("ru-RU")}</span><span className="text-xs uppercase tracking-widest text-gray-500">Произведений</span></div>
+              <div className="hidden h-8 w-px bg-white/10 sm:block" />
+              <div className="flex flex-col items-center"><span className="text-2xl font-bold text-amber-400">{new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(communityStats.views)}</span><span className="text-xs uppercase tracking-widest text-gray-500">Просмотров</span></div>
+            </section>
             <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 sm:px-10">
               <div className="relative max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 px-4 py-1 text-xs text-amber-300"><Sparkles className="h-3.5 w-3.5" /> Публикации</span><h1 className="mt-6 text-4xl font-serif font-bold sm:text-6xl">Авторское пространство</h1><p className="mt-4 max-w-2xl text-gray-400">Статьи, заметки, книжные обзоры и истории, которыми хочется поделиться.</p></div>
             </section>

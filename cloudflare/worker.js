@@ -1,3 +1,5 @@
+import { handleAuthorApi } from "./author-api.js";
+
 const ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
@@ -80,7 +82,7 @@ function toApi(row) {
     seoTitle: row.seo_title || "", metaDescription: row.meta_description || "",
     createdAt: row.created_at, updatedAt: row.updated_at,
     published: Number(row.published) === 1, status: row.status || (Number(row.published) === 1 ? "published" : "draft"),
-    views: Number(row.views) || 0,
+    views: Number(row.views) || 0, authorId: row.author_id || null,
   };
 }
 function validatePublication(input) {
@@ -130,6 +132,9 @@ export default {
       }
       if (!env.DB) return json({ error: "DATABASE_BINDING_MISSING" }, 500, cors);
 
+      const authorResponse = await handleAuthorApi(request, env, cors);
+      if (authorResponse) return authorResponse;
+
       if (request.method === "POST" && path === "/api/auth/login") {
         if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "AUTH_NOT_CONFIGURED" }, 503, cors);
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, attempted_at TEXT NOT NULL)").run();
@@ -146,7 +151,7 @@ export default {
       }
 
       if (request.method === "GET" && path === "/api/publications") {
-        const rows = await env.DB.prepare("SELECT id,title,excerpt,category,subcategory,cover_url,author,author_signature,created_at,updated_at,published,views,status FROM publications WHERE published = 1 AND status = 'published' ORDER BY created_at DESC LIMIT 100").all();
+        const rows = await env.DB.prepare("SELECT id,title,excerpt,category,subcategory,cover_url,author,author_id,author_signature,created_at,updated_at,published,views,status FROM publications WHERE published = 1 AND status = 'published' ORDER BY created_at DESC LIMIT 100").all();
         return json({ items: (rows.results || []).map(toApi) }, 200, { ...cors, "cache-control": "public, max-age=60" });
       }
 

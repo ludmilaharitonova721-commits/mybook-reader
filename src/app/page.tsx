@@ -833,6 +833,7 @@ export default function HomePage() {
               <button type="button" onClick={() => setIsBookAddDialogOpen(true)} className="flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2 font-semibold text-black shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-transform hover:scale-[1.02]"><Plus className="h-4 w-4" />Добавить</button>
               <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void handleBackupImport(event.target.files?.[0])} />
             <input ref={deviceBookInputRef} type="file" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="hidden" onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)} />
+            </div>
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-4 pt-8">

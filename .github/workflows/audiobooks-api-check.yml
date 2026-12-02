@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "cloudflare/worker.js"
+      - "cloudflare/author-api.js"
       - "cloudflare/migrations/**"
       - "wrangler.toml"
       - ".github/workflows/audiobooks-api-check.yml"
@@ -27,7 +28,9 @@ jobs:
         with:
           node-version: 20
       - name: Check Worker JavaScript syntax
-        run: node --check cloudflare/worker.js
+        run: |
+          node --check cloudflare/worker.js
+          node --check cloudflare/author-api.js
       - name: Validate D1 migration SQL
         run: |
           python - <<'PY'
@@ -36,5 +39,19 @@ jobs:
           db = sqlite3.connect(":memory:")
           db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0003_shared_library.sql").read_text())
-          print("Audiobook and shared library migration SQL is valid.")
+          db2 = sqlite3.connect(":memory:")
+          db2.executescript("""
+          CREATE TABLE publications (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '',
+            content TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Статьи',
+            cover_url TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT 'Автор',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+            published INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0,
+            subcategory TEXT NOT NULL DEFAULT '', author_signature TEXT NOT NULL DEFAULT '',
+            seo_title TEXT NOT NULL DEFAULT '', meta_description TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft'
+          );
+          """)
+          db2.executescript(Path("cloudflare/migrations/0004_author_accounts.sql").read_text())
+          print("Audiobook, shared library and author account migration SQL is valid.")
           PY
