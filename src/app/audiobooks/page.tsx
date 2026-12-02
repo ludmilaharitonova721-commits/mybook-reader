@@ -19,6 +19,7 @@ const duration = (seconds = 0) => {
 export default function AudiobooksPage() {
   const [books, setBooks] = useState<Audiobook[]>([]);
   const [query, setQuery] = useState("");
+  const [authorFilter, setAuthorFilter] = useState("");
   const [genre, setGenre] = useState("Все жанры");
   const [selected, setSelected] = useState<Audiobook | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
@@ -40,7 +41,16 @@ export default function AudiobooksPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const visible = useMemo(() => books.filter((b) => (genre === "Все жанры" || b.genre === genre) && (b.title + " " + b.author + " " + b.narrator + " " + b.description).toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru"))), [books, genre, query]);
+  useEffect(() => {
+    const requestedAuthor = new URLSearchParams(window.location.search).get("author");
+    if (requestedAuthor) setAuthorFilter(requestedAuthor);
+  }, []);
+
+  const visible = useMemo(() => books.filter((b) =>
+    (genre === "Все жанры" || b.genre === genre) &&
+    (!authorFilter || b.author.trim().toLocaleLowerCase("ru") === authorFilter.trim().toLocaleLowerCase("ru")) &&
+    (b.title + " " + b.author + " " + b.narrator + " " + b.description).toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru"))
+  ), [books, genre, query, authorFilter]);
   const openBook = async (book: Audiobook) => {
     setSelected(book); setChapter(null);
     try {
@@ -134,6 +144,12 @@ export default function AudiobooksPage() {
             <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
               <section className="min-w-0">
                 {/* Поиск */}
+                {authorFilter && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/5 px-4 py-3">
+                    <p className="text-sm text-amber-100">Аудиопроизведения автора: <strong>{authorFilter}</strong></p>
+                    <button type="button" onClick={() => { setAuthorFilter(""); const url = new URL(window.location.href); url.searchParams.delete("author"); window.history.replaceState({}, "", url.toString()); }} className="rounded-lg border border-amber-300/25 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-300/10">Показать всю аудиотеку</button>
+                  </div>
+                )}
                 <label className="flex items-center gap-3 rounded-full border border-white/10 bg-white/5 px-5 py-3 focus-within:border-amber-500/50 transition">
                   <Search className="h-5 w-5 text-gray-500"/>
                   <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск аудиокниг, авторов и исполнителей" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-gray-600 text-white"/>
