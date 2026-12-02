@@ -75,6 +75,6 @@ The repository now includes `wrangler.toml` and a manual workflow at `.github/wo
 
 1. The deployment workflow checks out `main` (not the historical feature branch). In GitHub repository Settings → Secrets and variables → Actions, add repository secret `CLOUDFLARE_API_TOKEN`. Create a Cloudflare API token with permission to edit Workers Scripts and access the account's D1 resources.
 2. Under the same Actions settings, add repository variable `CLOUDFLARE_ACCOUNT_ID` with the account ID.
-3. Open Actions → “Deploy Publications API Worker” → Run workflow. The workflow checks out `feature/server-publications-api` and deploys the Worker using the D1 binding in `wrangler.toml`.
+3. Open Actions → “Deploy MyBook Reader API Worker” → Run workflow. The workflow checks out `main` and deploys the canonical Worker using the D1 binding in `wrangler.toml`.
 
 The workflow is manual only; commits and pull requests do not deploy automatically. Keep `ADMIN_PASSWORD` and `SESSION_SECRET` configured as Worker secrets in Cloudflare; they are not stored in GitHub. After a successful run, verify `https://my-book-reader-api.ludmilaharitonova721.workers.dev/health` returns JSON with `ok: true`.
