@@ -118,6 +118,11 @@ export async function handleAuthorApi(request, env, cors) {
     if (displayName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10 || password.length > 128) {
       return json({ error: "Проверьте имя, email и пароль (не менее 10 символов)." }, 400, cors);
     }
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, attempted_at TEXT NOT NULL)").run();
+    const registrationIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const registrations = await env.DB.prepare("SELECT COUNT(*) AS total FROM auth_attempts WHERE ip=? AND attempted_at >= datetime('now', '-1 hour')").bind(registrationIp).first();
+    if (Number(registrations?.total || 0) >= 5) return json({ error: "Слишком много попыток регистрации. Попробуйте позже." }, 429, cors);
+    await env.DB.prepare("INSERT INTO auth_attempts (ip, attempted_at) VALUES (?, datetime('now'))").bind(registrationIp).run();
     const existing = await env.DB.prepare("SELECT id FROM authors WHERE email=? COLLATE NOCASE").bind(email).first();
     if (existing) return json({ error: "Этот email уже зарегистрирован." }, 409, cors);
     const id = crypto.randomUUID();
@@ -188,6 +193,7 @@ export async function handleAuthorApi(request, env, cors) {
     const avatarUrl = clean(body?.avatarUrl, 2048);
     if (displayName.length < 2 || (avatarUrl && !/^https:\/\//i.test(avatarUrl))) return json({ error: "Проверьте имя и ссылку на аватар." }, 400, cors);
     await env.DB.prepare("UPDATE authors SET display_name=?,bio=?,avatar_url=?,updated_at=? WHERE id=?").bind(displayName, bio, avatarUrl, new Date().toISOString(), session.authorId).run();
+    await env.DB.prepare("UPDATE publications SET author=? WHERE author_id=?").bind(displayName, session.authorId).run();
     return json({ ok: true }, 200, cors);
   }
 
@@ -263,6 +269,8 @@ export async function handleAuthorApi(request, env, cors) {
       const body = await request.json().catch(() => null);
       const text = clean(body?.body, 2000);
       if (text.length < 2) return json({ error: "Комментарий слишком короткий." }, 400, cors);
+      const recent = await env.DB.prepare("SELECT COUNT(*) AS total FROM publication_comments WHERE author_id=? AND created_at >= datetime('now', '-10 minutes')").bind(session.authorId).first();
+      if (Number(recent?.total || 0) >= 5) return json({ error: "Вы отправили много комментариев. Попробуйте позже." }, 429, cors);
       const id = crypto.randomUUID();
       await env.DB.prepare("INSERT INTO publication_comments (id,publication_id,author_id,body,status,created_at) VALUES (?,?,?,?,'visible',?)").bind(id, publicationId, session.authorId, text, new Date().toISOString()).run();
       return json({ ok: true, id }, 201, cors);
