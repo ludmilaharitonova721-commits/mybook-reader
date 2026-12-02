@@ -17,6 +17,7 @@ export default function CreatorApplicationPage() {
   const [sampleUrl, setSampleUrl] = useState("");
   const [message, setMessage] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [profilePublicationConsent, setProfilePublicationConsent] = useState(false);
   const [voiceSampleConsent, setVoiceSampleConsent] = useState(false);
   const [privacyConsent, setPrivacyConsent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -37,7 +38,7 @@ export default function CreatorApplicationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type, displayName, email, contact, bio, interests, workTitle, sampleUrl, message,
-          rightsConfirmed, voiceSampleConsent, privacyConsent,
+          rightsConfirmed, profilePublicationConsent, voiceSampleConsent, privacyConsent,
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -61,6 +62,7 @@ export default function CreatorApplicationPage() {
       setSampleUrl("");
       setMessage("");
       setRightsConfirmed(false);
+      setProfilePublicationConsent(false);
       setVoiceSampleConsent(false);
       setPrivacyConsent(false);
     } catch (err) {
@@ -116,6 +118,7 @@ export default function CreatorApplicationPage() {
             <label className={labelClass}>Немного о себе<textarea className={fieldClass + " min-h-28 resize-y"} value={bio} onChange={e => setBio(e.target.value)} maxLength={5000} placeholder="Биография, творческий путь, что вас вдохновляет…" /></label>
             <label className={labelClass}>Жанры и литературные интересы<input className={fieldClass} value={interests} onChange={e => setInterests(e.target.value)} maxLength={1000} placeholder="Поэзия, фантастика, эссе…" /></label>
             <label className="flex items-start gap-3 text-sm leading-6 text-white/70"><input type="checkbox" className="mt-1 h-4 w-4 accent-violet-400" checked={rightsConfirmed} onChange={e => setRightsConfirmed(e.target.checked)} required />Я подтверждаю, что предлагаемые мной тексты принадлежат мне либо у меня есть необходимые права и разрешения на их публикацию.</label>
+            <label className="flex items-start gap-3 text-sm leading-6 text-white/70"><input type="checkbox" className="mt-1 h-4 w-4 accent-violet-400" checked={profilePublicationConsent} onChange={e => setProfilePublicationConsent(e.target.checked)} />Если мою заявку одобрят, я разрешаю разместить на публичной авторской странице моё имя или псевдоним, биографию и литературные интересы. Контактные данные и переписка останутся закрытыми.</label>
           </>}
 
           {needsVoiceConsent && <>
@@ -131,7 +134,7 @@ export default function CreatorApplicationPage() {
 
           <label className={labelClass}>Сообщение команде <span className="font-normal text-white/40">(необязательно)</span><textarea className={fieldClass + " min-h-24 resize-y"} value={message} onChange={e => setMessage(e.target.value)} maxLength={2000} placeholder="Что ещё нам важно знать?" /></label>
 
-          <label className="flex items-start gap-3 text-sm leading-6 text-white/70"><input type="checkbox" className="mt-1 h-4 w-4 accent-violet-400" checked={privacyConsent} onChange={e => setPrivacyConsent(e.target.checked)} required />Я согласен(на) на обработку указанных данных для рассмотрения заявки и связи со мной. Данные заявки не публикуются на сайте.</label>
+          <label className="flex items-start gap-3 text-sm leading-6 text-white/70"><input type="checkbox" className="mt-1 h-4 w-4 accent-violet-400" checked={privacyConsent} onChange={e => setPrivacyConsent(e.target.checked)} required />Я согласен(на) на обработку контактных данных и сведений заявки только для её рассмотрения и связи со мной. Публичное размещение биографии и интересов регулируется отдельным согласием выше.</label>
 
           {error && <p role="alert" className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</p>}
           {success && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">{success}</p>}
