@@ -450,8 +450,8 @@ export default {
         const slug = cleanString(body?.slug, 100).toLowerCase();
         if (!displayName || !/^[a-z0-9_-]{3,100}$/.test(slug)) return json({ error: "DISPLAY_NAME_AND_VALID_SLUG_REQUIRED" }, 400, cors);
         const avatarUrl = cleanString(body?.avatarUrl, 2048);
-        if (avatarUrl && !/^https:\\/\\//i.test(avatarUrl)) return json({ error: "AVATAR_URL_MUST_BE_HTTPS" }, 400, cors);
-        const links = Array.isArray(body?.links) ? body.links.filter(link => link && typeof link.label === "string" && typeof link.url === "string" && /^https:\\/\\//i.test(link.url)).slice(0, 8) : [];
+        if (avatarUrl && !/^https:\/\//i.test(avatarUrl)) return json({ error: "AVATAR_URL_MUST_BE_HTTPS" }, 400, cors);
+        const links = Array.isArray(body?.links) ? body.links.filter(link => link && typeof link.label === "string" && typeof link.url === "string" && /^https:\/\//i.test(link.url)).slice(0, 8) : [];
         const now = new Date().toISOString();
         await env.DB.prepare("INSERT INTO author_profiles (slug,display_name,bio,interests,avatar_url,quote,links_json,published,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET display_name=excluded.display_name,bio=excluded.bio,interests=excluded.interests,avatar_url=excluded.avatar_url,quote=excluded.quote,links_json=excluded.links_json,published=excluded.published,updated_at=excluded.updated_at")
           .bind(slug,displayName,cleanString(body.bio,5000),cleanString(body.interests,1000),avatarUrl,cleanString(body.quote,500),JSON.stringify(links),body.published === true ? 1 : 0,now,now).run();
