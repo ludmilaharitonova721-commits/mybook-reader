@@ -835,6 +835,7 @@ export default function HomePage() {
             <input ref={deviceBookInputRef} type="file" accept=".txt,.epub,.pdf,.fb2,.rtf,.docx,text/plain,application/epub+zip,application/pdf,application/rtf,text/rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="hidden" onChange={(event) => void handleDeviceBookSelect(event.target.files ?? undefined)} />
           </div>
         </div>
+        </div>
         <div className="mx-auto max-w-7xl px-4 pt-8">
           <p className="mb-7 text-sm text-gray-400" role="status">{storageMessage || "Подготовка библиотеки…"}</p>
           <BookGrid
