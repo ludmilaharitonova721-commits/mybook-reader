@@ -416,7 +416,7 @@ export default {
         return json({ items: (rows.results || []).map(row => ({ slug: row.slug, displayName: row.display_name, bio: row.bio, interests: row.interests, avatarUrl: row.avatar_url, quote: row.quote, links: JSON.parse(row.links_json || "[]"), updatedAt: row.updated_at })) }, 200, { ...cors, "cache-control": "public, max-age=60" });
       }
 
-      const authorProfileMatch = path.match(/^\\/api\\/authors\\/([A-Za-z0-9_-]{1,100})$/);
+      const authorProfileMatch = path.match(/^\/api\/authors\/([A-Za-z0-9_-]{1,100})$/);
       if (request.method === "GET" && authorProfileMatch) {
         const row = await env.DB.prepare("SELECT slug,display_name,bio,interests,avatar_url,quote,links_json,updated_at FROM author_profiles WHERE slug=? AND published=1").bind(authorProfileMatch[1]).first();
         if (!row) return json({ error: "AUTHOR_NOT_FOUND" }, 404, cors);
@@ -431,7 +431,7 @@ export default {
         return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, displayName: row.display_name, email: row.email, contact: row.contact, bio: row.bio, interests: row.interests, workTitle: row.work_title, sampleUrl: row.sample_url, message: row.message, rightsConfirmed: Boolean(row.rights_confirmed), profilePublicationConsent: Boolean(row.profile_publication_consent), voiceSampleConsent: Boolean(row.voice_sample_consent), status: row.status, adminNote: row.admin_note, createdAt: row.created_at, reviewedAt: row.reviewed_at })) }, 200, cors);
       }
 
-      const creatorSubmissionMatch = path.match(/^\\/api\\/admin\\/creator-submissions\\/([A-Za-z0-9_-]{1,100})$/);
+      const creatorSubmissionMatch = path.match(/^\/api\/admin\/creator-submissions\/([A-Za-z0-9_-]{1,100})$/);
       if (creatorSubmissionMatch && request.method === "PATCH") {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
         const body = await readJson(request);
