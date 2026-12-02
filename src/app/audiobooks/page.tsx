@@ -19,6 +19,7 @@ const duration = (seconds = 0) => {
 export default function AudiobooksPage() {
   const [books, setBooks] = useState<Audiobook[]>([]);
   const [query, setQuery] = useState("");
+  const [authorFilter, setAuthorFilter] = useState("");
   const [genre, setGenre] = useState("Все жанры");
   const [selected, setSelected] = useState<Audiobook | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
@@ -40,7 +41,16 @@ export default function AudiobooksPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const visible = useMemo(() => books.filter((b) => (genre === "Все жанры" || b.genre === genre) && (b.title + " " + b.author + " " + b.narrator + " " + b.description).toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru"))), [books, genre, query]);
+  useEffect(() => {
+    const requestedAuthor = new URLSearchParams(window.location.search).get("author");
+    if (requestedAuthor) setAuthorFilter(requestedAuthor);
+  }, []);
+
+  const visible = useMemo(() => books.filter((b) =>
+    (genre === "Все жанры" || b.genre === genre) &&
+    (!authorFilter || b.author.trim().toLocaleLowerCase("ru") === authorFilter.trim().toLocaleLowerCase("ru")) &&
+    (b.title + " " + b.author + " " + b.narrator + " " + b.description).toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru"))
+  ), [books, genre, query, authorFilter]);
   const openBook = async (book: Audiobook) => {
     setSelected(book); setChapter(null);
     try {
@@ -134,6 +144,12 @@ export default function AudiobooksPage() {
             <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
               <section className="min-w-0">
                 {/* Поиск */}
+                {authorFilter && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/5 px-4 py-3">
+                    <p className="text-sm text-amber-100">Аудиопроизведения автора: <strong>{authorFilter}</strong></p>
+                    <button type="button" onClick={() => { setAuthorFilter(""); const url = new URL(window.location.href); url.searchParams.delete("author"); window.history.replaceState({}, "", url.toString()); }} className="rounded-lg border border-amber-300/25 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-300/10">Показать всю аудиотеку</button>
+                  </div>
+                )}
                 <label className="flex items-center gap-3 rounded-full border border-white/10 bg-white/5 px-5 py-3 focus-within:border-amber-500/50 transition">
                   <Search className="h-5 w-5 text-gray-500"/>
                   <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск аудиокниг, авторов и исполнителей" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-gray-600 text-white"/>
@@ -223,7 +239,7 @@ export default function AudiobooksPage() {
               <div className="min-w-0 flex flex-col justify-center">
                 <span className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-500">{selected.genre}</span>
                 <h1 className="mt-3 text-3xl font-serif font-bold text-white sm:text-4xl">{selected.title}</h1>
-                <p className="mt-3 text-sm text-gray-400">Автор: <span className="text-gray-200">{selected.author || "не указан"}</span> · Читает: <span className="text-gray-200">{selected.narrator || "не указан"}</span></p>
+                <p className="mt-3 text-sm text-gray-400">Автор: {selected.author ? <Link href={"/?section=authors&author=" + encodeURIComponent(selected.author)} className="font-medium text-amber-200 underline-offset-4 hover:underline">{selected.author} · страница автора ↗</Link> : <span className="text-gray-200">не указан</span>} · Читает: <span className="text-gray-200">{selected.narrator || "не указан"}</span></p>
                 <p className="mt-5 text-sm leading-7 text-gray-400 line-clamp-4">{selected.description}</p>
                 <div className="mt-6 flex flex-wrap gap-4 text-xs text-gray-400">
                   <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-amber-500"/> {duration(selected.durationSeconds)}</span>
