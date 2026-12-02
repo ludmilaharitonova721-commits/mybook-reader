@@ -819,7 +819,7 @@ export default function HomePage() {
 
     return (
       <main className="min-w-0 flex-1 overflow-y-auto bg-background pb-24 text-foreground md:pb-10">
-        <section className="relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-5 backdrop-blur-sm md:pb-10 md:pt-8">
+        <section className="relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-20 backdrop-blur-sm md:pb-10 md:pt-8">
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
