@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
+
+function routeBlock(marker) {
+  const start = worker.indexOf(marker);
+  assert.notEqual(start, -1, `Expected route marker: ${marker}`);
+  const next = worker.indexOf("\n      if (", start + marker.length);
+  return worker.slice(start, next === -1 ? worker.length : next);
+}
+
+test("public reading endpoints remain available without owner authentication", () => {
+  const publicBooks = routeBlock('if (request.method === "GET" && path === "/api/books")');
+  const publicBook = routeBlock('if (request.method === "GET" && publicBookMatch)');
+  const publicBookFile = routeBlock('if (request.method === "GET" && publicBookFileMatch)');
+  const publicPublications = routeBlock('if (request.method === "GET" && path === "/api/publications")');
+  const publicAuthors = routeBlock('if (request.method === "GET" && path === "/api/authors")');
+  const publicAudio = routeBlock('if (request.method === "GET" && path === "/api/audiobooks")');
+
+  assert.match(publicBooks, /WHERE published=1 AND rights_confirmed=1/);
+  assert.match(publicBook, /published=1 AND rights_confirmed=1/);
+  assert.match(publicBookFile, /published=1 AND rights_confirmed=1/);
+  assert.match(publicPublications, /published = 1 AND status = 'published'/);
+  assert.match(publicAuthors, /WHERE published=1/);
+  assert.match(publicAudio, /WHERE b\.published=1 AND b\.rights_confirmed=1/);
+
+  for (const block of [publicBooks, publicBook, publicBookFile, publicPublications, publicAuthors, publicAudio]) {
+    assert.doesNotMatch(block, /requireAdmin\s*\(/, "Public read routes must not require owner login");
+  }
+});
+
+test("every owner-management route checks the signed owner session", () => {
+  const protectedRoutes = [
+    'if (path === "/api/admin/publications" && request.method === "GET")',
+    'if (path === "/api/admin/publications" && request.method === "POST")',
+    'if (match && path.startsWith("/api/publications/") && request.method === "PATCH")',
+    'if (match && path.startsWith("/api/publications/") && request.method === "DELETE")',
+    'if (request.method === "GET" && path === "/api/admin/books")',
+    'if (request.method === "POST" && path === "/api/admin/books")',
+    'if (request.method === "PATCH" && adminBookMatch)',
+    'if (path === "/api/admin/creator-submissions" && request.method === "GET")',
+    'if (creatorSubmissionMatch && request.method === "PATCH")',
+    'if (path === "/api/admin/authors" && request.method === "POST")',
+    'if (request.method === "POST" && path === "/api/admin/audiobooks")',
+    'if (request.method === "PATCH" && audioBookAdminMatch)',
+    'if (request.method === "POST" && audioChapterMatch)',
+  ];
+
+  for (const marker of protectedRoutes) {
+    const block = routeBlock(marker);
+    assert.match(block, /requireAdmin\(request, env\)/, `Missing owner guard in: ${marker}`);
+  }
+});
+
+test("owner login remains secret-backed and rate-limited", () => {
+  const login = routeBlock('if (request.method === "POST" && path === "/api/auth/login")');
+  assert.match(login, /env\.ADMIN_EMAIL/);
+  assert.match(login, /env\.ADMIN_PASSWORD/);
+  assert.match(login, /env\.SESSION_SECRET/);
+  assert.match(login, /isRateLimited\(env\.DB, ip\)/);
+  assert.match(login, /issueToken\(env\.SESSION_SECRET\)/);
+});
+
+test("public creator application cannot grant a role or create an author profile", () => {
+  const application = routeBlock('if (request.method === "POST" && path === "/api/creator-submissions")');
+  assert.match(application, /status, created_at/);
+  assert.match(application, /'pending'/);
+  assert.doesNotMatch(application, /INSERT INTO author_profiles/);
+  assert.doesNotMatch(application, /user_roles|role\s*=/i);
+});
