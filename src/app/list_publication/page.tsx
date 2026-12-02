@@ -357,7 +357,9 @@ export default function PublicationsPage() {
           <div className="text-sm text-gray-400">{isAdmin ? <>Вы вошли как: <strong className="text-amber-400">{adminEmail}</strong></> : "Публичный каталог публикаций"}</div>
           <div className="flex flex-wrap items-center gap-3">
             <ThemeToggle />
-            {isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход автора</button>}
+            <a href={appPath("/authors")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-gray-300 hover:text-amber-400">Авторы</a>
+            <a href={appPath("/author")} className="rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-300 hover:bg-amber-500/20">Кабинет автора</a>
+            {isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход владельца</button>}
             <a href={appPath("/")} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
           </div>
         </header>
