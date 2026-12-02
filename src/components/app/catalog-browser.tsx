@@ -48,6 +48,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
   const [authorProfile, setAuthorProfile] = useState<AuthorProfile | null>(null);
+  const [publishedAuthors, setPublishedAuthors] = useState<AuthorProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [password, setPassword] = useState("");
@@ -118,6 +119,15 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
 
   useEffect(() => {
     let cancelled = false;
+    void fetch(API_URL + "/api/authors")
+      .then(async (response) => response.ok ? await response.json() as { items?: AuthorProfile[] } : null)
+      .then((data) => { if (!cancelled) setPublishedAuthors(data?.items ?? []); })
+      .catch(() => { if (!cancelled) setPublishedAuthors([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     if (!selectedAuthor) {
       setAuthorProfile(null);
       return;
@@ -149,7 +159,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
   }).sort((a, b) => (isAuthorMode ? String(a.author ?? "").localeCompare(String(b.author ?? ""), "ru") : a.title.localeCompare(b.title, "ru"))), [books, genre, letter, mode, query]);
 
   const selected = selectedId ? books.find((book) => book.id === selectedId) : undefined;
-  const authorNames = useMemo(() => [...new Set(matchingBooks.map((book) => String(book.author ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru")), [matchingBooks]);
+  const authorNames = useMemo(() => [...new Set([...books.map((book) => String(book.author ?? "").trim()), ...publishedAuthors.map((profile) => profile.displayName.trim())].filter(Boolean))].filter((name) => (!query.trim() || name.toLocaleLowerCase("ru").includes(query.trim().toLocaleLowerCase("ru"))) && (!letter || name.charAt(0).toLocaleUpperCase("ru") === letter)).sort((a, b) => a.localeCompare(b, "ru")), [books, publishedAuthors, query, letter]);
   const authorBooks = selectedAuthor ? books.filter((book) => String(book.author ?? "").trim().toLocaleLowerCase("ru") === selectedAuthor.toLocaleLowerCase("ru")).sort((a, b) => a.title.localeCompare(b.title, "ru")) : [];
   const heading = isAuthorMode ? "Авторы" : mode === "titles" ? "Книги по алфавиту" : "Жанры";
   const description = isAuthorMode
