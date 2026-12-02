@@ -32,10 +32,7 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
 const STORAGE_KEY = "my-book-reader-publications-v1";
-const API_URLS = [
-  "https://my-book-reader-api.ludmilaharitonova721.workers.dev",
-  "https://my-book-reader-api.ludmilaharitonova72.workers.dev",
-];
+const API_URLS = ["https://my-book-reader-api.ludmilaharitonova721.workers.dev"];
 let activeApiUrl = API_URLS[0];
 
 async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
