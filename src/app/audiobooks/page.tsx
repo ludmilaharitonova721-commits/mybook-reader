@@ -8,7 +8,7 @@ import SiteNavigation from "@/components/app/site-navigation";
 
 type Chapter = { id: string; title: string; chapterNumber: number; audioUrl?: string; externalUrl?: string; durationSeconds?: number };
 type Audiobook = { id: string; title: string; description: string; genre: string; author: string; narrator: string; coverUrl: string; durationSeconds: number; views: number; chapters?: Chapter[] };
-const API = "https://my-book-reader-api.ludmilaharitonova72.workers.dev";
+const API = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
 const genres = ["Все жанры", "Аудиоспектакли", "Бизнес", "Биографии и мемуары", "Детективы и триллеры", "Для детей и аудиосказки", "История", "Классика", "Научно-популярное", "Обучение", "Поэзия", "Приключения", "Психология и философия", "Роман и проза", "Тру-крайм", "Ужасы и мистика", "Фантастика и фэнтези", "Школьная литература", "Эзотерика", "Юмор и сатира"];
 const duration = (seconds = 0) => {
   if (!seconds) return "Длительность не указана";
