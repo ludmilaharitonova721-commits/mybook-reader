@@ -9,13 +9,13 @@ const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV
 const APP_ROOT = APP_BASE_PATH ? (APP_BASE_PATH.endsWith('/') ? APP_BASE_PATH : `${APP_BASE_PATH}/`) : '/'
 
 export const metadata = {
-  title: 'My Book Reader',
-  description: 'Личная библиотека и удобная читалка книг.',
+  title: 'MyBook Universe',
+  description: 'Личная библиотека, удобная читалка и пространство для авторов и публикаций.',
   manifest: `${APP_ROOT}manifest.webmanifest`,
-  applicationName: 'My Book Reader',
+  applicationName: 'MyBook Universe',
   appleWebApp: {
     capable: true,
-    title: 'My Book',
+    title: 'MyBook Universe',
     statusBarStyle: 'default' as const,
   },
   icons: {
@@ -28,7 +28,7 @@ export const metadata = {
 }
 
 export const viewport = {
-  themeColor: '#6750a4',
+  themeColor: '#100f1b',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

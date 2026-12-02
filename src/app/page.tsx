@@ -10,8 +10,6 @@ import PdfReader from "@/components/app/pdf-reader";
 import { AdvancedBookSearch } from "@/components/app/search-interface";
 import { BookCollectionManager } from "@/components/app/collections-manager";
 import { BookAddDialog } from "@/components/app/book-add-dialog";
-import MobileBottomNavigation from "@/components/app/mobile-bottom-nav";
-import SiteNavigation from "@/components/app/site-navigation";
 import { LanguageSwitcher } from "@/contexts/language-context";
 import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
@@ -821,19 +819,49 @@ export default function HomePage() {
 
     return (
       <main className="min-w-0 flex-1 overflow-y-auto bg-background pb-24 text-foreground md:pb-10">
-        <section className="border-b border-border/70 bg-card/55 px-4 pb-5 pt-5 backdrop-blur-sm">
-          <div className="mx-auto max-w-7xl pl-12 sm:pl-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">MYBOOK UNIVERSE</p>
-            <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Книги, к которым хочется возвращаться</h1>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Личная библиотека, удобная читалка и пространство для публикаций.</p>
+        <section className="relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-20 backdrop-blur-sm md:pb-10 md:pt-8">
+          <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[0.2em] text-primary">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_12px_var(--color-primary)]" />
+                MYBOOK UNIVERSE · MIRROR STUDIO
+              </div>
+              <h1 className="mt-5 max-w-3xl font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.6rem]">Книги, к которым хочется возвращаться</h1>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">Личная библиотека, уютное пространство для чтения и место, где авторы делятся своими историями.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button type="button" onClick={() => changeSection("library")} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105">
+                  <BookOpen className="h-4 w-4" /> Моя библиотека
+                </button>
+                <button type="button" onClick={() => changeSection("reading")} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card/70 px-5 py-3 text-sm font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-accent">
+                  Продолжить чтение <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+            <div className="hidden w-full max-w-[310px] shrink-0 items-center justify-center rounded-[2rem] border border-white/10 bg-gradient-to-br from-primary/15 via-card/80 to-sky-400/10 p-6 shadow-2xl shadow-primary/10 lg:flex">
+              <div className="flex h-44 items-end gap-3">
+                <div className="h-32 w-16 -rotate-6 rounded-lg border border-white/15 bg-gradient-to-b from-[#b69bff] to-[#514078] p-2 shadow-xl">
+                  <div className="h-full rounded border border-white/20" />
+                </div>
+                <div className="h-40 w-20 rounded-lg border border-white/15 bg-gradient-to-b from-[#78b9e8] to-[#263c67] p-2 shadow-xl">
+                  <div className="flex h-full items-end rounded border border-white/20 p-2"><span className="text-[9px] font-bold tracking-[0.2em] text-white/80">READ</span></div>
+                </div>
+                <div className="h-36 w-16 rotate-6 rounded-lg border border-white/15 bg-gradient-to-b from-[#e0a8dc] to-[#65436c] p-2 shadow-xl">
+                  <div className="h-full rounded border border-white/20" />
+                </div>
+              </div>
+              <p className="mt-5 text-center text-[10px] font-bold tracking-[0.24em] text-muted-foreground">ЧИТАТЬ · СОБИРАТЬ · СОЗДАВАТЬ</p>
+            </div>
           </div>
         </section>
-        <SiteNavigation active={activeSection === "reading" ? "reader" : "library"} />
         <div className="sticky top-0 z-40 border-b border-border/70 bg-background/90 py-4 backdrop-blur-md md:top-0">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row">
             <div className="flex w-full items-center gap-3 md:w-auto">
-              <h2 className="shrink-0 font-serif text-2xl text-foreground sm:text-3xl">{pageTitle}</h2>
-              <p className="hidden text-xs text-muted-foreground lg:block">{catalogTotal} книг</p>
+              <div className="min-w-0">
+                <h2 className="font-serif text-2xl text-foreground sm:text-3xl">{pageTitle}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{pageDescription} · {catalogTotal} книг</p>
+              </div>
             </div>
             <div className="flex w-full items-center justify-end gap-2 md:w-auto">
               <button type="button" onClick={handleThemeToggle} className="rounded-full border border-border bg-card p-2 text-foreground transition hover:bg-accent" aria-label={isDarkMode ? "Светлая тема" : "Тёмная тема"} title="Переключить тему">{isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
@@ -869,23 +897,17 @@ export default function HomePage() {
       <div className="flex h-[100dvh] overflow-hidden">
         {!currentBook && (
           <div className="hidden h-full shrink-0 md:block">
-            <SidebarNavigation
-              activeSection={activeSection}
-              onSectionChange={changeSection}
-              isDarkMode={isDarkMode}
-              onThemeToggle={handleThemeToggle}
-              onBookAdd={() => setIsBookAddDialogOpen(true)}
-            />
+            <SidebarNavigation activeSection={activeSection} onSectionChange={changeSection} />
           </div>
         )}
 
         {!currentBook && (
-          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur-xl md:hidden">
+          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/95 pl-16 pr-4 backdrop-blur-xl md:hidden">
             <div className="flex items-center gap-2 font-semibold">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                 <BookOpen className="h-4 w-4" />
               </span>
-              My Book
+              <span className="leading-tight">MYBOOK UNIVERSE<small className="block text-[10px] font-normal text-muted-foreground">Библиотека и чтение</small></span>
             </div>
             <button onClick={handleThemeToggle} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground" aria-label={isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"} type="button">
               {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -898,7 +920,6 @@ export default function HomePage() {
 
         {renderContent()}
 
-        {!currentBook && <MobileBottomNavigation activeSection={activeSection} onSectionChange={changeSection} />}
       </div>
 
       <BookAddDialog
