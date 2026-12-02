@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, Plus, ArrowUpRight, Download } from "lucide-react";
+import { BookOpen, Search, Heart, ChevronLeft, ChevronRight, Plus, Download } from "lucide-react";
 
 interface Book {
   id: string;
