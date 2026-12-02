@@ -136,7 +136,7 @@ export default {
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         if (await isRateLimited(env.DB, ip)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
         const body = await readJson(request);
-        const email = cleanString(body?.email, 254).toLowerCase();
+        const email = (cleanString(body?.email, 254) || String(env.ADMIN_EMAIL).trim()).toLowerCase();
         const validEmail = safeEqual(email, String(env.ADMIN_EMAIL).trim().toLowerCase());
         const validPassword = safeEqual(String(body?.password || ""), env.ADMIN_PASSWORD);
         await recordAttempt(env.DB, ip);
@@ -377,6 +377,85 @@ export default {
         }
         const updated = await env.DB.prepare("SELECT rating_sum,rating_count FROM library_books WHERE id=?").bind(ratingMatch[1]).first();
         return json({ ok: true, rating: Number((updated.rating_sum / updated.rating_count).toFixed(2)), ratingCount: Number(updated.rating_count) }, 200, cors);
+      }
+
+      // Creator applications and public author profiles
+      if (request.method === "POST" && path === "/api/creator-submissions") {
+        const body = await readJson(request);
+        const type = ["author", "narrator", "both"].includes(body?.type) ? body.type : "";
+        const displayName = cleanString(body?.displayName, 120);
+        const email = cleanString(body?.email, 254).toLowerCase();
+        const contact = cleanString(body?.contact, 240);
+        const bio = cleanString(body?.bio, 5000);
+        const interests = cleanString(body?.interests, 1000);
+        const workTitle = cleanString(body?.workTitle, 240);
+        const sampleUrl = cleanString(body?.sampleUrl, 2048);
+        const message = cleanString(body?.message, 2000);
+        if (!type || !displayName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "NAME_EMAIL_AND_APPLICATION_TYPE_REQUIRED" }, 400, cors);
+        if (body?.privacyConsent !== true) return json({ error: "PRIVACY_CONSENT_REQUIRED" }, 400, cors);
+        if ((type === "author" || type === "both") && body?.rightsConfirmed !== true) return json({ error: "AUTHOR_RIGHTS_CONFIRMATION_REQUIRED" }, 400, cors);
+        if ((type === "narrator" || type === "both") && body?.voiceSampleConsent !== true) return json({ error: "VOICE_SAMPLE_REVIEW_CONSENT_REQUIRED" }, 400, cors);
+        if (sampleUrl) {
+          let parsed;
+          try { parsed = new URL(sampleUrl); } catch { return json({ error: "INVALID_SAMPLE_URL" }, 400, cors); }
+          if (parsed.protocol !== "https:" || parsed.username || parsed.password) return json({ error: "SAMPLE_URL_MUST_BE_HTTPS" }, 400, cors);
+        }
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const recent = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_submission_attempts WHERE ip=? AND attempted_at >= datetime('now','-1 hour')").bind(ip).first();
+        if (Number(recent?.total || 0) >= 3) return json({ error: "SUBMISSION_RATE_LIMIT" }, 429, cors);
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO creator_submissions (id,type,display_name,email,contact,bio,interests,work_title,sample_url,message,rights_confirmed,profile_publication_consent,voice_sample_consent,privacy_consent,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?)")
+          .bind(id,type,displayName,email,contact,bio,interests,workTitle,sampleUrl,message,body?.rightsConfirmed === true ? 1 : 0,body?.profilePublicationConsent === true ? 1 : 0,body?.voiceSampleConsent === true ? 1 : 0,1,now).run();
+        await env.DB.prepare("INSERT INTO creator_submission_attempts (ip,attempted_at) VALUES (?,datetime('now'))").bind(ip).run();
+        return json({ ok: true, id, status: "pending", message: "Заявка отправлена на рассмотрение." }, 201, cors);
+      }
+
+      if (request.method === "GET" && path === "/api/authors") {
+        const rows = await env.DB.prepare("SELECT slug,display_name,bio,interests,avatar_url,quote,links_json,updated_at FROM author_profiles WHERE published=1 ORDER BY display_name COLLATE NOCASE LIMIT 200").all();
+        return json({ items: (rows.results || []).map(row => ({ slug: row.slug, displayName: row.display_name, bio: row.bio, interests: row.interests, avatarUrl: row.avatar_url, quote: row.quote, links: JSON.parse(row.links_json || "[]"), updatedAt: row.updated_at })) }, 200, { ...cors, "cache-control": "public, max-age=60" });
+      }
+
+      const authorProfileMatch = path.match(/^\/api\/authors\/([A-Za-z0-9_-]{1,100})$/);
+      if (request.method === "GET" && authorProfileMatch) {
+        const row = await env.DB.prepare("SELECT slug,display_name,bio,interests,avatar_url,quote,links_json,updated_at FROM author_profiles WHERE slug=? AND published=1").bind(authorProfileMatch[1]).first();
+        if (!row) return json({ error: "AUTHOR_NOT_FOUND" }, 404, cors);
+        const books = await env.DB.prepare("SELECT id,title,author,genre,description,cover_url,created_at FROM library_books WHERE published=1 AND rights_confirmed=1 AND author=? ORDER BY created_at DESC LIMIT 100").bind(row.display_name).all();
+        const publications = await env.DB.prepare("SELECT id,title,excerpt,category,cover_url,author,created_at FROM publications WHERE published=1 AND status='published' AND author=? ORDER BY created_at DESC LIMIT 100").bind(row.display_name).all();
+        return json({ item: { slug: row.slug, displayName: row.display_name, bio: row.bio, interests: row.interests, avatarUrl: row.avatar_url, quote: row.quote, links: JSON.parse(row.links_json || "[]"), updatedAt: row.updated_at, books: books.results || [], publications: publications.results || [] } }, 200, cors);
+      }
+
+      if (path === "/api/admin/creator-submissions" && request.method === "GET") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const rows = await env.DB.prepare("SELECT * FROM creator_submissions ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 300").all();
+        return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, displayName: row.display_name, email: row.email, contact: row.contact, bio: row.bio, interests: row.interests, workTitle: row.work_title, sampleUrl: row.sample_url, message: row.message, rightsConfirmed: Boolean(row.rights_confirmed), profilePublicationConsent: Boolean(row.profile_publication_consent), voiceSampleConsent: Boolean(row.voice_sample_consent), status: row.status, adminNote: row.admin_note, createdAt: row.created_at, reviewedAt: row.reviewed_at })) }, 200, cors);
+      }
+
+      const creatorSubmissionMatch = path.match(/^\/api\/admin\/creator-submissions\/([A-Za-z0-9_-]{1,100})$/);
+      if (creatorSubmissionMatch && request.method === "PATCH") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        const status = ["pending", "approved", "rejected"].includes(body?.status) ? body.status : "";
+        if (!status) return json({ error: "INVALID_SUBMISSION_STATUS" }, 400, cors);
+        const result = await env.DB.prepare("UPDATE creator_submissions SET status=?,admin_note=?,reviewed_at=? WHERE id=?")
+          .bind(status, cleanString(body.adminNote, 1000), new Date().toISOString(), creatorSubmissionMatch[1]).run();
+        if (!result.meta.changes) return json({ error: "SUBMISSION_NOT_FOUND" }, 404, cors);
+        return json({ ok: true, status }, 200, cors);
+      }
+
+      if (path === "/api/admin/authors" && request.method === "POST") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        const displayName = cleanString(body?.displayName, 120);
+        const slug = cleanString(body?.slug, 100).toLowerCase();
+        if (!displayName || !/^[a-z0-9_-]{3,100}$/.test(slug)) return json({ error: "DISPLAY_NAME_AND_VALID_SLUG_REQUIRED" }, 400, cors);
+        const avatarUrl = cleanString(body?.avatarUrl, 2048);
+        if (avatarUrl && !/^https:\/\//i.test(avatarUrl)) return json({ error: "AVATAR_URL_MUST_BE_HTTPS" }, 400, cors);
+        const links = Array.isArray(body?.links) ? body.links.filter(link => link && typeof link.label === "string" && typeof link.url === "string" && /^https:\/\//i.test(link.url)).slice(0, 8) : [];
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO author_profiles (slug,display_name,bio,interests,avatar_url,quote,links_json,published,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET display_name=excluded.display_name,bio=excluded.bio,interests=excluded.interests,avatar_url=excluded.avatar_url,quote=excluded.quote,links_json=excluded.links_json,published=excluded.published,updated_at=excluded.updated_at")
+          .bind(slug,displayName,cleanString(body.bio,5000),cleanString(body.interests,1000),avatarUrl,cleanString(body.quote,500),JSON.stringify(links),body.published === true ? 1 : 0,now,now).run();
+        return json({ ok: true, slug }, 201, cors);
       }
 
       if (request.method === "GET" && path === "/api/audiobooks") {
