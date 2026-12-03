@@ -24,17 +24,6 @@ type Submission = {
   createdAt: string;
 };
 
-function makeSlug(value: string, fallback: string) {
-  const transliteration: Record<string, string> = {
-    а:"a", б:"b", в:"v", г:"g", д:"d", е:"e", ё:"e", ж:"zh", з:"z", и:"i", й:"i",
-    к:"k", л:"l", м:"m", н:"n", о:"o", п:"p", р:"r", с:"s", т:"t", у:"u", ф:"f",
-    х:"h", ц:"ts", ч:"ch", ш:"sh", щ:"shch", ы:"y", э:"e", ю:"yu", я:"ya",
-  };
-  const slug = value.toLocaleLowerCase("ru").split("").map(char => transliteration[char] ?? char)
-    .join("").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  return slug.length >= 3 ? slug : "author-" + fallback.slice(0, 8);
-}
-
 export default function CreatorSubmissionsAdminPage() {
   const [items, setItems] = useState<Submission[]>([]);
   const [token, setToken] = useState("");
@@ -71,27 +60,16 @@ export default function CreatorSubmissionsAdminPage() {
     setError("");
     setNotice("");
     try {
-      if (status === "approved" && item.profilePublicationConsent && (item.type === "author" || item.type === "both")) {
-        const profile = await fetch(API + "/api/admin/authors", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify({
-            slug: makeSlug(item.displayName, item.id),
-            displayName: item.displayName,
-            bio: item.bio,
-            interests: item.interests,
-            published: true,
-          }),
-        });
-        if (!profile.ok) throw new Error("Не удалось создать публичную страницу автора. Заявка не была одобрена.");
-      }
       const response = await fetch(API + "/api/admin/creator-submissions/" + item.id, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ status, adminNote: "" }),
       });
       if (!response.ok) throw new Error("Не удалось сохранить решение по заявке.");
-      setNotice(status === "approved" ? "Заявка одобрена." : "Заявка отклонена.");
+      const result = await response.json().catch(() => ({}));
+      setNotice(status === "approved"
+        ? (result.accountLinked ? "Заявка одобрена. Права автора/чтеца назначены аккаунту." : "Заявка одобрена. Права будут назначены после регистрации и подтверждения этой почты.")
+        : "Заявка отклонена.");
       await load(token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось обработать заявку.");
