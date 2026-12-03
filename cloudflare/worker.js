@@ -101,6 +101,71 @@ function validatePublication(input) {
     meta_description: cleanString(input?.metaDescription, 320),
   };
 }
+
+const READER_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const PASSWORD_ITERATIONS = 310000;
+const bytesToHex = (bytes) => [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
+function randomToken(size = 32) {
+  const bytes = new Uint8Array(size);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+async function sha256Hex(value) {
+  return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+async function hashPassword(password, saltHex, iterations = PASSWORD_ITERATIONS) {
+  const salt = Uint8Array.from(saltHex.match(/.{2}/g) || [], (part) => parseInt(part, 16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+  return bytesToHex(new Uint8Array(bits));
+}
+function secureStringEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+async function readerRateLimited(db, action, ip, limit = 8) {
+  const row = await db.prepare("SELECT COUNT(*) AS total FROM account_rate_limits WHERE action=? AND ip=? AND attempted_at >= datetime('now','-15 minutes')").bind(action, ip).first();
+  return Number(row?.total || 0) >= limit;
+}
+async function recordReaderAttempt(db, action, ip) {
+  await db.prepare("INSERT INTO account_rate_limits (action,ip,attempted_at) VALUES (?,?,datetime('now'))").bind(action, ip).run();
+  await db.prepare("DELETE FROM account_rate_limits WHERE attempted_at < datetime('now','-7 days')").run();
+}
+async function readerAccountTablesReady(db) {
+  const row = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").first();
+  return Boolean(row);
+}
+async function sendVerificationEmail(env, email, displayName, token) {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
+  const baseUrl = String(env.APP_BASE_URL || "https://ludmilaharitonova721-commits.github.io/mybook-reader").replace(/\/$/, "");
+  const link = baseUrl + "/account/?verify=" + encodeURIComponent(token);
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: env.MAIL_FROM,
+      to: [email],
+      subject: "Подтвердите адрес электронной почты — MyBook Universe",
+      text: "Здравствуйте, " + displayName + "! Подтвердите адрес электронной почты, перейдя по ссылке: " + link + "\nСсылка действует 24 часа. Если вы не регистрировались, просто проигнорируйте это письмо.",
+      html: '<p>Здравствуйте!</p><p>Чтобы подтвердить адрес электронной почты для MyBook Universe, перейдите по ссылке:</p><p><a href="' + link + '">Подтвердить адрес</a></p><p>Ссылка действует 24 часа. Если вы не регистрировались, проигнорируйте это письмо.</p>',
+    }),
+  });
+  return response.ok;
+}
+async function readerSession(db, token) {
+  if (!token || token.length < 32 || token.length > 256) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await db.prepare(
+    "SELECT u.id,u.email,u.display_name,u.status,s.id AS session_id FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at > ? AND u.status='active'"
+  ).bind(tokenHash, new Date().toISOString()).first();
+  if (!row) return null;
+  const roles = await db.prepare("SELECT role FROM user_roles WHERE user_id=? ORDER BY role").bind(row.id).all();
+  await db.prepare("UPDATE user_sessions SET last_seen_at=? WHERE id=?").bind(new Date().toISOString(), row.session_id).run();
+  return { id: row.id, email: row.email, displayName: row.display_name, roles: (roles.results || []).map((item) => item.role) };
+}
+
 async function isRateLimited(db, ip) {
   const row = await db.prepare("SELECT COUNT(*) AS total FROM auth_attempts WHERE ip = ? AND attempted_at >= datetime('now', '-15 minutes')").bind(ip).first();
   return Number(row?.total || 0) >= 10;
@@ -129,6 +194,95 @@ export default {
         return json({ ok: true, service: "my-book-reader-api", version: 1 }, 200, cors);
       }
       if (!env.DB) return json({ error: "DATABASE_BINDING_MISSING" }, 500, cors);
+
+
+      // Reader accounts. These routes are inactive until migration 0005 is applied.
+      if (path.startsWith("/api/account/") || ["/api/auth/register", "/api/auth/verify-email", "/api/auth/reader-login", "/api/auth/logout"].includes(path)) {
+        if (!(await readerAccountTablesReady(env.DB))) return json({ error: "ACCOUNT_SYSTEM_NOT_READY" }, 503, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/register") {
+        if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (await readerRateLimited(env.DB, "register", ip, 5)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        const body = await readJson(request);
+        const email = cleanString(body?.email, 254).toLowerCase();
+        const displayName = cleanString(body?.displayName, 100);
+        const password = typeof body?.password === "string" ? body.password : "";
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !displayName || password.length < 12 || password.length > 128) {
+          return json({ error: "INVALID_REGISTRATION_DETAILS" }, 400, cors);
+        }
+        await recordReaderAttempt(env.DB, "register", ip);
+        const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+        if (existing) return json({ ok: true, message: "Если адрес можно использовать, письмо с подтверждением будет отправлено." }, 202, cors);
+        const id = crypto.randomUUID();
+        const salt = randomToken(16);
+        const passwordHash = await hashPassword(password, salt);
+        const now = new Date().toISOString();
+        const token = randomToken(32);
+        const tokenHash = await sha256Hex(token);
+        await env.DB.prepare("INSERT INTO users (id,email,display_name,password_hash,password_salt,password_iterations,status,created_at,updated_at) VALUES (?,?,?,?,?,?, 'pending',?,?)")
+          .bind(id, email, displayName, passwordHash, salt, PASSWORD_ITERATIONS, now, now).run();
+        await env.DB.prepare("INSERT INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'reader','system',?)").bind(id, now).run();
+        await env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
+          .bind(crypto.randomUUID(), id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()).run();
+        const delivered = await sendVerificationEmail(env, email, displayName, token);
+        if (!delivered) {
+          await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
+          return json({ error: "EMAIL_DELIVERY_UNAVAILABLE" }, 503, cors);
+        }
+        return json({ ok: true, message: "Проверьте почту и подтвердите адрес. Ссылка действует 24 часа." }, 202, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/verify-email") {
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (await readerRateLimited(env.DB, "verify_email", ip, 10)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        const body = await readJson(request);
+        const token = cleanString(body?.token, 128);
+        if (token.length < 32) return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
+        await recordReaderAttempt(env.DB, "verify_email", ip);
+        const tokenHash = await sha256Hex(token);
+        const record = await env.DB.prepare("SELECT id,user_id FROM email_verification_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at > ?")
+          .bind(tokenHash, new Date().toISOString()).first();
+        if (!record) return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
+        const now = new Date().toISOString();
+        await env.DB.prepare("UPDATE users SET status='active',email_verified_at=?,updated_at=? WHERE id=? AND status='pending'").bind(now, now, record.user_id).run();
+        await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE id=?").bind(now, record.id).run();
+        return json({ ok: true, message: "Почта подтверждена. Теперь можно войти." }, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/reader-login") {
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (await readerRateLimited(env.DB, "login", ip, 10)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        const body = await readJson(request);
+        const email = cleanString(body?.email, 254).toLowerCase();
+        const password = typeof body?.password === "string" ? body.password : "";
+        await recordReaderAttempt(env.DB, "login", ip);
+        const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,password_salt,password_iterations,status FROM users WHERE email=?").bind(email).first();
+        if (!user || user.status !== "active") return json({ error: user?.status === "pending" ? "EMAIL_NOT_VERIFIED" : "INVALID_CREDENTIALS" }, 401, cors);
+        const candidate = await hashPassword(password, user.password_salt, Number(user.password_iterations) || PASSWORD_ITERATIONS);
+        if (!secureStringEqual(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401, cors);
+        const token = randomToken(32);
+        const now = new Date().toISOString();
+        const expiresAt = new Date(Date.now() + READER_SESSION_TTL_SECONDS * 1000).toISOString();
+        await env.DB.prepare("INSERT INTO user_sessions (id,user_id,token_hash,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?)")
+          .bind(crypto.randomUUID(), user.id, await sha256Hex(token), now, expiresAt, now).run();
+        const roles = await env.DB.prepare("SELECT role FROM user_roles WHERE user_id=? ORDER BY role").bind(user.id).all();
+        return json({ token, expiresIn: READER_SESSION_TTL_SECONDS, user: { id: user.id, email: user.email, displayName: user.display_name, roles: (roles.results || []).map((item) => item.role) } }, 200, cors);
+      }
+
+      if (request.method === "GET" && path === "/api/account/me") {
+        const user = await readerSession(env.DB, getBearer(request));
+        if (!user) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        return json({ user }, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/logout") {
+        const token = getBearer(request);
+        if (token) await env.DB.prepare("UPDATE user_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL")
+          .bind(new Date().toISOString(), await sha256Hex(token)).run();
+        return json({ ok: true }, 200, cors);
+      }
 
       if (request.method === "POST" && path === "/api/auth/login") {
         if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "AUTH_NOT_CONFIGURED" }, 503, cors);
