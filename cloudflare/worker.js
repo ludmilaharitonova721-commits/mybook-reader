@@ -141,18 +141,22 @@ async function sendVerificationEmail(env, email, displayName, token) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
   const baseUrl = String(env.APP_BASE_URL || "https://ludmilaharitonova721-commits.github.io/mybook-reader").replace(/\/$/, "");
   const link = baseUrl + "/account/?verify=" + encodeURIComponent(token);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: env.MAIL_FROM,
-      to: [email],
-      subject: "Подтвердите адрес электронной почты — MyBook Universe",
-      text: "Здравствуйте, " + displayName + "! Подтвердите адрес электронной почты, перейдя по ссылке: " + link + "\nСсылка действует 24 часа. Если вы не регистрировались, просто проигнорируйте это письмо.",
-      html: '<p>Здравствуйте!</p><p>Чтобы подтвердить адрес электронной почты для MyBook Universe, перейдите по ссылке:</p><p><a href="' + link + '">Подтвердить адрес</a></p><p>Ссылка действует 24 часа. Если вы не регистрировались, проигнорируйте это письмо.</p>',
-    }),
-  });
-  return response.ok;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env.MAIL_FROM,
+        to: [email],
+        subject: "Подтвердите адрес электронной почты — MyBook Universe",
+        text: "Здравствуйте, " + displayName + "! Подтвердите адрес электронной почты, перейдя по ссылке: " + link + "\nСсылка действует 24 часа. Если вы не регистрировались, просто проигнорируйте это письмо.",
+        html: '<p>Здравствуйте!</p><p>Чтобы подтвердить адрес электронной почты для MyBook Universe, перейдите по ссылке:</p><p><a href="' + link + '">Подтвердить адрес</a></p><p>Ссылка действует 24 часа. Если вы не регистрировались, проигнорируйте это письмо.</p>',
+      }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 async function readerSession(db, token) {
   if (!token || token.length < 32 || token.length > 256) return null;
@@ -221,11 +225,13 @@ export default {
         const now = new Date().toISOString();
         const token = randomToken(32);
         const tokenHash = await sha256Hex(token);
-        await env.DB.prepare("INSERT INTO users (id,email,display_name,password_hash,password_salt,password_iterations,status,created_at,updated_at) VALUES (?,?,?,?,?,?, 'pending',?,?)")
-          .bind(id, email, displayName, passwordHash, salt, PASSWORD_ITERATIONS, now, now).run();
-        await env.DB.prepare("INSERT INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'reader','system',?)").bind(id, now).run();
-        await env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
-          .bind(crypto.randomUUID(), id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()).run();
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO users (id,email,display_name,password_hash,password_salt,password_iterations,status,created_at,updated_at) VALUES (?,?,?,?,?,?, 'pending',?,?)")
+            .bind(id, email, displayName, passwordHash, salt, PASSWORD_ITERATIONS, now, now),
+          env.DB.prepare("INSERT INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'reader','system',?)").bind(id, now),
+          env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
+            .bind(crypto.randomUUID(), id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
+        ]);
         const delivered = await sendVerificationEmail(env, email, displayName, token);
         if (!delivered) {
           await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
