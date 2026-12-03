@@ -114,7 +114,7 @@ test("reader login does not reveal whether an email is registered or pending", (
 
 test("reader verification resend is rate-limited, preserves old tokens on mail failure, and avoids account enumeration", () => {
   const resend = routeBlock('if (request.method === "POST" && path === "/api/auth/resend-verification")');
-  assert.match(resend, /readerRateLimited\\(env\\.DB, "resend_verification", ip, 3\\)/);
+  assert.match(resend, /readerRateLimited\\(env\\.DB, "verify_email", ip, 3\\)/);
   assert.match(resend, /status='pending'/);
   assert.match(resend, /INSERT INTO email_verification_tokens/);
   assert.match(resend, /const delivered = await sendVerificationEmail/);
