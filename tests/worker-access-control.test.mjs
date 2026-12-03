@@ -78,7 +78,7 @@ test("reader registration requires the account migration and a configured mail s
   assert.match(register, /env\.RESEND_API_KEY/);
   assert.match(register, /env\.MAIL_FROM/);
   assert.match(register, /PASSWORD_ITERATIONS/);
-  assert.match(register, /PBKDF2/);
+  assert.match(worker, /PBKDF2/);
   assert.match(register, /'pending'/);
   assert.match(register, /VALUES \(\?,'reader','system',\?\)/);
   assert.doesNotMatch(register, /body\?\.role|body\?\.roles|body\?\.userId/);
