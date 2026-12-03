@@ -82,6 +82,8 @@ test("reader registration requires the account migration and a configured mail s
   assert.match(register, /'pending'/);
   assert.match(register, /VALUES \(\?,'reader','system',\?\)/);
   assert.doesNotMatch(register, /body\?\.role|body\?\.roles|body\?\.userId/);
+  assert.match(register, /env\.DB\.batch\(\[/);
+  assert.match(register, /if \(!delivered\)[\s\S]*DELETE FROM users/);
 });
 
 test("reader verification tokens are hashed, expiring, and single-use", () => {
