@@ -207,6 +207,97 @@ export default {
         if (!(await readerAccountTablesReady(env.DB))) return json({ error: "ACCOUNT_SYSTEM_NOT_READY" }, 503, cors);
       }
 
+      // Reading journal routes are enabled only after migration 0006 is applied.
+      if (path.startsWith("/api/reading-events") || path.startsWith("/api/author/reading-journal") || path === "/api/account/privacy") {
+        const ready = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('author_content','reading_events','reader_privacy')"
+        ).first();
+        if (Number(ready?.total || 0) !== 3) return json({ error: "READING_JOURNAL_NOT_READY" }, 503, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/reading-events") {
+        const body = await readJson(request);
+        const itemType = ["book", "publication"].includes(body?.itemType) ? body.itemType : "";
+        const itemId = cleanString(body?.itemId, 100);
+        const eventType = ["open", "start", "progress", "complete"].includes(body?.eventType) ? body.eventType : "";
+        if (!itemType || !itemId || !eventType) return json({ error: "INVALID_READING_EVENT" }, 400, cors);
+        const item = itemType === "book"
+          ? await env.DB.prepare("SELECT id FROM library_books WHERE id=? AND published=1 AND rights_confirmed=1").bind(itemId).first()
+          : await env.DB.prepare("SELECT id FROM publications WHERE id=? AND published=1 AND status='published'").bind(itemId).first();
+        if (!item) return json({ error: "PUBLIC_WORK_NOT_FOUND" }, 404, cors);
+
+        const session = getBearer(request) ? await readerSession(env.DB, getBearer(request)) : null;
+        let visitorHash = "";
+        let readerUserId = null;
+        if (session) {
+          readerUserId = session.id;
+          visitorHash = await sha256Hex("reader:" + session.id);
+        } else {
+          const visitorId = cleanString(body?.visitorId, 128);
+          if (visitorId.length < 16) return json({ error: "VISITOR_ID_REQUIRED" }, 400, cors);
+          visitorHash = await sha256Hex("guest:" + visitorId);
+        }
+        let sourceHost = cleanString(body?.sourceHost, 180).toLowerCase();
+        if (sourceHost && !/^[a-z0-9.-]+(?::\d{1,5})?$/.test(sourceHost)) sourceHost = "";
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          "INSERT INTO reading_events (id,item_type,item_id,event_type,reader_user_id,visitor_key_hash,source_host,occurred_at) VALUES (?,?,?,?,?,?,?,?)"
+        ).bind(crypto.randomUUID(), itemType, itemId, eventType, readerUserId, visitorHash, sourceHost || "не определен", now).run();
+        return json({ ok: true, recordedAt: now }, 201, cors);
+      }
+
+      if (request.method === "GET" && path === "/api/author/reading-journal") {
+        const session = await readerSession(env.DB, getBearer(request));
+        if (!session) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        if (!session.roles.includes("author")) return json({ error: "AUTHOR_ROLE_REQUIRED" }, 403, cors);
+        const itemType = cleanString(url.searchParams.get("itemType"), 20);
+        const itemId = cleanString(url.searchParams.get("itemId"), 100);
+        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 20)));
+        const page = Math.max(0, Math.min(10000, Number(url.searchParams.get("page") || 0)));
+        const from = cleanString(url.searchParams.get("from"), 30);
+        const to = cleanString(url.searchParams.get("to"), 30);
+        const ownership = await env.DB.prepare(
+          "SELECT item_type,item_id FROM author_content WHERE author_user_id=? AND (?='' OR item_type=?) AND (?='' OR item_id=?)"
+        ).bind(session.id, itemType, itemType, itemId, itemId).all();
+        const owned = ownership.results || [];
+        if (!owned.length) return json({ items: [], page, limit, total: 0, uniqueReaders: 0, totalReads: 0, activeReaders: 0 }, 200, cors);
+        const clauses = ["author_content.author_user_id=?"];
+        const params = [session.id];
+        if (itemType) { clauses.push("reading_events.item_type=?"); params.push(itemType); }
+        if (itemId) { clauses.push("reading_events.item_id=?"); params.push(itemId); }
+        if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) { clauses.push("substr(reading_events.occurred_at,1,10)>=?"); params.push(from); }
+        if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) { clauses.push("substr(reading_events.occurred_at,1,10)<=?"); params.push(to); }
+        const where = clauses.join(" AND ");
+        const count = await env.DB.prepare(
+          "SELECT COUNT(*) AS total,COUNT(DISTINCT reading_events.visitor_key_hash) AS unique_readers,COUNT(DISTINCT CASE WHEN reading_events.event_type IN ('start','progress') AND datetime(reading_events.occurred_at)>=datetime('now','-5 minutes') THEN reading_events.visitor_key_hash END) AS active_readers FROM reading_events JOIN author_content ON author_content.item_type=reading_events.item_type AND author_content.item_id=reading_events.item_id WHERE " + where
+        ).bind(...params).first();
+        const rows = await env.DB.prepare(
+          "SELECT reading_events.id,reading_events.item_type,reading_events.item_id,reading_events.event_type,reading_events.source_host,reading_events.occurred_at,CASE WHEN reading_events.reader_user_id IS NOT NULL AND COALESCE(reader_privacy.show_nickname_in_journal,0)=1 THEN users.display_name ELSE 'Неизвестный читатель' END AS reader_label FROM reading_events JOIN author_content ON author_content.item_type=reading_events.item_type AND author_content.item_id=reading_events.item_id LEFT JOIN users ON users.id=reading_events.reader_user_id LEFT JOIN reader_privacy ON reader_privacy.user_id=reading_events.reader_user_id WHERE " + where + " ORDER BY reading_events.occurred_at DESC LIMIT ? OFFSET ?"
+        ).bind(...params, limit, page * limit).all();
+        return json({
+          items: (rows.results || []).map(row => ({ id: row.id, itemType: row.item_type, itemId: row.item_id, eventType: row.event_type, reader: row.reader_label, source: row.source_host, occurredAt: row.occurred_at })),
+          page, limit, total: Number(count?.total || 0), uniqueReaders: Number(count?.unique_readers || 0),
+          totalReads: Number(count?.total || 0), activeReaders: Number(count?.active_readers || 0)
+        }, 200, cors);
+      }
+
+      if (path === "/api/account/privacy" && request.method === "GET") {
+        const session = await readerSession(env.DB, getBearer(request));
+        if (!session) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const row = await env.DB.prepare("SELECT show_nickname_in_journal FROM reader_privacy WHERE user_id=?").bind(session.id).first();
+        return json({ showNicknameInJournal: Number(row?.show_nickname_in_journal || 0) === 1 }, 200, cors);
+      }
+
+      if (path === "/api/account/privacy" && request.method === "PATCH") {
+        const session = await readerSession(env.DB, getBearer(request));
+        if (!session) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        if (typeof body?.showNicknameInJournal !== "boolean") return json({ error: "PRIVACY_SETTING_REQUIRED" }, 400, cors);
+        await env.DB.prepare("INSERT INTO reader_privacy (user_id,show_nickname_in_journal,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET show_nickname_in_journal=excluded.show_nickname_in_journal,updated_at=excluded.updated_at")
+          .bind(session.id, body.showNicknameInJournal ? 1 : 0, new Date().toISOString()).run();
+        return json({ ok: true, showNicknameInJournal: body.showNicknameInJournal }, 200, cors);
+      }
+
       if (request.method === "POST" && path === "/api/auth/register") {
         if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
