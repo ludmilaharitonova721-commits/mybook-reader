@@ -65,7 +65,7 @@ test("owner login remains secret-backed and rate-limited", () => {
 
 test("public creator application cannot grant a role or create an author profile", () => {
   const application = routeBlock('if (request.method === "POST" && path === "/api/creator-submissions")');
-  assert.match(application, /status, created_at/);
+  assert.match(application, /status,\s*created_at/);
   assert.match(application, /'pending'/);
   assert.doesNotMatch(application, /INSERT INTO author_profiles/);
   assert.doesNotMatch(application, /user_roles|role\s*=/i);
