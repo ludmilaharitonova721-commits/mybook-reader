@@ -239,6 +239,10 @@ export default {
         }
         let sourceHost = cleanString(body?.sourceHost, 180).toLowerCase();
         if (sourceHost && !/^[a-z0-9.-]+(?::\d{1,5})?$/.test(sourceHost)) sourceHost = "";
+        const duplicate = await env.DB.prepare(
+          "SELECT id FROM reading_events WHERE item_type=? AND item_id=? AND event_type=? AND visitor_key_hash=? AND datetime(occurred_at)>=datetime('now','-10 seconds') LIMIT 1"
+        ).bind(itemType, itemId, eventType, visitorHash).first();
+        if (duplicate) return json({ ok: true, duplicate: true }, 200, cors);
         const now = new Date().toISOString();
         await env.DB.prepare(
           "INSERT INTO reading_events (id,item_type,item_id,event_type,reader_user_id,visitor_key_hash,source_host,occurred_at) VALUES (?,?,?,?,?,?,?,?)"
@@ -269,7 +273,7 @@ export default {
         if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) { clauses.push("substr(reading_events.occurred_at,1,10)<=?"); params.push(to); }
         const where = clauses.join(" AND ");
         const count = await env.DB.prepare(
-          "SELECT COUNT(*) AS total,COUNT(DISTINCT reading_events.visitor_key_hash) AS unique_readers,COUNT(DISTINCT CASE WHEN reading_events.event_type IN ('start','progress') AND datetime(reading_events.occurred_at)>=datetime('now','-5 minutes') THEN reading_events.visitor_key_hash END) AS active_readers FROM reading_events JOIN author_content ON author_content.item_type=reading_events.item_type AND author_content.item_id=reading_events.item_id WHERE " + where
+          "SELECT COUNT(*) AS total,COUNT(DISTINCT reading_events.visitor_key_hash) AS unique_readers,COUNT(DISTINCT CASE WHEN reading_events.event_type IN ('start','progress') AND datetime(reading_events.occurred_at)>=datetime('now','-5 minutes') THEN reading_events.visitor_key_hash END) AS active_readers,COUNT(DISTINCT CASE WHEN reading_events.event_type IN ('start','progress','complete') THEN reading_events.visitor_key_hash END) AS readers_started FROM reading_events JOIN author_content ON author_content.item_type=reading_events.item_type AND author_content.item_id=reading_events.item_id WHERE " + where
         ).bind(...params).first();
         const rows = await env.DB.prepare(
           "SELECT reading_events.id,reading_events.item_type,reading_events.item_id,reading_events.event_type,reading_events.source_host,reading_events.occurred_at,CASE WHEN reading_events.reader_user_id IS NOT NULL AND COALESCE(reader_privacy.show_nickname_in_journal,0)=1 THEN users.display_name ELSE 'Неизвестный читатель' END AS reader_label FROM reading_events JOIN author_content ON author_content.item_type=reading_events.item_type AND author_content.item_id=reading_events.item_id LEFT JOIN users ON users.id=reading_events.reader_user_id LEFT JOIN reader_privacy ON reader_privacy.user_id=reading_events.reader_user_id WHERE " + where + " ORDER BY reading_events.occurred_at DESC LIMIT ? OFFSET ?"
@@ -277,7 +281,7 @@ export default {
         return json({
           items: (rows.results || []).map(row => ({ id: row.id, itemType: row.item_type, itemId: row.item_id, eventType: row.event_type, reader: row.reader_label, source: row.source_host, occurredAt: row.occurred_at })),
           page, limit, total: Number(count?.total || 0), uniqueReaders: Number(count?.unique_readers || 0),
-          totalReads: Number(count?.total || 0), activeReaders: Number(count?.active_readers || 0)
+          readersStarted: Number(count?.readers_started || 0), activeReaders: Number(count?.active_readers || 0)
         }, 200, cors);
       }
 
