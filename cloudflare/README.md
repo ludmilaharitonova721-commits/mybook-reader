@@ -78,3 +78,10 @@ The repository now includes `wrangler.toml` and a manual workflow at `.github/wo
 3. Open Actions → “Deploy MyBook Reader API Worker” → Run workflow. The workflow checks out `main` and deploys the canonical Worker using the D1 binding in `wrangler.toml`.
 
 The workflow is manual only; commits and pull requests do not deploy automatically. Keep `ADMIN_PASSWORD` and `SESSION_SECRET` configured as Worker secrets in Cloudflare; they are not stored in GitHub. After a successful run, verify `https://my-book-reader-api.ludmilaharitonova721.workers.dev/health` returns JSON with `ok: true`.
+
+
+## 7. Reader accounts (manual activation)
+
+Reader registration and sign-in are implemented in the canonical Worker, but remain inactive until the owner manually applies migration `migrations/0005_reader_accounts.sql` after a D1 backup and configures the email sender. The Worker requires `RESEND_API_KEY` and `MAIL_FROM`; `APP_BASE_URL` is optional. It will return `ACCOUNT_SYSTEM_NOT_READY` or `REGISTRATION_NOT_CONFIGURED` instead of pretending registration works when setup is incomplete.
+
+See [`READER_ACCOUNTS_SETUP.md`](READER_ACCOUNTS_SETUP.md) for the safe activation sequence. Do not run the migration blindly or deploy before reviewing the account-auth PR and setting up email delivery.
