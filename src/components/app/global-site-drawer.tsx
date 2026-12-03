@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, PenSquare, Search } from "lucide-react";
+import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, PenSquare, Search, UserPlus } from "lucide-react";
 import BrandMark from "@/components/app/brand-mark";
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
@@ -28,7 +28,8 @@ const groups = [
     title: "АВТОРАМ И ЧИТАТЕЛЯМ",
     items: [
       { label: "Публикации", href: "/list_publication/", icon: Newspaper },
-      { label: "Войти как автор", href: "/list_publication/?editor=1", icon: PenSquare },
+      { label: "Вход владельца", href: "/list_publication/?editor=1", icon: PenSquare },
+      { label: "Стать автором", href: "/join/", icon: UserPlus },
       { label: "Блог автора", href: "/blog/", icon: NotebookPen },
       { label: "Аудиокниги", href: "/audiobooks/", icon: Headphones },
     ],
