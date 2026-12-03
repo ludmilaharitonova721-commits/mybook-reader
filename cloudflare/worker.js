@@ -251,8 +251,8 @@ export default {
       if (request.method === "POST" && path === "/api/auth/resend-verification") {
         if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        if (await readerRateLimited(env.DB, "verify_email", ip, 3)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
-        await recordReaderAttempt(env.DB, "verify_email", ip);
+        if (await readerRateLimited(env.DB, "resend_verification", ip, 3)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        await recordReaderAttempt(env.DB, "resend_verification", ip);
         const body = await readJson(request);
         const email = cleanString(body?.email, 254).toLowerCase();
         if (email && email.length <= 254) {
@@ -260,12 +260,17 @@ export default {
           if (pending) {
             const now = new Date().toISOString();
             const token = randomToken(32);
-            await env.DB.batch([
-              env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE user_id=? AND used_at IS NULL").bind(now, pending.id),
-              env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
-                .bind(crypto.randomUUID(), pending.id, await sha256Hex(token), now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
-            ]);
-            await sendVerificationEmail(env, pending.email, pending.display_name, token);
+            const tokenHash = await sha256Hex(token);
+            await env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
+              .bind(crypto.randomUUID(), pending.id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()).run();
+            const delivered = await sendVerificationEmail(env, pending.email, pending.display_name, token);
+            if (delivered) {
+              await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE user_id=? AND used_at IS NULL AND token_hash<>?")
+                .bind(new Date().toISOString(), pending.id, tokenHash).run();
+            } else {
+              await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL")
+                .bind(new Date().toISOString(), tokenHash).run();
+            }
           }
         }
         return json({ ok: true, message: "Если для этого адреса ожидает подтверждения аккаунт, новое письмо будет отправлено." }, 202, cors);
