@@ -251,8 +251,8 @@ export default {
       if (request.method === "POST" && path === "/api/auth/resend-verification") {
         if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-        if (await readerRateLimited(env.DB, "resend_verification", ip, 3)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
-        await recordReaderAttempt(env.DB, "resend_verification", ip);
+        if (await readerRateLimited(env.DB, "verify_email", ip, 3)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        await recordReaderAttempt(env.DB, "verify_email", ip);
         const body = await readJson(request);
         const email = cleanString(body?.email, 254).toLowerCase();
         if (email && email.length <= 254) {
