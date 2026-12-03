@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Menu, X, BookOpen, Library, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, Bookmark, Heart, Settings, PenSquare, Search } from "lucide-react";
+import BrandMark from "@/components/app/brand-mark";
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
 const groups = [
@@ -76,10 +77,7 @@ export default function GlobalSiteDrawer() {
             className="absolute inset-0 z-0 h-full w-full cursor-default bg-slate-950/65 backdrop-blur-sm"
           />
           <aside id="my-book-reader-site-drawer" aria-label="Меню MyBook Universe" className="absolute inset-y-0 left-0 z-10 flex w-[min(88vw,360px)] flex-col overflow-y-auto border-r bg-sidebar px-4 pb-6 pt-20 text-sidebar-foreground shadow-2xl">
-            <div className="drawer-brand mb-5 border-b pb-4">
-              <div className="text-lg font-bold tracking-wide">MYBOOK UNIVERSE</div>
-              <p className="drawer-caption mt-1 text-xs text-muted-foreground">Библиотека, чтение и публикации</p>
-            </div>
+            <div className="drawer-brand mb-5 border-b pb-4"><BrandMark /></div>
 
             <nav aria-label="Разделы MyBook Universe" className="flex flex-col gap-5">
               {groups.map(group => (
