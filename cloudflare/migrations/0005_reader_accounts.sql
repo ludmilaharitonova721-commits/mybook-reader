@@ -100,3 +100,6 @@ CREATE TABLE IF NOT EXISTS account_rate_limits (
 
 CREATE INDEX IF NOT EXISTS idx_account_rate_limits_action_ip_time
   ON account_rate_limits (action, ip, attempted_at);
+
+CREATE INDEX IF NOT EXISTS idx_account_rate_limits_time
+  ON account_rate_limits (attempted_at);

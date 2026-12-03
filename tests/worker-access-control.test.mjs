@@ -70,3 +70,43 @@ test("public creator application cannot grant a role or create an author profile
   assert.doesNotMatch(application, /INSERT INTO author_profiles/);
   assert.doesNotMatch(application, /user_roles|role\s*=/i);
 });
+
+test("reader registration requires the account migration and a configured mail sender", () => {
+  assert.match(worker, /readerAccountTablesReady\(env\.DB\)/);
+  assert.match(worker, /ACCOUNT_SYSTEM_NOT_READY/);
+  const register = routeBlock('if (request.method === "POST" && path === "/api/auth/register")');
+  assert.match(register, /env\.RESEND_API_KEY/);
+  assert.match(register, /env\.MAIL_FROM/);
+  assert.match(register, /PASSWORD_ITERATIONS/);
+  assert.match(worker, /PBKDF2/);
+  assert.match(register, /'pending'/);
+  assert.match(register, /VALUES \(\?,'reader','system',\?\)/);
+  assert.doesNotMatch(register, /body\?\.role|body\?\.roles|body\?\.userId/);
+  assert.match(register, /env\.DB\.batch\(\[/);
+  assert.match(register, /if \(!delivered\)[\s\S]*DELETE FROM users/);
+});
+
+test("reader verification tokens are hashed, expiring, and single-use", () => {
+  const verify = routeBlock('if (request.method === "POST" && path === "/api/auth/verify-email")');
+  assert.match(verify, /sha256Hex\(token\)/);
+  assert.match(verify, /used_at IS NULL/);
+  assert.match(verify, /expires_at > \?/);
+  assert.match(verify, /SET used_at=\?/);
+  assert.match(verify, /SET status='active'/);
+});
+
+test("reader sessions store token hashes and support server-side revocation", () => {
+  const login = routeBlock('if (request.method === "POST" && path === "/api/auth/reader-login")');
+  const me = routeBlock('if (request.method === "GET" && path === "/api/account/me")');
+  const logout = routeBlock('if (request.method === "POST" && path === "/api/auth/logout")');
+  assert.match(login, /await sha256Hex\(token\)/);
+  assert.match(login, /INSERT INTO user_sessions/);
+  assert.match(me, /readerSession\(env\.DB, getBearer\(request\)\)/);
+  assert.match(logout, /SET revoked_at=\?/);
+});
+
+test("reader login does not reveal whether an email is registered or pending", () => {
+  const login = routeBlock('if (request.method === "POST" && path === "/api/auth/reader-login")');
+  assert.match(login, /INVALID_CREDENTIALS/);
+  assert.doesNotMatch(login, /EMAIL_NOT_VERIFIED/);
+});
