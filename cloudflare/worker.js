@@ -203,7 +203,7 @@ export default {
 
 
       // Reader accounts. These routes are inactive until migration 0005 is applied.
-      if (path.startsWith("/api/account/") || ["/api/auth/register", "/api/auth/verify-email", "/api/auth/reader-login", "/api/auth/logout"].includes(path)) {
+      if (path.startsWith("/api/account/") || ["/api/auth/register", "/api/auth/resend-verification", "/api/auth/verify-email", "/api/auth/reader-login", "/api/auth/logout"].includes(path)) {
         if (!(await readerAccountTablesReady(env.DB))) return json({ error: "ACCOUNT_SYSTEM_NOT_READY" }, 503, cors);
       }
 
@@ -246,6 +246,34 @@ export default {
           return json({ error: "EMAIL_DELIVERY_UNAVAILABLE" }, 503, cors);
         }
         return json({ ok: true, message: "Проверьте почту и подтвердите адрес. Ссылка действует 24 часа." }, 202, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/auth/resend-verification") {
+        if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (await readerRateLimited(env.DB, "verify_email", ip, 3)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        await recordReaderAttempt(env.DB, "verify_email", ip);
+        const body = await readJson(request);
+        const email = cleanString(body?.email, 254).toLowerCase();
+        if (email && email.length <= 254) {
+          const pending = await env.DB.prepare("SELECT id,email,display_name FROM users WHERE email=? AND status='pending'").bind(email).first();
+          if (pending) {
+            const now = new Date().toISOString();
+            const token = randomToken(32);
+            const tokenHash = await sha256Hex(token);
+            await env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
+              .bind(crypto.randomUUID(), pending.id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()).run();
+            const delivered = await sendVerificationEmail(env, pending.email, pending.display_name, token);
+            if (delivered) {
+              await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE user_id=? AND used_at IS NULL AND token_hash<>?")
+                .bind(new Date().toISOString(), pending.id, tokenHash).run();
+            } else {
+              await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL")
+                .bind(new Date().toISOString(), tokenHash).run();
+            }
+          }
+        }
+        return json({ ok: true, message: "Если для этого адреса ожидает подтверждения аккаунт, новое письмо будет отправлено." }, 202, cors);
       }
 
       if (request.method === "POST" && path === "/api/auth/verify-email") {

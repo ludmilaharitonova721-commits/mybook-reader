@@ -31,6 +31,7 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<AccountUser | null>(null);
   const [notice, setNotice] = useState("");
+  const [canResendVerification, setCanResendVerification] = useState(false);
   const [error, setError] = useState("");
 
   const appPath = (path: string) => APP_BASE_PATH + path;
@@ -100,6 +101,7 @@ export default function AccountPage() {
       if (!response.ok) throw new Error(errorText[data.error] || "Не удалось выполнить запрос. Попробуйте ещё раз.");
       if (mode === "register") {
         setNotice(data.message || "Проверьте почту и подтвердите адрес.");
+        setCanResendVerification(true);
         setPassword("");
         setConfirmPassword("");
       } else {
@@ -183,6 +185,17 @@ export default function AccountPage() {
                   {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
                   {notice && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-100"><CheckCircle2 className="mr-2 inline h-4 w-4" />{notice}</p>}
                   <button type="submit" disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-5 py-3.5 text-sm font-bold text-[#111323] transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-60">{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}{busy ? "Подождите…" : mode === "login" ? "Войти в аккаунт" : "Зарегистрироваться"}</button>
+                  {mode === "register" && canResendVerification && <button type="button" disabled={busy || !email.trim()} onClick={async () => {
+                    setBusy(true); setError(""); setNotice("");
+                    try {
+                      const response = await fetch(API + "/api/auth/resend-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+                      const data = await response.json().catch(() => ({}));
+                      if (!response.ok) throw new Error(errorText[data.error] || "Не удалось отправить письмо. Попробуйте позже.");
+                      setNotice(data.message || "Если аккаунт ожидает подтверждения, письмо отправлено.");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Не удалось отправить письмо.");
+                    } finally { setBusy(false); }
+                  }} className="w-full rounded-xl border border-violet-300/25 px-5 py-3 text-sm font-semibold text-violet-100 hover:bg-violet-300/10 disabled:opacity-50">Отправить письмо повторно</button>}
                 </form>
                 <p className="mt-5 text-xs leading-5 text-white/40">Вход владельца сайта находится отдельно в административном разделе. Не вводите там пароль читательского аккаунта.</p>
               </>
