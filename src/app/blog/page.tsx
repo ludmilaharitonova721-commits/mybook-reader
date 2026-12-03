@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, Newspaper, Search, Share2, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import SiteNavigation from "@/components/app/site-navigation";
+import BrandMark from "@/components/app/brand-mark";
 
 type BlogPost = {
   id: string;
@@ -189,10 +190,7 @@ export default function BlogPage() {
           <a href={appPath("/")} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-amber-400 transition">
             <ArrowLeft className="h-4 w-4" /> К библиотеке
           </a>
-          <div className="flex items-center gap-3 text-sm text-gray-400">
-            <BookOpen className="h-4 w-4 text-amber-500" />
-            <span>MyBook Universe</span>
-          </div>
+          <BrandMark compact className="text-gray-300" />
           <div className="flex items-center gap-3">
             <a href={appPath("/list_publication/")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 transition">Кабинет автора</a>
             <ThemeToggle />
