@@ -256,12 +256,16 @@ export default {
         const token = cleanString(body?.token, 128);
         if (token.length < 32) return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
         const tokenHash = await sha256Hex(token);
-        const record = await env.DB.prepare("SELECT id,user_id FROM email_verification_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at > ?")
-          .bind(tokenHash, new Date().toISOString()).first();
-        if (!record) return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
         const now = new Date().toISOString();
-        await env.DB.prepare("UPDATE users SET status='active',email_verified_at=?,updated_at=? WHERE id=? AND status='pending'").bind(now, now, record.user_id).run();
-        await env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE id=?").bind(now, record.id).run();
+        const verified = await env.DB.batch([
+          env.DB.prepare("UPDATE email_verification_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at > ?")
+            .bind(now, tokenHash, now),
+          env.DB.prepare("UPDATE users SET status='active',email_verified_at=?,updated_at=? WHERE status='pending' AND id=(SELECT user_id FROM email_verification_tokens WHERE token_hash=? AND used_at=?)")
+            .bind(now, now, tokenHash, now),
+        ]);
+        if (!Number(verified?.[0]?.meta?.changes || 0) || !Number(verified?.[1]?.meta?.changes || 0)) {
+          return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
+        }
         return json({ ok: true, message: "Почта подтверждена. Теперь можно войти." }, 200, cors);
       }
 
