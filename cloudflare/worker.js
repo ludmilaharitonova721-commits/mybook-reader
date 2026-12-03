@@ -259,7 +259,7 @@ export default {
         const password = typeof body?.password === "string" ? body.password : "";
         await recordReaderAttempt(env.DB, "login", ip);
         const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,password_salt,password_iterations,status FROM users WHERE email=?").bind(email).first();
-        if (!user || user.status !== "active") return json({ error: user?.status === "pending" ? "EMAIL_NOT_VERIFIED" : "INVALID_CREDENTIALS" }, 401, cors);
+        if (!user || user.status !== "active") return json({ error: "INVALID_CREDENTIALS" }, 401, cors);
         const candidate = await hashPassword(password, user.password_salt, Number(user.password_iterations) || PASSWORD_ITERATIONS);
         if (!secureStringEqual(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401, cors);
         const token = randomToken(32);
