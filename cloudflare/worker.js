@@ -264,7 +264,7 @@ export default {
           "SELECT item_type,item_id FROM author_content WHERE author_user_id=? AND (?='' OR item_type=?) AND (?='' OR item_id=?)"
         ).bind(session.id, itemType, itemType, itemId, itemId).all();
         const owned = ownership.results || [];
-        if (!owned.length) return json({ items: [], page, limit, total: 0, uniqueReaders: 0, totalReads: 0, activeReaders: 0 }, 200, cors);
+        if (!owned.length) return json({ items: [], page, limit, total: 0, uniqueReaders: 0, readersStarted: 0, activeReaders: 0 }, 200, cors);
         const clauses = ["author_content.author_user_id=?"];
         const params = [session.id];
         if (itemType) { clauses.push("reading_events.item_type=?"); params.push(itemType); }
