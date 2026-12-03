@@ -134,8 +134,10 @@ async function recordReaderAttempt(db, action, ip) {
   await db.prepare("DELETE FROM account_rate_limits WHERE attempted_at < datetime('now','-7 days')").run();
 }
 async function readerAccountTablesReady(db) {
-  const row = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").first();
-  return Boolean(row);
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('users','user_roles','user_sessions','email_verification_tokens','password_reset_tokens','author_accounts','reader_favorites','reading_progress','account_rate_limits')"
+  ).first();
+  return Number(row?.total || 0) === 9;
 }
 async function sendVerificationEmail(env, email, displayName, token) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
