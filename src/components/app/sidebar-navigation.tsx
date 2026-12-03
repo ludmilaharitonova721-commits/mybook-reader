@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { BookOpen, Heart, Library, Search, Settings, FolderOpen, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, PenSquare, Sparkles, UserPlus } from "lucide-react";
+import { BookOpen, Heart, Library, Search, Settings, FolderOpen, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, PenSquare, UserPlus } from "lucide-react";
+import BrandMark from "@/components/app/brand-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -61,15 +62,7 @@ export default function SidebarNavigation({ activeSection, onSectionChange }: Si
   return (
     <aside className="flex h-full w-[272px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
       <div className="shrink-0 border-b border-sidebar-border px-5 pb-5 pt-7">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-bold tracking-wide">MYBOOK UNIVERSE</h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">Ваша книжная вселенная</p>
-          </div>
-        </div>
+        <BrandMark />
       </div>
 
       <nav aria-label="Разделы MyBook Universe" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5 [scrollbar-width:thin]">

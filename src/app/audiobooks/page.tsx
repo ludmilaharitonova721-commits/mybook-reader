@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, AudioLines, BookOpen, Clock3, Headphones, Play, Pause, Search, SlidersHorizontal, Sparkles, UserRound, Download } from "lucide-react";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import SiteNavigation from "@/components/app/site-navigation";
+import BrandMark from "@/components/app/brand-mark";
 
 type Chapter = { id: string; title: string; chapterNumber: number; audioUrl?: string; externalUrl?: string; durationSeconds?: number };
 type Audiobook = { id: string; title: string; description: string; genre: string; author: string; narrator: string; coverUrl: string; durationSeconds: number; views: number; chapters?: Chapter[] };
@@ -111,9 +112,7 @@ export default function AudiobooksPage() {
       <div className="mx-auto max-w-7xl">
         {/* Шапка */}
         <header className="mb-8 flex items-center justify-between gap-3">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-amber-400 transition">
-            <ArrowLeft className="h-4 w-4"/> MyBook Universe
-          </Link>
+          <div className="flex min-w-0 items-center gap-3"><Link href="/" aria-label="На главную MyBook Universe" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-gray-400 hover:text-amber-400 transition"><ArrowLeft className="h-4 w-4"/></Link><BrandMark compact className="text-gray-300" /></div>
           <div className="flex items-center gap-3">
             <Link href="/audiobooks/admin/" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm hover:bg-white/10 transition">Управление</Link>
             <ThemeToggle />
