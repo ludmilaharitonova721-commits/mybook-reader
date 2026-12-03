@@ -238,7 +238,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                 form.setValue("format", isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt");
               }}
             />
-            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ, DOCX до 20 МБ. DOCX импортируется как текст; сложное форматирование пока не сохраняется. PDF открывается постранично; OCR пока не включён.</p>
+            <p className="text-xs text-muted-foreground">TXT до 5 МБ, EPUB до 20 МБ, PDF до 50 МБ, FB2/RTF до 10 МБ, DOCX до 20 МБ. В DOCX сохраняются заголовки, базовое начертание и таблицы; сложная вёрстка, изображения и колонтитулы могут отличаться. PDF открывается постранично; для сканированных страниц доступно OCR в читалке. Для OCR нужен интернет, чтобы загрузить движок и языковые данные.</p>
             {bookFile && <p className="text-sm text-emerald-700 dark:text-emerald-400">Выбран файл: {bookFile.name}</p>}
             {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
           </section>
@@ -302,7 +302,7 @@ export const BookAddDialog = ({ isOpen, onClose, onBookAdded, collections }: Boo
                       >
                         <Image className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
                         <p className="text-sm text-muted-foreground mb-2">
-                          Drag and drop an image, or{" "}
+                          Перетащите изображение или{" "}
                           <button
                             type="button"
                             className="text-primary hover:underline"
