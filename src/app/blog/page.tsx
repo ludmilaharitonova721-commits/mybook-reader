@@ -192,7 +192,7 @@ export default function BlogPage() {
           </a>
           <BrandMark compact className="text-gray-300" />
           <div className="flex items-center gap-3">
-            <a href={appPath("/list_publication/")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 transition">Кабинет автора</a>
+            <a href={appPath("/account/")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 transition">Личный кабинет</a>
             <ThemeToggle />
           </div>
         </header>
