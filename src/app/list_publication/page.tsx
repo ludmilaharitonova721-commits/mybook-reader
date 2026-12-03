@@ -141,8 +141,8 @@ export default function PublicationsPage() {
   const editorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const editorRequested = new URLSearchParams(window.location.search).get("editor") === "1";
     try {
-      const editorRequested = new URLSearchParams(window.location.search).get("editor") === "1";
       if (editorRequested && !window.sessionStorage.getItem(TOKEN_KEY)) setLoginOpen(true);
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -163,7 +163,16 @@ export default function PublicationsPage() {
     const savedToken = window.sessionStorage.getItem(TOKEN_KEY);
     if (savedToken) apiFetch("/api/admin/publications", { headers: { Authorization: "Bearer " + savedToken } })
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
-      .then((data) => { setServerItems(Array.isArray(data.items) ? data.items : []); setApiAvailable(true); setIsAdmin(true); })
+      .then((data) => {
+        setServerItems(Array.isArray(data.items) ? data.items : []);
+        setApiAvailable(true);
+        setIsAdmin(true);
+        if (editorRequested) {
+          setEditingId(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Другое");
+          setSubcategory(""); setCoverUrl(""); setAuthor("Lina Winter"); setAuthorSignature("L.W.");
+          setSeoTitle(""); setMetaDescription(""); setEditorOpen(true);
+        }
+      })
       .catch(() => window.sessionStorage.removeItem(TOKEN_KEY));
   }, []);
 
@@ -338,7 +347,13 @@ export default function PublicationsPage() {
       const adminData = await adminResponse.json();
       setServerItems(Array.isArray(adminData.items) ? adminData.items : []);
       setApiAvailable(true); setIsAdmin(true); setAdminPassword(""); setLoginOpen(false);
-      setNotice("Вы вошли как автор. Управление публикациями доступно.");
+      const editorRequested = new URLSearchParams(window.location.search).get("editor") === "1";
+      if (editorRequested) {
+        setEditingId(null); setTitle(""); setExcerpt(""); setContent(""); setCategory("Другое");
+        setSubcategory(""); setCoverUrl(""); setAuthor("Lina Winter"); setAuthorSignature("L.W.");
+        setSeoTitle(""); setMetaDescription(""); setEditorOpen(true);
+      }
+      setNotice("Вход владельца выполнен. Доступно управление публикациями.");
     } catch (error) {
       window.sessionStorage.removeItem(TOKEN_KEY); setIsAdmin(false);
       setNotice(error instanceof Error ? error.message : "Не удалось выполнить вход.");
@@ -366,7 +381,7 @@ export default function PublicationsPage() {
           <div className="text-sm text-gray-400">{isAdmin ? <>Вы вошли как: <strong className="text-amber-400">{adminEmail}</strong></> : "Публичный каталог публикаций"}</div>
           <div className="flex flex-wrap items-center gap-3">
             <ThemeToggle />
-            {isAdmin ? <button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход автора</button>}
+            {isAdmin ? <><button onClick={openNew} className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-5 py-2 text-sm font-bold text-black"><Plus className="h-4 w-4" /> Новая публикация</button><button onClick={logoutAdmin} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm">Выйти</button></> : <button onClick={() => setLoginOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-amber-400">Вход владельца</button>}
             <a href={appPath("/")} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm"><ArrowLeft className="h-4 w-4" /> В библиотеку</a>
           </div>
         </header>
@@ -403,7 +418,7 @@ export default function PublicationsPage() {
         )}
 
         {notice && <div role="status" className="fixed bottom-6 left-1/2 z-[100] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-black">{notice}</div>}
-        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#12141a] p-6"><h2 className="mb-6 text-xl">Вход владельца</h2><label className="block text-sm">Электронная почта<input type="email" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" /></label><label className="mt-4 block text-sm">Пароль<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} required className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} className="absolute right-3 top-3">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-8 flex gap-3"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-xl border border-white/10 px-4 py-3">Отмена</button><button type="submit" className="flex-1 rounded-xl bg-amber-500 px-4 py-3 font-bold text-black">Войти</button></div></form></div>}
+        {loginOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"><form onSubmit={loginAdmin} className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#12141a] p-6"><h2 className="mb-2 text-xl">Вход владельца</h2><p className="mb-6 text-sm text-gray-400">Это административный вход. Авторский кабинет будет отдельным.</p><label className="block text-sm">Электронная почта<input type="email" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" /></label><label className="mt-4 block text-sm">Пароль<div className="relative mt-2"><input type={showAdminPassword ? "text" : "password"} value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} required className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 pr-12" /><button type="button" onClick={() => setShowAdminPassword((value) => !value)} className="absolute right-3 top-3">{showAdminPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></label><div className="mt-8 flex gap-3"><button type="button" onClick={() => setLoginOpen(false)} className="flex-1 rounded-xl border border-white/10 px-4 py-3">Отмена</button><button type="submit" className="flex-1 rounded-xl bg-amber-500 px-4 py-3 font-bold text-black">Войти</button></div></form></div>}
         {editorOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><section className="max-h-[96dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12141a] p-6"><div className="mb-6 flex items-center justify-between"><h2 className="text-2xl">{editingId ? "Изменить публикацию" : "Новая публикация"}</h2><button onClick={() => setEditorOpen(false)}><X className="h-6 w-6" /></button></div><div className="space-y-5"><label className="block text-sm">Название публикации<input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" /></label><label className="block text-sm">Краткое описание<textarea value={excerpt} onChange={(event) => setExcerpt(event.target.value)} rows={3} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" /></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm">Рубрика<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3"><option>Другое</option><option>Статьи</option><option>Руны</option><option>Истории</option><option>Обзоры</option><option>Литература</option><option>Заметки</option></select></label><label className="block text-sm">Автор<input value={author} onChange={(event) => setAuthor(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3" /></label></div><input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => handleCoverFile(event.target.files?.[0])} /><button type="button" onClick={() => coverInputRef.current?.click()} className="rounded-xl border border-white/10 px-4 py-2">Добавить обложку</button><div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" onInput={(event) => setContent(event.currentTarget.innerHTML)} className="min-h-48 rounded-xl border border-white/10 bg-black/20 p-4 outline-none" /></div><div className="mt-8 flex flex-wrap justify-end gap-3"><button onClick={() => setEditorOpen(false)} className="rounded-xl border border-white/10 px-5 py-2.5">Отмена</button><button onClick={() => savePublication(false)} className="rounded-xl border border-amber-500/30 px-5 py-2.5 text-amber-400">Сохранить</button><button onClick={() => savePublication(false, true)} className="rounded-xl border border-amber-500/30 px-5 py-2.5 text-amber-400">На одобрение</button><button onClick={() => savePublication(true)} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 font-bold text-black"><Check className="h-4 w-4" /> Опубликовать</button></div></section></div>}
       </div>
     </main>

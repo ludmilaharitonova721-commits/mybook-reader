@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BookOpen, Heart, Library, Search, Settings, FolderOpen, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, PenSquare, Sparkles } from "lucide-react";
+import { BookOpen, Heart, Library, Search, Settings, FolderOpen, Newspaper, NotebookPen, Headphones, Users, BookText, Tags, PenSquare, Sparkles, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,8 @@ const groups = [
     title: "АВТОРАМ И ЧИТАТЕЛЯМ",
     items: [
       { id: "publications", label: "Публикации", icon: Newspaper },
-      { id: "editor", label: "Войти как автор", icon: PenSquare },
+      { id: "editor", label: "Вход владельца", icon: PenSquare },
+      { id: "join", label: "Стать автором", icon: UserPlus },
       { id: "blog", label: "Блог автора", icon: NotebookPen },
       { id: "audiobooks", label: "Аудиокниги", icon: Headphones },
     ],
@@ -51,6 +52,7 @@ const groups = [
 const externalPaths: Record<string, string> = {
   publications: "/list_publication/",
   editor: "/list_publication/?editor=1",
+  join: "/join/",
   blog: "/blog/",
   audiobooks: "/audiobooks/",
 };
