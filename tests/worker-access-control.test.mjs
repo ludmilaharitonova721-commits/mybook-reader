@@ -93,6 +93,8 @@ test("reader verification tokens are hashed, expiring, and single-use", () => {
   assert.match(verify, /expires_at > \?/);
   assert.match(verify, /SET used_at=\?/);
   assert.match(verify, /SET status='active'/);
+  assert.match(verify, /env\.DB\.batch\(\[/);
+  assert.match(verify, /verified\?\.\[0\]\?\.meta\?\.changes/);
 });
 
 test("reader sessions store token hashes and support server-side revocation", () => {
