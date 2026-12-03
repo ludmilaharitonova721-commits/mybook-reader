@@ -160,6 +160,31 @@ async function sendVerificationEmail(env, email, displayName, token) {
     return false;
   }
 }
+async function applyApprovedCreatorRoles(db, user) {
+  const applications = await db.prepare(
+    "SELECT id,type,display_name,bio,interests,profile_publication_consent FROM creator_submissions WHERE email=? COLLATE NOCASE AND status='approved' ORDER BY reviewed_at DESC"
+  ).bind(user.email).all();
+  const now = new Date().toISOString();
+  for (const application of applications.results || []) {
+    if (application.type === "author" || application.type === "both") {
+      const base = cleanString(application.display_name, 100).toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "author";
+      const slug = base + "-" + String(application.id).replace(/-/g, "").slice(0, 8);
+      await db.batch([
+        db.prepare("INSERT INTO author_profiles (slug,display_name,bio,interests,published,created_at,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET display_name=excluded.display_name,bio=excluded.bio,interests=excluded.interests,published=excluded.published,updated_at=excluded.updated_at")
+          .bind(slug, application.display_name, application.bio || "", application.interests || "", Number(application.profile_publication_consent) === 1 ? 1 : 0, now, now),
+        db.prepare("INSERT OR IGNORE INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'author','owner-approval',?)").bind(user.id, now),
+        db.prepare("INSERT INTO author_accounts (user_id,author_slug,linked_by,linked_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET author_slug=excluded.author_slug,linked_by=excluded.linked_by,linked_at=excluded.linked_at")
+          .bind(user.id, slug, "owner-approval", now),
+      ]);
+    }
+    if (application.type === "narrator" || application.type === "both") {
+      await db.prepare("INSERT OR IGNORE INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'narrator','owner-approval',?)")
+        .bind(user.id, now).run();
+    }
+  }
+}
+
 async function readerSession(db, token) {
   if (!token || token.length < 32 || token.length > 256) return null;
   const tokenHash = await sha256Hex(token);
@@ -266,6 +291,9 @@ export default {
         if (!Number(verified?.[0]?.meta?.changes || 0) || !Number(verified?.[1]?.meta?.changes || 0)) {
           return json({ error: "INVALID_OR_EXPIRED_TOKEN" }, 400, cors);
         }
+        const verifiedUser = await env.DB.prepare("SELECT id,email FROM users WHERE id=(SELECT user_id FROM email_verification_tokens WHERE token_hash=? AND used_at=?)")
+          .bind(tokenHash, now).first();
+        if (verifiedUser) await applyApprovedCreatorRoles(env.DB, verifiedUser);
         return json({ ok: true, message: "Почта подтверждена. Теперь можно войти." }, 200, cors);
       }
 
@@ -608,10 +636,25 @@ export default {
         const body = await readJson(request);
         const status = ["pending", "approved", "rejected"].includes(body?.status) ? body.status : "";
         if (!status) return json({ error: "INVALID_SUBMISSION_STATUS" }, 400, cors);
-        const result = await env.DB.prepare("UPDATE creator_submissions SET status=?,admin_note=?,reviewed_at=? WHERE id=?")
-          .bind(status, cleanString(body.adminNote, 1000), new Date().toISOString(), creatorSubmissionMatch[1]).run();
-        if (!result.meta.changes) return json({ error: "SUBMISSION_NOT_FOUND" }, 404, cors);
-        return json({ ok: true, status }, 200, cors);
+        const application = await env.DB.prepare("SELECT id,type,email,rights_confirmed FROM creator_submissions WHERE id=?")
+          .bind(creatorSubmissionMatch[1]).first();
+        if (!application) return json({ error: "SUBMISSION_NOT_FOUND" }, 404, cors);
+        if (status === "approved" && (application.type === "author" || application.type === "both") && Number(application.rights_confirmed) !== 1) {
+          return json({ error: "AUTHOR_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        }
+        const reviewedAt = new Date().toISOString();
+        await env.DB.prepare("UPDATE creator_submissions SET status=?,admin_note=?,reviewed_at=? WHERE id=?")
+          .bind(status, cleanString(body.adminNote, 1000), reviewedAt, creatorSubmissionMatch[1]).run();
+        let linked = false;
+        if (status === "approved") {
+          const account = await env.DB.prepare("SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND status='active'")
+            .bind(application.email).first();
+          if (account) {
+            await applyApprovedCreatorRoles(env.DB, account);
+            linked = true;
+          }
+        }
+        return json({ ok: true, status, accountLinked: linked }, 200, cors);
       }
 
       if (path === "/api/admin/authors" && request.method === "POST") {
