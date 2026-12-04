@@ -76,7 +76,7 @@ export default function CreatorApplicationPage() {
   const labelClass = "block text-sm font-medium text-violet-100/90";
 
   return (
-    <main className="min-h-screen bg-[#090b16] px-4 py-8 text-white sm:px-6 sm:py-12">
+    <main className="mybook-studio-page min-h-screen bg-[#090b16] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto max-w-4xl">
         <a href="/mybook-reader/" className="inline-flex items-center gap-2 text-sm text-violet-200/70 transition hover:text-white">← MyBook Universe</a>
         <section className="relative mt-6 overflow-hidden rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#17152b] via-[#151a31] to-[#10243a] p-6 shadow-[0_20px_70px_-30px_rgba(130,100,255,0.5)] sm:p-10">
