@@ -158,8 +158,8 @@ export default function ReadingInterface({
           <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full hover:bg-current/10" aria-label="Назад">
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div className="hidden sm:block">
-            <p className="text-sm font-semibold truncate max-w-[200px]">{bookTitle}</p>
+          <div className="min-w-0">
+            <p className="max-w-[180px] truncate text-xs font-semibold sm:max-w-[200px] sm:text-sm">{bookTitle}</p>
             {onAuthorClick ? <button type="button" onClick={() => onAuthorClick(bookAuthor)} className="max-w-[200px] truncate text-left text-xs opacity-70 underline-offset-4 transition hover:opacity-100 hover:underline" title={"Открыть страницу автора: " + bookAuthor}>{bookAuthor} · страница автора ↗</button> : <p className="text-xs opacity-60 truncate max-w-[200px]">{bookAuthor}</p>}
           </div>
         </div>
