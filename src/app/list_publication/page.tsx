@@ -24,7 +24,7 @@ type Publication = {
   status?: "draft" | "pending" | "published";
 };
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "");
 const appPath = (path: string) => `${APP_BASE_PATH}${path}`;
 
 const STORAGE_KEY = "my-book-reader-publications-v1";
