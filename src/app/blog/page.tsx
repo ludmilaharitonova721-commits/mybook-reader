@@ -230,7 +230,7 @@ export default function BlogPage() {
           /* ===== ЛЕНТА БЛОГА ===== */
           <>
             {/* Баннер */}
-            <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 text-white shadow-2xl border border-white/10 sm:px-12 sm:py-16 mt-8">
+            <section className="mybook-editorial-hero relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 text-white shadow-2xl border border-white/10 sm:px-12 sm:py-16 mt-8">
               <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl" />
               <div className="pointer-events-none absolute -left-20 -bottom-20 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
               <div className="relative max-w-3xl">
