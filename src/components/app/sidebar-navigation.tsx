@@ -18,7 +18,7 @@ const groups = [
     title: "МОЯ БИБЛИОТЕКА",
     items: [
       { id: "library", label: "Моя библиотека", icon: Library },
-      { id: "reading", label: "Продолжить чтение", icon: BookOpen },
+      { id: "reading", label: "Читалка · продолжить", icon: BookOpen },
       { id: "search", label: "Поиск книг", icon: Search },
       { id: "favorites", label: "Избранное", icon: Heart },
     ],
