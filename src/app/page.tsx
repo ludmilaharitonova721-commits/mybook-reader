@@ -981,6 +981,7 @@ export default function HomePage() {
             </button>
             </div>
           </header>
+        )}
         {mobileMenuOpen && !currentBook && (
           <div className="fixed inset-0 z-40 md:hidden" role="presentation">
             <button type="button" aria-label="Закрыть меню" onClick={() => setMobileMenuOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
