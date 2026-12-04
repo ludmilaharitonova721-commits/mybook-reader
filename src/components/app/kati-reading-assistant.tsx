@@ -5,7 +5,7 @@ import { MessageCircle, Minimize2, Send, Sparkles, Volume2, VolumeX, X } from "l
 
 type Message = { id: number; from: "kati" | "visitor"; text: string; href?: string; linkLabel?: string };
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "");
 const destinations = {
   library: APP_BASE_PATH + "/",
   reader: APP_BASE_PATH + "/?section=reading",
