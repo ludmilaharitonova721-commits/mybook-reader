@@ -496,6 +496,19 @@ export default function HomePage() {
     setActiveSection(section);
   };
 
+  const openAuthorPage = (author: string) => {
+    const name = author.trim();
+    if (!name || name === "Автор не указан") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", "authors");
+    url.searchParams.set("author", name);
+    window.history.replaceState({}, "", url.toString());
+    setMobileMenuOpen(false);
+    setCurrentBook(null);
+    setCatalogPage(1);
+    setActiveSection("authors");
+  };
+
   const handleFavoriteToggle = (bookId: string) => {
     const selected = books.find((book) => book.id === bookId);
     if (activeSection === "favorites" && selected?.isFavorite) {
@@ -768,6 +781,7 @@ export default function HomePage() {
           bookId={currentBook.id}
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
+          onAuthorClick={openAuthorPage}
           bookCover={currentBook.coverUrl}
           content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
           docxBlocks={pages[currentPage - 1]?.docxBlocks}
@@ -937,6 +951,7 @@ export default function HomePage() {
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
             onBookDownload={handleBookDownload}
+            onAuthorClick={openAuthorPage}
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
