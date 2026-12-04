@@ -337,7 +337,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
 
   if (isAuthorMode) {
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+      <main className="mybook-catalog-page min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-7xl">
           <section className="mb-7 rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#111020] via-[#211b3b] to-[#101a30] p-6 shadow-[0_18px_55px_-25px_rgba(130,100,255,0.45)] sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-200/70">MyBook Universe · Творческие страницы</p><h1 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">Авторы</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">Знакомьтесь с авторами, открывайте их книги и переходите от одного произведения к другому.</p>
@@ -371,7 +371,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
       ["Добавлена", dateLabel(selected.dateAdded)],
     ];
     return (
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+      <main className="mybook-catalog-page min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
         <div className="mx-auto max-w-5xl">
           <button type="button" onClick={() => setSelectedId(null)} className="mb-6 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"><ArrowLeft className="h-4 w-4" /> Назад к каталогу</button>
           <div className="mybook-catalog-panel grid gap-7 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8 md:grid-cols-[220px_minmax(0,1fr)]">
@@ -422,7 +422,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
   }
 
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
+    <main className="mybook-catalog-page min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-10 md:pb-10">
       <div className="mx-auto max-w-7xl">
         <section className="mb-7 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">My Book Reader · Каталог</p>
