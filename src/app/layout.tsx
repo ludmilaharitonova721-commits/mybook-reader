@@ -5,7 +5,7 @@ import { PwaRegister } from '@/components/app/pwa-register'
 import GlobalSiteDrawer from '@/components/app/global-site-drawer'
 import KatiReadingAssistant from '@/components/app/kati-reading-assistant'
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === 'production' ? '/mybook-reader' : '')
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === 'true' ? '/mybook-reader' : '')
 const APP_ROOT = APP_BASE_PATH ? (APP_BASE_PATH.endsWith('/') ? APP_BASE_PATH : `${APP_BASE_PATH}/`) : '/'
 
 export const metadata = {
