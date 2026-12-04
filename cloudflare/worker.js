@@ -158,8 +158,25 @@ async function sendVerificationEmail(env, email, displayName, token) {
         html: '<p>Здравствуйте!</p><p>Чтобы подтвердить адрес электронной почты для MyBook Universe, перейдите по ссылке:</p><p><a href="' + link + '">Подтвердить адрес</a></p><p>Ссылка действует 24 часа. Если вы не регистрировались, проигнорируйте это письмо.</p>',
       }),
     });
+    if (!response.ok) {
+      let providerErrorName = "UnknownProviderError";
+      try {
+        const payload = await response.clone().json();
+        const candidate = typeof payload?.name === "string" ? payload.name : "";
+        if (/^[A-Za-z0-9_.-]{1,80}$/.test(candidate)) providerErrorName = candidate;
+      } catch {
+        // Do not log provider response bodies; they may contain personal data.
+      }
+      console.error("Resend email delivery failed", {
+        httpStatus: response.status,
+        errorName: providerErrorName,
+      });
+    }
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.error("Resend email request failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return false;
   }
 }
