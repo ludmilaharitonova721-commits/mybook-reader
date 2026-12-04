@@ -1,6 +1,7 @@
 @import "./premium.css";
 @import "./pwa-theme.css";
 @import "./editorial-typography.css";
+@import "./mybook-studio-shell.css";
 
 @media (max-width: 767px) {
   .reader-mobile-safe {
