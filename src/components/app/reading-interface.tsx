@@ -22,6 +22,7 @@ interface ReadingInterfaceProps {
   bookId?: string;
   bookTitle?: string;
   bookAuthor?: string;
+  onAuthorClick?: (author: string) => void;
   bookCover?: string;
   content?: string;
   docxBlocks?: DocxBlock[];
@@ -51,6 +52,7 @@ export default function ReadingInterface({
   bookId = "current-book",
   bookTitle = "Книга",
   bookAuthor = "Автор",
+  onAuthorClick,
   bookCover,
   content = "",
   docxBlocks,
@@ -158,7 +160,7 @@ export default function ReadingInterface({
           </Button>
           <div className="hidden sm:block">
             <p className="text-sm font-semibold truncate max-w-[200px]">{bookTitle}</p>
-            <p className="text-xs opacity-60 truncate max-w-[200px]">{bookAuthor}</p>
+            {onAuthorClick ? <button type="button" onClick={() => onAuthorClick(bookAuthor)} className="max-w-[200px] truncate text-left text-xs opacity-70 underline-offset-4 transition hover:opacity-100 hover:underline" title={"Открыть страницу автора: " + bookAuthor}>{bookAuthor} · страница автора ↗</button> : <p className="text-xs opacity-60 truncate max-w-[200px]">{bookAuthor}</p>}
           </div>
         </div>
         
