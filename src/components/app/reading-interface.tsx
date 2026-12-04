@@ -183,7 +183,7 @@ export default function ReadingInterface({
                 <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("bookmarks"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Bookmark className="h-5 w-5 text-violet-300" />Закладки</button>
                 <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("notes"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><StickyNote className="h-5 w-5 text-violet-300" />Заметки</button>
                 <div className="my-4 border-t border-white/10" />
-                <button type="button" onClick={() => { setSiteMenuOpen(false); onBack?.(); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Library className="h-5 w-5 text-violet-300" />Вернуться в библиотеку</button>
+                <button type="button" onClick={() => { setSiteMenuOpen(false); onBack?.(); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Library className="h-5 w-5 text-violet-300" />Выбрать книгу из библиотеки</button>
               </div>
             </motion.aside>
           </>
