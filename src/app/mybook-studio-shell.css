@@ -278,3 +278,103 @@
   }
   .mybook-studio-page section.relative { border-radius: 20px !important; }
 }
+
+
+/* Refined premium finish: clear hierarchy, tactile controls and calmer surfaces. */
+.mybook-home-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 310px;
+  background:
+    radial-gradient(ellipse at 84% 16%, color-mix(in srgb, var(--color-primary) 24%, transparent), transparent 29rem),
+    radial-gradient(ellipse at 12% 100%, color-mix(in srgb, #83b8e8 13%, transparent), transparent 25rem),
+    linear-gradient(118deg, color-mix(in srgb, var(--color-card) 96%, var(--color-primary)), var(--color-card) 78%) !important;
+}
+.mybook-home-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-radius: 18px;
+  pointer-events: none;
+}
+.mybook-home-title {
+  max-width: 15ch;
+  line-height: 1.04 !important;
+}
+.mybook-home-hero p {
+  max-width: 58ch;
+}
+.mybook-home-hero button,
+.mybook-library-toolbar button,
+.mybook-library-controls button,
+.mybook-book-card button {
+  -webkit-tap-highlight-color: transparent;
+}
+.mybook-library-toolbar {
+  z-index: 30;
+}
+.mybook-library-controls :where(input,select) {
+  min-height: 46px;
+  border-radius: 13px;
+  border-color: color-mix(in srgb, var(--color-primary) 13%, var(--color-border));
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.mybook-library-controls :where(input,select):focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  outline: none;
+}
+.mybook-book-card {
+  border-radius: 20px;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+.mybook-book-cover {
+  isolation: isolate;
+}
+.mybook-book-cover::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, rgb(8 7 18 / 16%));
+  pointer-events: none;
+}
+.mybook-book-card .mybook-book-info {
+  gap: 2px;
+}
+.mybook-book-card :where(button) {
+  min-height: 40px;
+  border-radius: 11px;
+}
+.mybook-studio-sidebar {
+  background-color: var(--color-sidebar) !important;
+}
+.mybook-studio-nav .mybook-studio-nav-item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .mybook-home-hero {
+    min-height: auto;
+    padding-top: 4.5rem !important;
+  }
+  .mybook-home-title {
+    font-size: clamp(2rem, 9vw, 2.8rem) !important;
+  }
+  .mybook-home-hero::after {
+    inset: 7px;
+    border-radius: 14px;
+  }
+  .mybook-book-card {
+    border-radius: 17px;
+  }
+  .mybook-book-card :where(button) {
+    min-height: 38px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mybook-library-controls :where(input,select) { transition: none; }
+}
