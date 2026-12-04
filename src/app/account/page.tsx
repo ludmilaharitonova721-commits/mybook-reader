@@ -28,6 +28,7 @@ export default function AccountPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<AccountUser | null>(null);
   const [notice, setNotice] = useState("");
@@ -84,7 +85,7 @@ export default function AccountPage() {
     setError("");
     setNotice("");
     if (mode === "register" && password !== confirmPassword) {
-      setError("Пароли не совпадают.");
+      setError("Пароли не совпадают. Нажмите значок глаза у каждого поля и проверьте оба значения.");
       return;
     }
     setBusy(true);
@@ -178,13 +179,13 @@ export default function AccountPage() {
                 <form onSubmit={submit} className="mt-6 space-y-4">
                   {mode === "register" && <label className="block text-sm text-white/75">Ваше имя<input className={field} value={displayName} onChange={e => setDisplayName(e.target.value)} required maxLength={100} autoComplete="name" placeholder="Имя или псевдоним" /></label>}
                   <label className="block text-sm text-white/75"><Mail className="mr-2 inline h-4 w-4" />Электронная почта<input className={field} type="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} autoComplete="email" placeholder="name@example.com" /></label>
-                  <label className="block text-sm text-white/75"><LockKeyhole className="mr-2 inline h-4 w-4" />Пароль<span className="relative mt-2 block"><input className={field + " pr-12"} type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} placeholder={mode === "register" ? "Не менее 12 символов" : "Ваш пароль"} /><button type="button" aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></span></label>
-                  {mode === "register" && <label className="block text-sm text-white/75">Повторите пароль<input className={field} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={12} maxLength={128} autoComplete="new-password" /></label>}
+                  <label className="block text-sm text-white/75"><LockKeyhole className="mr-2 inline h-4 w-4" />Пароль<span className="relative mt-2 block"><input className={field + " pr-12"} type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} placeholder={mode === "register" ? "Не менее 12 символов" : "Ваш пароль"} /><button type="button" aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></span></label>
+                  {mode === "register" && <label className="block text-sm text-white/75">Повторите пароль<span className="relative mt-2 block"><input className={field + " pr-12"} type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={12} maxLength={128} autoComplete="new-password" autoCapitalize="none" spellCheck={false} placeholder="Введите тот же пароль ещё раз" /><button type="button" aria-label={showConfirmPassword ? "Скрыть повтор пароля" : "Показать повтор пароля"} onClick={() => setShowConfirmPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white">{showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></span>{confirmPassword.length > 0 && <span className={"mt-2 block text-xs " + (password === confirmPassword ? "text-emerald-300" : "text-amber-200")}>{password === confirmPassword ? "Пароли совпадают" : "Пока не совпадают — проверьте оба поля"}</span>}</label>}
                   {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
                   {notice && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-100"><CheckCircle2 className="mr-2 inline h-4 w-4" />{notice}</p>}
                   <button type="submit" disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-5 py-3.5 text-sm font-bold text-[#111323] transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-60">{busy && <LoaderCircle className="h-4 w-4 animate-spin" />}{busy ? "Подождите…" : mode === "login" ? "Войти в аккаунт" : "Зарегистрироваться"}</button>
                 </form>
-                <p className="mt-5 text-xs leading-5 text-white/40">Вход владельца сайта находится отдельно в административном разделе. Не вводите там пароль читательского аккаунта.</p>
+                <p className="mt-5 text-xs leading-5 text-white/40">Это личный аккаунт читателя. Регистрация здесь не создаёт и не меняет аккаунт владельца платформы.</p>
               </>
             )}
           </section>
