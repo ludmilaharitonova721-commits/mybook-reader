@@ -4,7 +4,7 @@ import { BookOpen, Headphones, Library, Newspaper, NotebookPen, PenSquare, UserR
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "");
 const links = [
-  { id: "account", label: "Личный кабинет", href: "/account/", icon: UserRound },
+  { id: "account", label: "Вход / регистрация", href: "/account/", icon: UserRound },
   { id: "blog", label: "Блог", href: "/blog/", icon: NotebookPen },
   { id: "publications", label: "Публикации", href: "/list_publication/", icon: Newspaper },
   { id: "editor", label: "Кабинет владельца", href: "/list_publication/?editor=1", icon: PenSquare },
