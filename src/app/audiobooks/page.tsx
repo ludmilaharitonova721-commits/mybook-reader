@@ -108,7 +108,7 @@ export default function AudiobooksPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#0b0c10] text-gray-200 pb-32 pt-24 px-4 sm:px-6">
+    <main className="mybook-studio-page min-h-screen bg-[#0b0c10] text-gray-200 pb-32 pt-24 px-4 sm:px-6">
       <div className="mx-auto max-w-7xl">
         {/* Шапка */}
         <header className="mb-8 flex items-center justify-between gap-3">
