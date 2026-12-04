@@ -23,6 +23,13 @@ jobs:
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 execute my-book-reader-publications --remote --file cloudflare/migrations/0004_creator_portal.sql --config wrangler.toml
 
+      - name: Apply reader accounts D1 tables
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute my-book-reader-publications --remote --file cloudflare/migrations/0005_reader_accounts.sql --config wrangler.toml
+
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
