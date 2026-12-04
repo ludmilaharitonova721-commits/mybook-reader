@@ -707,11 +707,9 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({
       if (savedLanguage && translations[savedLanguage]) {
         setLanguage(savedLanguage);
       } else {
-        // Try to detect browser language
-        const browserLang = navigator.language.split('-')[0] as Language;
-        if (translations[browserLang]) {
-          setLanguage(browserLang);
-        }
+        // MyBook Universe is Russian-first: use Russian unless the reader
+        // has explicitly selected and saved another supported language.
+        setLanguage(defaultLanguage);
       }
     }
   }, []);
