@@ -5,7 +5,7 @@ import BrandMark from "@/components/app/brand-mark";
 import { ArrowLeft, BookOpen, CheckCircle2, Eye, EyeOff, Headphones, LoaderCircle, LockKeyhole, Mail, UserRound } from "lucide-react";
 
 const API = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === "true" ? "/mybook-reader" : "");
 const TOKEN_KEY = "mybook-reader-reader-session";
 
 type AccountUser = { id: string; email: string; displayName: string; roles: string[] };
