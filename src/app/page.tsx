@@ -489,26 +489,6 @@ export default function HomePage() {
     }
   };
 
-  const changeSection = (section: string) => {
-    setMobileMenuOpen(false);
-    setCurrentBook(null);
-    setCatalogPage(1);
-    setActiveSection(section);
-  };
-
-  const openAuthorPage = (author: string) => {
-    const name = author.trim();
-    if (!name || name === "Автор не указан") return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("section", "authors");
-    url.searchParams.set("author", name);
-    window.history.replaceState({}, "", url.toString());
-    setMobileMenuOpen(false);
-    setCurrentBook(null);
-    setCatalogPage(1);
-    setActiveSection("authors");
-  };
-
   const handleFavoriteToggle = (bookId: string) => {
     const selected = books.find((book) => book.id === bookId);
     if (activeSection === "favorites" && selected?.isFavorite) {
@@ -577,6 +557,55 @@ export default function HomePage() {
 
     setCurrentBook(bookToOpen);
     setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+    try { window.localStorage.setItem("mybook-last-read-book", book.id); } catch { /* ignore */ }
+    setMobileMenuOpen(false);
+  };
+
+  const handleContinueReading = async () => {
+    setMobileMenuOpen(false);
+    try {
+      const storedBooks = await getStoredBooks();
+      let lastBookId = "";
+      try { lastBookId = window.localStorage.getItem("mybook-last-read-book") ?? ""; } catch { /* ignore */ }
+      const lastBook = storedBooks.find((book) => book.id === lastBookId);
+      const unfinished = storedBooks
+        .filter((book) => (book.progress ?? 0) > 0 && (book.progress ?? 0) < 100)
+        .sort((a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime())[0];
+      const nextBook = lastBook ?? unfinished ?? [...storedBooks].sort((a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime())[0];
+      if (!nextBook) {
+        setCurrentBook(null);
+        setActiveSection("library");
+        setStorageMessage("Пока нет книг для продолжения. Добавьте книгу в библиотеку, чтобы начать чтение.");
+        return;
+      }
+      await handleBookRead(nextBook.id);
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось восстановить последнюю книгу.");
+    }
+  };
+
+  const changeSection = (section: string) => {
+    setMobileMenuOpen(false);
+    if (section === "reading") {
+      void handleContinueReading();
+      return;
+    }
+    setCurrentBook(null);
+    setCatalogPage(1);
+    setActiveSection(section);
+  };
+
+  const openAuthorPage = (author: string) => {
+    const name = author.trim();
+    if (!name || name === "Автор не указан") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", "authors");
+    url.searchParams.set("author", name);
+    window.history.replaceState({}, "", url.toString());
+    setMobileMenuOpen(false);
+    setCurrentBook(null);
+    setCatalogPage(1);
+    setActiveSection("authors");
   };
 
   const handleBookDownload = async (book: { id: string; title: string; fileFormat?: string }) => {
