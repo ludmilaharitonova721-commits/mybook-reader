@@ -192,6 +192,26 @@ const paginateDocxBlocks = (blocks: DocxBlock[], maxLength = 2400): DocxBlock[][
   return pages;
 };
 
+const ACCENT_PALETTES = [
+  { id: "lavender", name: "Лаванда", color: "#b59bff" },
+  { id: "iris", name: "Ирис", color: "#7658c6" },
+  { id: "lilac", name: "Лиловый", color: "#d7a8d5" },
+  { id: "sky", name: "Небо", color: "#83b8e8" },
+  { id: "cream", name: "Сливки", color: "#b8a78b" },
+] as const;
+
+const applyAccentPalette = (paletteId: string) => {
+  const palette = ACCENT_PALETTES.find((item) => item.id === paletteId) ?? ACCENT_PALETTES[0];
+  const root = document.documentElement;
+  root.style.setProperty("--color-primary", palette.color);
+  root.style.setProperty("--color-ring", palette.color);
+  root.style.setProperty("--color-sidebar-primary", palette.color);
+  root.style.setProperty("--color-primary-foreground", "#211735");
+  root.style.setProperty("--color-sidebar-primary-foreground", "#211735");
+  root.style.setProperty("--color-accent", `color-mix(in srgb, ${palette.color} 19%, var(--color-card))`);
+  root.style.setProperty("--color-sidebar-accent", `color-mix(in srgb, ${palette.color} 16%, var(--color-sidebar))`);
+};
+
 const readingSettings = { fontSize: 18, fontFamily: "georgia", theme: "light", lineHeight: 1.6, margin: 32, pageWidth: "standard" as const, textAlign: "left" as const };
 
 const paginateText = (source: string, maxLength = 2400): string[] => {
@@ -215,6 +235,12 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [accentPalette, setAccentPalette] = useState("lavender");
+  const handlePaletteChange = (paletteId: string) => {
+    setAccentPalette(paletteId);
+    applyAccentPalette(paletteId);
+    try { window.localStorage.setItem("my-book-reader-accent-palette", paletteId); } catch { /* ignore */ }
+  };
   const handleThemeToggle = () => {
     setIsDarkMode((current) => {
       const next = !current;
@@ -267,6 +293,16 @@ export default function HomePage() {
     const requestedSection = new URLSearchParams(window.location.search).get("section");
     const allowedSections = ["library", "reading", "authors", "titles", "genres", "collections", "favorites", "search", "settings"];
     if (requestedSection && allowedSections.includes(requestedSection)) setActiveSection(requestedSection);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedPalette = window.localStorage.getItem("my-book-reader-accent-palette") || "lavender";
+      setAccentPalette(savedPalette);
+      applyAccentPalette(savedPalette);
+    } catch {
+      applyAccentPalette("lavender");
+    }
   }, []);
 
   useEffect(() => {
@@ -769,8 +805,8 @@ export default function HomePage() {
             <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
               <h2 className="mb-2 text-lg font-semibold">Внешний вид</h2>
               <p className="mb-4 text-sm text-muted-foreground">Выберите удобный режим оформления. Светлая и тёмная темы доступны в меню приложения и сохраняют ваш выбор на этом устройстве.</p>
-              <div className="flex flex-wrap gap-3" aria-label="Палитра приложения">
-                {[["Лаванда","#b59bff"],["Ирис","#7658c6"],["Лиловый","#d7a8d5"],["Небо","#83b8e8"],["Сливки","#f6f3fb"]].map(([name,color]) => <div key={name} className="flex items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs"><span className="h-5 w-5 rounded-full border border-black/10" style={{backgroundColor:color}} />{name}</div>)}
+              <div className="flex flex-wrap gap-2" aria-label="Палитра приложения">
+                {ACCENT_PALETTES.map((palette) => <button key={palette.id} type="button" onClick={() => handlePaletteChange(palette.id)} aria-pressed={accentPalette === palette.id} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition ${accentPalette === palette.id ? "border-primary bg-accent text-foreground shadow-sm ring-2 ring-ring/30" : "border-border bg-background text-foreground hover:bg-accent"}`}><span className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: palette.color }} />{palette.name}{accentPalette === palette.id ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}</button>)}
               </div>
             </section>
                         <section className="mb-5 rounded-2xl border bg-card p-6 shadow-sm">
