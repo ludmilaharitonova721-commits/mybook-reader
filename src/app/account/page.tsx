@@ -98,7 +98,7 @@ export default function AccountPage() {
         body: JSON.stringify(payload),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(errorText[data.error] || "Не удалось выполнить запрос. Попробуйте ещё раз.");
+      if (!response.ok) throw new Error(errorText[data.error] || `Ошибка сервера (${response.status}): ${typeof data.error === "string" ? data.error : "неизвестная причина"}.`);
       if (mode === "register") {
         setNotice(data.message || "Проверьте почту и подтвердите адрес.");
         setPassword("");
@@ -109,7 +109,7 @@ export default function AccountPage() {
         setPassword("");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Произошла ошибка.");
+      setError(err instanceof TypeError ? "Не удалось связаться с сервером. Возможна сетевая ошибка или блокировка CORS. Проверьте соединение и сообщите об этой ошибке." : err instanceof Error ? err.message : "Произошла ошибка.");
     } finally {
       setBusy(false);
     }
