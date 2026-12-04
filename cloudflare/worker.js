@@ -1,4 +1,7 @@
-const ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
+const ALLOWED_ORIGINS = new Set([
+  "https://ludmilaharitonova721-commits.github.io",
+  "https://mybook-universe-preview.onrender.com",
+]);
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -10,9 +13,9 @@ const json = (data, status = 200, headers = {}) =>
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
-  if (origin !== ALLOWED_ORIGIN) return {};
+  if (!ALLOWED_ORIGINS.has(origin)) return {};
   return {
-    "access-control-allow-origin": ALLOWED_ORIGIN,
+    "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "Content-Type, Authorization",
     "access-control-max-age": "86400",
@@ -188,10 +191,10 @@ export default {
     const cors = corsHeaders(request);
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
-      if (origin !== ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+      if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: cors });
     }
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
 
