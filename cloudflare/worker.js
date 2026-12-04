@@ -197,6 +197,7 @@ export default {
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
+    let diagnosticStage = "request";
 
     try {
       if (request.method === "GET" && (path === "/" || path === "/health")) {
@@ -207,14 +208,19 @@ export default {
 
       // Reader accounts. These routes are inactive until migration 0005 is applied.
       if (path.startsWith("/api/account/") || ["/api/auth/register", "/api/auth/verify-email", "/api/auth/reader-login", "/api/auth/logout"].includes(path)) {
+        diagnosticStage = "reader_account_schema_check";
         if (!(await readerAccountTablesReady(env.DB))) return json({ error: "ACCOUNT_SYSTEM_NOT_READY" }, 503, cors);
       }
 
       if (request.method === "POST" && path === "/api/auth/register") {
+        diagnosticStage = "registration_configuration_check";
         if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "REGISTRATION_NOT_CONFIGURED" }, 503, cors);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        diagnosticStage = "registration_rate_limit_check";
         if (await readerRateLimited(env.DB, "register", ip, 5)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429, cors);
+        diagnosticStage = "registration_record_attempt";
         await recordReaderAttempt(env.DB, "register", ip);
+        diagnosticStage = "registration_parse_request";
         const body = await readJson(request);
         const email = cleanString(body?.email, 254).toLowerCase();
         const displayName = cleanString(body?.displayName, 100);
@@ -224,14 +230,17 @@ export default {
         if (emailParts.length !== 2 || !emailParts[0] || !emailDomain.includes(".") || emailDomain.startsWith(".") || emailDomain.endsWith(".") || !displayName || password.length < 12 || password.length > 128) {
           return json({ error: "INVALID_REGISTRATION_DETAILS" }, 400, cors);
         }
+        diagnosticStage = "registration_lookup_existing_user";
         const existing = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
         if (existing) return json({ ok: true, message: "Если адрес можно использовать, письмо с подтверждением будет отправлено." }, 202, cors);
         const id = crypto.randomUUID();
         const salt = randomToken(16);
+        diagnosticStage = "registration_hash_password";
         const passwordHash = await hashPassword(password, salt);
         const now = new Date().toISOString();
         const token = randomToken(32);
         const tokenHash = await sha256Hex(token);
+        diagnosticStage = "registration_insert_account_records";
         await env.DB.batch([
           env.DB.prepare("INSERT INTO users (id,email,display_name,password_hash,password_salt,password_iterations,status,created_at,updated_at) VALUES (?,?,?,?,?,?, 'pending',?,?)")
             .bind(id, email, displayName, passwordHash, salt, PASSWORD_ITERATIONS, now, now),
@@ -239,8 +248,10 @@ export default {
           env.DB.prepare("INSERT INTO email_verification_tokens (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
             .bind(crypto.randomUUID(), id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
         ]);
+        diagnosticStage = "registration_send_verification_email";
         const delivered = await sendVerificationEmail(env, email, displayName, token);
         if (!delivered) {
+          diagnosticStage = "registration_rollback_after_email_failure";
           await env.DB.batch([
             env.DB.prepare("DELETE FROM email_verification_tokens WHERE user_id=?").bind(id),
             env.DB.prepare("DELETE FROM user_roles WHERE user_id=?").bind(id),
@@ -248,6 +259,7 @@ export default {
           ]);
           return json({ error: "EMAIL_DELIVERY_UNAVAILABLE" }, 503, cors);
         }
+        diagnosticStage = "registration_complete";
         return json({ ok: true, message: "Проверьте почту и подтвердите адрес. Ссылка действует 24 часа." }, 202, cors);
       }
 
@@ -796,6 +808,13 @@ export default {
       return json({ error: "NOT_FOUND" }, 404, cors);
     } catch (error) {
       const message = error instanceof Error ? error.message : "INTERNAL_ERROR";
+      if (path === "/api/auth/register") {
+        console.error("Reader registration failed", {
+          stage: diagnosticStage,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: message,
+        });
+      }
       if (message === "BODY_TOO_LARGE") return json({ error: message }, 413, cors);
       if (message === "INVALID_JSON") return json({ error: message }, 400, cors);
       if (message === "TITLE_AND_CONTENT_REQUIRED" || message === "COVER_MUST_BE_HTTPS_URL" || message === "COVER_TOO_LARGE") return json({ error: message }, 400, cors);
