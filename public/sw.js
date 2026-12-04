@@ -1,5 +1,5 @@
 // Bump the shell cache so deployed fixes are not masked by an older offline bundle.
-const CACHE_NAME = 'my-book-reader-v2';
+const CACHE_NAME = 'my-book-reader-v3';
 const APP_ROOT = new URL('./', self.registration.scope).pathname;
 const APP_SHELL = [APP_ROOT, new URL('manifest.webmanifest', self.registration.scope).pathname, new URL('icon.svg', self.registration.scope).pathname];
 
