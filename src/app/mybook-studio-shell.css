@@ -155,3 +155,79 @@
 @media (prefers-reduced-motion: reduce) {
   .mybook-book-card { transition: none; }
 }
+
+
+/* Catalog, author directory and book details share the same studio surfaces. */
+.mybook-catalog-page {
+  color: var(--color-foreground);
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 30rem),
+    var(--color-background);
+}
+.mybook-catalog-page .mybook-catalog-hero {
+  border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 36%),
+    linear-gradient(120deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card)) !important;
+  box-shadow: 0 18px 48px rgb(15 10 35 / 8%);
+  color: var(--color-foreground);
+}
+.mybook-catalog-page .mybook-catalog-hero :where(h1,h2,p) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page .mybook-catalog-hero :where(p) {
+  opacity: .76;
+}
+.mybook-catalog-page .mybook-catalog-panel,
+.mybook-catalog-page .mybook-catalog-book-card {
+  border-color: var(--color-border) !important;
+  border-radius: 20px;
+  background: var(--color-card) !important;
+  color: var(--color-foreground);
+  box-shadow: 0 12px 34px rgb(20 16 38 / 7%);
+}
+.mybook-catalog-page .mybook-catalog-book-card {
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.mybook-catalog-page .mybook-catalog-book-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)) !important;
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.mybook-catalog-page .mybook-catalog-book-card :where(h3) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page .mybook-catalog-book-card :where(p) {
+  color: var(--color-primary) !important;
+}
+.mybook-catalog-page .mybook-author-card,
+.mybook-catalog-page .mybook-genre-card {
+  border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--color-primary) 20%, transparent), transparent 65%),
+    linear-gradient(145deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card)) !important;
+  box-shadow: 0 12px 32px rgb(20 16 38 / 8%);
+}
+.mybook-catalog-page .mybook-author-card :where(span),
+.mybook-catalog-page .mybook-genre-card :where(span) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page :where(input,select) {
+  min-height: 44px;
+}
+.mybook-catalog-page button:focus-visible,
+.mybook-catalog-page a:focus-visible {
+  outline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .mybook-catalog-page {
+    padding-top: 1rem;
+  }
+  .mybook-catalog-page .mybook-catalog-hero {
+    border-radius: 0 0 20px 20px;
+    padding: 1.15rem;
+  }
+  .mybook-catalog-page .mybook-catalog-book-card {
+    border-radius: 15px;
+  }
+}
