@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Plus, Search, Download, Upload, Moon, Sun, Check } from "lucide-react";
+import { BookOpen, Plus, Search, Download, Upload, Moon, Sun, Check, Menu, X } from "lucide-react";
 import CatalogBrowser from "@/components/app/catalog-browser";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
@@ -234,6 +234,7 @@ const paginateText = (source: string, maxLength = 2400): string[] => {
 
 export default function HomePage() {
   const [activeSection, setActiveSection] = useState("library");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [accentPalette, setAccentPalette] = useState("lavender");
   const handlePaletteChange = (paletteId: string) => {
@@ -489,6 +490,7 @@ export default function HomePage() {
   };
 
   const changeSection = (section: string) => {
+    setMobileMenuOpen(false);
     setCurrentBook(null);
     setCatalogPage(1);
     setActiveSection(section);
@@ -958,20 +960,35 @@ export default function HomePage() {
         )}
 
         {!currentBook && (
-          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/95 pl-16 pr-4 backdrop-blur-xl md:hidden">
-            <div className="flex items-center gap-2 font-semibold">
+          <header className="fixed left-0 right-0 top-0 z-50 pointer-events-auto flex h-14 items-center justify-between border-b bg-background/95 px-3 backdrop-blur-xl md:hidden">
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"} aria-expanded={mobileMenuOpen} aria-controls="mybook-mobile-navigation" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-accent">
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
+              <div className="flex min-w-0 items-center gap-2 font-semibold">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                 <BookOpen className="h-4 w-4" />
               </span>
-              <span className="leading-tight">MYBOOK UNIVERSE<small className="block text-[10px] font-normal text-muted-foreground">Библиотека и чтение</small></span>
+              <span className="truncate leading-tight">MYBOOK UNIVERSE<small className="block text-[10px] font-normal text-muted-foreground">Библиотека и чтение</small></span>
+              </div>
             </div>
+            <div className="flex shrink-0 items-center gap-2">
             <button onClick={handleThemeToggle} className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-foreground" aria-label={isDarkMode ? "Включить светлую тему" : "Включить тёмную тему"} type="button">
               {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <button onClick={() => setIsBookAddDialogOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground" aria-label="Добавить книгу" type="button">
               <Plus className="h-4 w-4" />
             </button>
+            </div>
           </header>
+        {mobileMenuOpen && !currentBook && (
+          <div className="fixed inset-0 z-40 md:hidden" role="presentation">
+            <button type="button" aria-label="Закрыть меню" onClick={() => setMobileMenuOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
+            <div id="mybook-mobile-navigation" className="absolute bottom-0 left-0 top-14 w-[min(88vw,360px)] overflow-hidden border-r border-border bg-sidebar shadow-2xl shadow-black/30">
+              <SidebarNavigation activeSection={activeSection} onSectionChange={changeSection} />
+            </div>
+          </div>
+        )}
         )}
 
         {renderContent()}
