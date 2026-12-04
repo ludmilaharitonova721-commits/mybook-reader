@@ -106,7 +106,7 @@ function validatePublication(input) {
 }
 
 const READER_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
-const PASSWORD_ITERATIONS = 310000;
+const PASSWORD_ITERATIONS = 100000;
 const bytesToHex = (bytes) => [...bytes].map((value) => value.toString(16).padStart(2, "0")).join("");
 function randomToken(size = 32) {
   const bytes = new Uint8Array(size);
