@@ -272,7 +272,6 @@
 }
 @media (max-width: 640px) {
   .mybook-studio-page {
-    padding-top: max(1rem, env(safe-area-inset-top));
     padding-left: max(1rem, env(safe-area-inset-left));
     padding-right: max(1rem, env(safe-area-inset-right));
   }
