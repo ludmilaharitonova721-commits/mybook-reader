@@ -2,7 +2,6 @@ import React from 'react'
 import './globals.css'
 import { LanguageProvider } from '@/contexts/language-context'
 import { PwaRegister } from '@/components/app/pwa-register'
-import GlobalSiteDrawer from '@/components/app/global-site-drawer'
 import KatiReadingAssistant from '@/components/app/kati-reading-assistant'
 
 const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.GITHUB_PAGES === 'true' ? '/mybook-reader' : '')
@@ -45,7 +44,6 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `try { const saved = localStorage.getItem("my-book-reader-theme"); document.documentElement.classList.toggle("dark", saved !== "light"); } catch { document.documentElement.classList.add("dark"); }` }} />
       </head>
       <body>
-        <GlobalSiteDrawer />
         <PwaRegister />
         <LanguageProvider defaultLanguage="ru">
           {children}
