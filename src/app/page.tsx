@@ -543,8 +543,12 @@ export default function HomePage() {
       }
 
       if (bookToOpen.fileFormat !== "pdf" && !bookToOpen.content?.trim() && !bookToOpen.chapters?.some((chapter) => chapter.content.trim())) {
-        setStorageMessage("В записи библиотеки нет текста этой книги. Если файл был добавлен до обновления, добавьте его ещё раз.");
-        return;
+        // Catalog/demo entries may have metadata and a cover but no licensed text file.
+        // Open the reader shell without inventing book content.
+        bookToOpen = {
+          ...bookToOpen,
+          content: "Текст этой книги пока не загружен.\n\nВы можете вернуться в библиотеку и добавить собственный файл книги в формате TXT, EPUB, FB2, RTF или DOCX. После загрузки читалка откроет настоящий текст и сохранит место чтения.",
+        };
       }
       if (bookToOpen.fileFormat === "pdf" && !bookToOpen.fileBlob) {
         setStorageMessage("Исходный PDF не найден в хранилище этого устройства. Добавьте файл PDF заново.");
