@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -152,30 +152,43 @@ export default function ReadingInterface({
       transition={{ duration: 0.3, ease: "easeOut" }}
       className={`fixed inset-0 z-50 flex flex-col ${themeClasses[settings.theme] ?? themeClasses.night}`}
     >
-      {/* Шапка читалки (минималистичная) */}
-      <header className="relative z-20 flex h-16 items-center justify-between px-4 sm:px-6 border-b border-current/10 backdrop-blur-md bg-inherit/80">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full hover:bg-current/10" aria-label="Назад">
-            <ArrowLeft className="h-5 w-5" />
+      {/* Единая шапка отдельного пространства чтения */}
+      <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-current/10 bg-inherit/90 px-3 backdrop-blur-md sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => setSiteMenuOpen((open) => !open)} className="shrink-0 rounded-full hover:bg-current/10" aria-label="Меню читалки" aria-expanded={siteMenuOpen}>
+            {siteMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
           <div className="min-w-0">
-            <p className="max-w-[180px] truncate text-xs font-semibold sm:max-w-[200px] sm:text-sm">{bookTitle}</p>
-            {onAuthorClick ? <button type="button" onClick={() => onAuthorClick(bookAuthor)} className="max-w-[200px] truncate text-left text-xs opacity-70 underline-offset-4 transition hover:opacity-100 hover:underline" title={"Открыть страницу автора: " + bookAuthor}>{bookAuthor} · страница автора ↗</button> : <p className="text-xs opacity-60 truncate max-w-[200px]">{bookAuthor}</p>}
+            <p className="max-w-[min(58vw,420px)] truncate text-sm font-semibold sm:text-base">{bookTitle}</p>
+            {onAuthorClick ? <button type="button" onClick={() => onAuthorClick(bookAuthor)} className="max-w-[min(58vw,420px)] truncate text-left text-xs opacity-70 underline-offset-4 transition hover:opacity-100 hover:underline" title={"Открыть страницу автора: " + bookAuthor}>{bookAuthor} · страница автора ↗</button> : <p className="max-w-[min(58vw,420px)] truncate text-xs opacity-60">{bookAuthor}</p>}
           </div>
         </div>
-        
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={toggleBookmark} className="rounded-full hover:bg-current/10" title="Закладка">
-            <Bookmark className={`h-5 w-5 ${bookmarks.includes(currentPage) ? "fill-amber-400 text-amber-400" : ""}`} />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} className="rounded-full hover:bg-current/10" title="Поиск">
-            <Search className="h-5 w-5" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="rounded-full hover:bg-current/10" title="Настройки">
-            <Settings2 className="h-5 w-5" />
-          </Button>
-        </div>
+        <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="shrink-0 rounded-full hover:bg-current/10" title="Настройки чтения" aria-label="Настройки чтения">
+          <MoreVertical className="h-5 w-5" />
+        </Button>
       </header>
+
+      <AnimatePresence>
+        {siteMenuOpen && (
+          <>
+            <motion.button aria-label="Закрыть меню читалки" className="fixed inset-0 z-[54] bg-black/45 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSiteMenuOpen(false)} />
+            <motion.aside className="fixed inset-y-0 left-0 z-[55] w-[min(21rem,88vw)] overflow-y-auto border-r border-current/10 bg-[#171522] p-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white shadow-2xl" initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", damping: 28, stiffness: 280 }}>
+              <div className="mb-7 flex items-center justify-between border-b border-white/10 pb-4">
+                <div><p className="text-[10px] font-bold tracking-[0.2em] text-violet-300">MYBOOK UNIVERSE</p><h2 className="mt-1 text-lg font-semibold">Меню читалки</h2></div>
+                <Button variant="ghost" size="icon" onClick={() => setSiteMenuOpen(false)} aria-label="Закрыть меню"><X className="h-5 w-5" /></Button>
+              </div>
+              <div className="space-y-2">
+                <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("toc"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><List className="h-5 w-5 text-violet-300" />Содержание книги</button>
+                <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("search"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Search className="h-5 w-5 text-violet-300" />Поиск по книге</button>
+                <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("bookmarks"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Bookmark className="h-5 w-5 text-violet-300" />Закладки</button>
+                <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("notes"); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><StickyNote className="h-5 w-5 text-violet-300" />Заметки</button>
+                <div className="my-4 border-t border-white/10" />
+                <button type="button" onClick={() => { setSiteMenuOpen(false); onBack?.(); }} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/10"><Library className="h-5 w-5 text-violet-300" />Вернуться в библиотеку</button>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Основной текст */}
       <main
