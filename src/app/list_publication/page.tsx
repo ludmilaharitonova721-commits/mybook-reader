@@ -405,7 +405,7 @@ export default function PublicationsPage() {
           </article>
         ) : (
           <>
-            <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 sm:px-10">
+            <section className="mybook-editorial-hero relative mb-10 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#1a1c23] via-[#2a2135] to-[#12141a] px-6 py-12 sm:px-10">
               <div className="relative max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 px-4 py-1 text-xs text-amber-300"><Sparkles className="h-3.5 w-3.5" /> Публикации</span><h1 className="mt-6 text-4xl font-serif font-bold sm:text-6xl">Авторское пространство</h1><p className="mt-4 max-w-2xl text-gray-400">Статьи, заметки, книжные обзоры и истории, которыми хочется поделиться.</p></div>
             </section>
             <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
