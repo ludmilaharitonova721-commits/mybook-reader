@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Plus, Search, Download, Upload, Moon, Sun } from "lucide-react";
+import { BookOpen, Plus, Search, Download, Upload, Moon, Sun, Check } from "lucide-react";
 import CatalogBrowser from "@/components/app/catalog-browser";
 import SidebarNavigation from "@/components/app/sidebar-navigation";
 import { BookGrid } from "@/components/app/book-library-grid";
