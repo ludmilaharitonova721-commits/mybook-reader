@@ -378,3 +378,95 @@
 @media (prefers-reduced-motion: reduce) {
   .mybook-library-controls :where(input,select) { transition: none; }
 }
+
+
+/* Editorial journal and publication hall: one consistent Mirror Studio identity. */
+.mybook-editorial-page {
+  color: var(--color-foreground) !important;
+}
+.mybook-editorial-page .mybook-editorial-hero {
+  border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-border)) !important;
+  background:
+    radial-gradient(ellipse at 88% 8%, color-mix(in srgb, var(--color-primary) 24%, transparent), transparent 32%),
+    radial-gradient(ellipse at 8% 100%, color-mix(in srgb, #83b8e8 16%, transparent), transparent 34%),
+    linear-gradient(118deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card) 78%) !important;
+  color: var(--color-foreground) !important;
+  box-shadow: 0 22px 58px rgb(20 16 38 / 10%);
+}
+.mybook-editorial-page .mybook-editorial-hero :where(h1,h2,p) {
+  color: var(--color-foreground) !important;
+}
+.mybook-editorial-page .mybook-editorial-hero :where(p) {
+  opacity: .76;
+}
+.mybook-editorial-page :where(.bg-white\/5) {
+  background: color-mix(in srgb, var(--color-card) 88%, transparent) !important;
+}
+.mybook-editorial-page :where(.border-white\/10) {
+  border-color: var(--color-border) !important;
+}
+.mybook-editorial-page :where(.text-white) {
+  color: var(--color-foreground) !important;
+}
+.mybook-editorial-page :where(.text-gray-200,.text-gray-300,.text-gray-400) {
+  color: var(--color-muted-foreground) !important;
+}
+.mybook-editorial-page :where(.text-gray-500,.text-gray-600) {
+  color: color-mix(in srgb, var(--color-muted-foreground) 78%, transparent) !important;
+}
+.mybook-editorial-page :where(.text-amber-400,.text-amber-500,.text-amber-300) {
+  color: var(--color-primary) !important;
+}
+.mybook-editorial-page :where(.bg-amber-500) {
+  background: var(--color-primary) !important;
+  color: var(--color-primary-foreground, #211735) !important;
+}
+.mybook-editorial-page :where(input,select,textarea) {
+  min-height: 44px;
+  border-color: var(--color-border);
+  border-radius: 13px;
+  background: var(--color-input);
+  color: var(--color-foreground);
+}
+.mybook-editorial-page :where(input,select,textarea)::placeholder {
+  color: var(--color-muted-foreground);
+  opacity: .7;
+}
+.mybook-editorial-page :where(button,a):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+.mybook-editorial-page :where(article,button).group,
+.mybook-editorial-page .mybook-editorial-feature {
+  border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)) !important;
+  background: var(--color-card) !important;
+  color: var(--color-foreground);
+  box-shadow: 0 14px 38px rgb(20 16 38 / 7%);
+}
+.mybook-editorial-page .mybook-editorial-feature {
+  background:
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 45%),
+    var(--color-card) !important;
+}
+.mybook-editorial-page .prose {
+  color: var(--color-foreground);
+}
+.mybook-editorial-page .prose :where(h1,h2,h3,strong) {
+  color: var(--color-foreground);
+}
+.mybook-editorial-page .prose :where(p,li,blockquote) {
+  color: var(--color-muted-foreground);
+}
+@media (max-width: 767px) {
+  .mybook-editorial-page {
+    padding-top: 1.25rem !important;
+  }
+  .mybook-editorial-page .mybook-editorial-hero {
+    margin-top: 1.25rem;
+    border-radius: 0 0 22px 22px;
+    padding: 1.5rem;
+  }
+  .mybook-editorial-page :where(article,button).group {
+    border-radius: 17px;
+  }
+}
