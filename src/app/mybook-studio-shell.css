@@ -1,0 +1,98 @@
+/* PWA Studio-inspired shell for MyBook Universe.
+   This layer changes presentation only; navigation and reader behavior stay intact. */
+.mybook-studio-sidebar {
+  width: 252px;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 19rem),
+    color-mix(in srgb, var(--color-sidebar) 94%, transparent) !important;
+  border-color: var(--color-border) !important;
+  backdrop-filter: blur(22px);
+  box-shadow: 14px 0 42px rgb(12 9 28 / 8%);
+}
+.mybook-studio-brand {
+  padding: 26px 20px 22px !important;
+  border-color: var(--color-border) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 55%, transparent), transparent);
+}
+.mybook-studio-brand > div { gap: 12px; }
+.mybook-studio-brand [class*="h-10"] {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+.mybook-studio-nav {
+  padding: 20px 13px !important;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-primary) 35%, transparent) transparent;
+}
+.mybook-studio-nav section { margin: 0; }
+.mybook-studio-nav section + section { padding-top: 7px; }
+.mybook-studio-nav h2 {
+  margin: 0 0 9px !important;
+  padding: 0 11px !important;
+  color: var(--color-muted-foreground) !important;
+  font-size: 9px !important;
+  letter-spacing: .17em !important;
+  line-height: 1.5;
+}
+.mybook-studio-nav section > div { gap: 5px !important; }
+.mybook-studio-nav .mybook-studio-nav-item {
+  position: relative;
+  min-height: 42px;
+  height: 42px;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding-inline: 12px;
+  color: var(--color-sidebar-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.mybook-studio-nav .mybook-studio-nav-item svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  color: color-mix(in srgb, var(--color-primary) 76%, var(--color-muted-foreground));
+  transition: color .18s ease;
+}
+.mybook-studio-nav .mybook-studio-nav-item:hover {
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-sidebar)) !important;
+  color: var(--color-foreground) !important;
+  border-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  transform: translateX(2px);
+}
+.mybook-studio-nav .mybook-studio-nav-item[aria-current="page"] {
+  color: var(--color-foreground) !important;
+  border-color: color-mix(in srgb, var(--color-primary) 23%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--color-primary) 22%, var(--color-sidebar)), color-mix(in srgb, var(--color-primary) 7%, var(--color-sidebar))) !important;
+  box-shadow: inset 2px 0 0 var(--color-primary), 0 7px 20px color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+.mybook-studio-nav .mybook-studio-nav-item[aria-current="page"] svg {
+  color: var(--color-primary);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--color-primary) 35%, transparent));
+}
+.mybook-studio-footer {
+  padding: 15px 18px 17px !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-muted-foreground) !important;
+  font-size: 10px !important;
+  letter-spacing: .015em;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--color-card) 48%, transparent), transparent);
+}
+.mybook-studio-footer::before {
+  content: "✦  MIRROR STUDIO";
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-primary);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+@media (max-width: 767px) {
+  .mybook-studio-sidebar { width: min(88vw, 360px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mybook-studio-nav .mybook-studio-nav-item { transition: none; }
+}
