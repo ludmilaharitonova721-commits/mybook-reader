@@ -20,6 +20,7 @@ interface BookGridProps {
   onBookRead: (book: Book) => void;
   onBookDetails: (book: Book) => void;
   onBookDownload?: (book: Book) => void;
+  onAuthorClick?: (author: string) => void;
   onFavoriteToggle: (bookId: string) => void;
   onBookAdd: () => void;
   searchQuery: string;
@@ -43,7 +44,7 @@ const bookDescriptions: Record<string, string> = {
 };
 
 export const BookGrid: React.FC<BookGridProps> = ({
-  books, onBookRead, onBookDetails, onBookDownload, onFavoriteToggle, onBookAdd,
+  books, onBookRead, onBookDetails, onBookDownload, onAuthorClick, onFavoriteToggle, onBookAdd,
   searchQuery, onSearchChange, sortBy, onSortChange,
   currentPage, totalBooks, onPageChange,
 }) => {
@@ -154,7 +155,8 @@ export const BookGrid: React.FC<BookGridProps> = ({
 
                 <div className="mybook-book-info flex flex-1 flex-col p-3 sm:p-4">
                   <h3 className="mybook-book-title line-clamp-2 min-h-[2.6em] font-serif text-sm font-semibold leading-snug text-foreground sm:text-base">{book.title || "Без названия"}</h3>
-                  <p className="mybook-book-author mt-1 line-clamp-1 text-xs font-medium text-primary sm:text-sm">{book.author || "Автор не указан"}</p>
+                  {onAuthorClick && book.author ? <button type="button" onClick={e => { e.stopPropagation(); onAuthorClick(book.author); }} className="mybook-book-author mt-1 line-clamp-1 text-left text-xs font-medium text-primary underline-offset-4 transition hover:underline sm:text-sm" title={"Открыть страницу автора: " + book.author}>{book.author} ↗</button> : <p className="mybook-book-author mt-1 line-clamp-1 text-xs font-medium text-primary sm:text-sm">{book.author || "Автор не указан"}</p>}
+                  {description && <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{description}</p>}
                   <div className="mt-auto pt-3">
                     {progress > 0 && (
                       <div className="mb-3">
