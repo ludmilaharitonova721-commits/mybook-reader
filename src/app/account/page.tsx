@@ -134,7 +134,7 @@ export default function AccountPage() {
   const roleLabels: Record<string, string> = { reader: "Читатель", author: "Автор", narrator: "Чтец" };
 
   return (
-    <main className="min-h-screen bg-[#090b16] px-4 pb-16 pt-8 text-white sm:px-6">
+    <main className="mybook-studio-page min-h-screen bg-[#090b16] px-4 pb-16 pt-8 text-white sm:px-6">
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <a href={appPath("/")} className="inline-flex items-center gap-2 text-sm text-violet-200/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> На главную</a>

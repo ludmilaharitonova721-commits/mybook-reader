@@ -60,12 +60,12 @@ const externalPaths: Record<string, string> = {
 
 export default function SidebarNavigation({ activeSection, onSectionChange }: SidebarNavigationProps) {
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-      <div className="shrink-0 border-b border-sidebar-border px-5 pb-5 pt-7">
+    <aside className="mybook-studio-sidebar flex h-full w-[252px] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <div className="mybook-studio-brand shrink-0 border-b border-sidebar-border px-5 pb-5 pt-7">
         <BrandMark />
       </div>
 
-      <nav aria-label="Разделы MyBook Universe" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5 [scrollbar-width:thin]">
+      <nav aria-label="Разделы MyBook Universe" className="mybook-studio-nav min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5 [scrollbar-width:thin]">
         {groups.map((group) => (
           <section key={group.title}>
             <h2 className="mb-2 px-3 text-[10px] font-bold tracking-[0.16em] text-muted-foreground">{group.title}</h2>
@@ -77,7 +77,7 @@ export default function SidebarNavigation({ activeSection, onSectionChange }: Si
                   variant="ghost"
                   aria-current={activeSection === id ? "page" : undefined}
                   className={cn(
-                    "h-11 w-full justify-start rounded-xl px-3 text-sm font-medium transition-colors",
+                    "mybook-studio-nav-item h-11 w-full justify-start rounded-xl px-3 text-sm font-medium transition-colors",
                     "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                     activeSection === id && "bg-primary/10 font-semibold text-primary hover:bg-primary/15 hover:text-primary",
                   )}
@@ -94,7 +94,7 @@ export default function SidebarNavigation({ activeSection, onSectionChange }: Si
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-sidebar-border px-5 py-4 text-xs text-muted-foreground">
+      <div className="mybook-studio-footer shrink-0 border-t border-sidebar-border px-5 py-4 text-xs text-muted-foreground">
         MyBook Universe · Lina1209 Mirror Studio
       </div>
     </aside>

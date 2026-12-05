@@ -838,7 +838,7 @@ export default function HomePage() {
 
     return (
       <main className="min-w-0 flex-1 overflow-y-auto bg-background pb-24 text-foreground md:pb-10">
-        <section className="relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-20 backdrop-blur-sm md:pb-10 md:pt-8">
+        <section className="mybook-home-hero relative isolate overflow-hidden border-b border-border/70 bg-card/35 px-4 pb-8 pt-20 backdrop-blur-sm md:pb-10 md:pt-8">
           <div className="pointer-events-none absolute -right-24 -top-28 -z-10 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
@@ -847,7 +847,7 @@ export default function HomePage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_12px_var(--color-primary)]" />
                 MYBOOK UNIVERSE · MIRROR STUDIO
               </div>
-              <h1 className="mt-5 max-w-3xl font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.6rem]">Книги, к которым хочется возвращаться</h1>
+              <h1 className="mybook-home-title mt-5 max-w-3xl font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.6rem]">Книги, к которым хочется возвращаться</h1>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">Личная библиотека, уютное пространство для чтения и место, где авторы делятся своими историями.</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button type="button" onClick={() => changeSection("library")} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:brightness-105">
@@ -874,7 +874,7 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-        <div className="sticky top-0 z-40 border-b border-border/70 bg-background/90 py-4 backdrop-blur-md md:top-0">
+        <div className="mybook-library-toolbar sticky top-0 z-40 border-b border-border/70 bg-background/90 py-4 backdrop-blur-md md:top-0">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 md:flex-row">
             <div className="flex w-full items-center gap-3 md:w-auto">
               <div className="min-w-0">

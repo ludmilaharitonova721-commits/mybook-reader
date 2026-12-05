@@ -375,7 +375,7 @@ export default function PublicationsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#0b0c10] px-4 pb-16 pt-24 text-gray-200 sm:px-6">
+    <main className="mybook-studio-page min-h-screen bg-[#0b0c10] px-4 pb-16 pt-24 text-gray-200 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="text-sm text-gray-400">{isAdmin ? <>Вы вошли как: <strong className="text-amber-400">{adminEmail}</strong></> : "Публичный каталог публикаций"}</div>

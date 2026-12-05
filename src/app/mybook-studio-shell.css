@@ -1,0 +1,281 @@
+/* PWA Studio-inspired shell for MyBook Universe.
+   This layer changes presentation only; navigation and reader behavior stay intact. */
+.mybook-studio-sidebar {
+  width: 252px;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 19rem),
+    color-mix(in srgb, var(--color-sidebar) 94%, transparent) !important;
+  border-color: var(--color-border) !important;
+  backdrop-filter: blur(22px);
+  box-shadow: 14px 0 42px rgb(12 9 28 / 8%);
+}
+.mybook-studio-brand {
+  padding: 26px 20px 22px !important;
+  border-color: var(--color-border) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 55%, transparent), transparent);
+}
+.mybook-studio-brand > div { gap: 12px; }
+.mybook-studio-brand [class*="h-10"] {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+.mybook-studio-nav {
+  padding: 20px 13px !important;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-primary) 35%, transparent) transparent;
+}
+.mybook-studio-nav section { margin: 0; }
+.mybook-studio-nav section + section { padding-top: 7px; }
+.mybook-studio-nav h2 {
+  margin: 0 0 9px !important;
+  padding: 0 11px !important;
+  color: var(--color-muted-foreground) !important;
+  font-size: 9px !important;
+  letter-spacing: .17em !important;
+  line-height: 1.5;
+}
+.mybook-studio-nav section > div { gap: 5px !important; }
+.mybook-studio-nav .mybook-studio-nav-item {
+  position: relative;
+  min-height: 42px;
+  height: 42px;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding-inline: 12px;
+  color: var(--color-sidebar-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.mybook-studio-nav .mybook-studio-nav-item svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  color: color-mix(in srgb, var(--color-primary) 76%, var(--color-muted-foreground));
+  transition: color .18s ease;
+}
+.mybook-studio-nav .mybook-studio-nav-item:hover {
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-sidebar)) !important;
+  color: var(--color-foreground) !important;
+  border-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  transform: translateX(2px);
+}
+.mybook-studio-nav .mybook-studio-nav-item[aria-current="page"] {
+  color: var(--color-foreground) !important;
+  border-color: color-mix(in srgb, var(--color-primary) 23%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--color-primary) 22%, var(--color-sidebar)), color-mix(in srgb, var(--color-primary) 7%, var(--color-sidebar))) !important;
+  box-shadow: inset 2px 0 0 var(--color-primary), 0 7px 20px color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+.mybook-studio-nav .mybook-studio-nav-item[aria-current="page"] svg {
+  color: var(--color-primary);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--color-primary) 35%, transparent));
+}
+.mybook-studio-footer {
+  padding: 15px 18px 17px !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-muted-foreground) !important;
+  font-size: 10px !important;
+  letter-spacing: .015em;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--color-card) 48%, transparent), transparent);
+}
+.mybook-studio-footer::before {
+  content: "✦  MIRROR STUDIO";
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-primary);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+@media (max-width: 767px) {
+  .mybook-studio-sidebar { width: min(88vw, 360px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mybook-studio-nav .mybook-studio-nav-item { transition: none; }
+}
+
+
+/* Homepage and book shelf surfaces: stable component hooks, light/dark aware. */
+.mybook-home-hero {
+  margin: 14px 16px 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 88% 42%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 34%),
+    radial-gradient(ellipse at 8% 100%, rgb(72 143 205 / 9%), transparent 38%),
+    linear-gradient(112deg, color-mix(in srgb, var(--color-card) 96%, var(--color-primary)), var(--color-card) 72%) !important;
+  box-shadow: 0 18px 52px rgb(8 6 22 / 11%);
+}
+.mybook-home-hero > div.mx-auto { padding-block: 8px; }
+.mybook-home-title { letter-spacing: -.045em; text-wrap: balance; }
+.mybook-home-hero button.bg-primary {
+  box-shadow: 0 9px 25px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+.mybook-library-toolbar {
+  border-color: var(--color-border) !important;
+  background: color-mix(in srgb, var(--color-background) 90%, transparent) !important;
+  box-shadow: 0 8px 24px rgb(8 6 22 / 5%);
+  backdrop-filter: blur(20px);
+}
+.mybook-library-controls {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-card) 88%, transparent);
+  box-shadow: 0 12px 34px rgb(24 18 44 / 5%);
+}
+.mybook-book-card {
+  border-color: color-mix(in srgb, var(--color-primary) 15%, var(--color-border));
+  background: var(--color-card);
+  box-shadow: 0 12px 34px rgb(20 16 38 / 8%);
+}
+.mybook-book-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border));
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--color-primary) 13%, transparent);
+}
+.mybook-book-cover img { width: 100%; height: 100%; object-fit: cover; }
+.mybook-book-info { background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 98%, transparent), var(--color-card)); }
+.mybook-book-title { letter-spacing: -.015em; }
+.mybook-book-read { box-shadow: 0 5px 16px color-mix(in srgb, var(--color-primary) 20%, transparent); }
+@media (max-width: 767px) {
+  .mybook-studio-sidebar { width: min(88vw, 360px); }
+  .mybook-home-hero {
+    margin: 0 10px;
+    border-radius: 0 0 20px 20px;
+    border-top: 0 !important;
+  }
+  .mybook-home-hero > div.mx-auto { gap: 1.25rem; }
+  .mybook-library-toolbar { padding-block: 12px; }
+  .mybook-library-controls { border-radius: 16px; }
+  .mybook-book-card { border-radius: 16px; }
+  .mybook-book-info { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mybook-book-card { transition: none; }
+}
+
+
+/* Catalog, author directory and book details share the same studio surfaces. */
+.mybook-catalog-page {
+  color: var(--color-foreground);
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 30rem),
+    var(--color-background);
+}
+.mybook-catalog-page .mybook-catalog-hero {
+  border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 36%),
+    linear-gradient(120deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card)) !important;
+  box-shadow: 0 18px 48px rgb(15 10 35 / 8%);
+  color: var(--color-foreground);
+}
+.mybook-catalog-page .mybook-catalog-hero :where(h1,h2,p) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page .mybook-catalog-hero :where(p) {
+  opacity: .76;
+}
+.mybook-catalog-page .mybook-catalog-panel,
+.mybook-catalog-page .mybook-catalog-book-card {
+  border-color: var(--color-border) !important;
+  border-radius: 20px;
+  background: var(--color-card) !important;
+  color: var(--color-foreground);
+  box-shadow: 0 12px 34px rgb(20 16 38 / 7%);
+}
+.mybook-catalog-page .mybook-catalog-book-card {
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.mybook-catalog-page .mybook-catalog-book-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)) !important;
+  box-shadow: 0 20px 44px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.mybook-catalog-page .mybook-catalog-book-card :where(h3) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page .mybook-catalog-book-card :where(p) {
+  color: var(--color-primary) !important;
+}
+.mybook-catalog-page .mybook-author-card,
+.mybook-catalog-page .mybook-genre-card {
+  border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)) !important;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--color-primary) 20%, transparent), transparent 65%),
+    linear-gradient(145deg, color-mix(in srgb, var(--color-card) 94%, var(--color-primary)), var(--color-card)) !important;
+  box-shadow: 0 12px 32px rgb(20 16 38 / 8%);
+}
+.mybook-catalog-page .mybook-author-card :where(span),
+.mybook-catalog-page .mybook-genre-card :where(span) {
+  color: var(--color-foreground) !important;
+}
+.mybook-catalog-page :where(input,select) {
+  min-height: 44px;
+}
+.mybook-catalog-page button:focus-visible,
+.mybook-catalog-page a:focus-visible {
+  outline-offset: 3px;
+}
+@media (max-width: 767px) {
+  .mybook-catalog-page {
+    padding-top: 1rem;
+  }
+  .mybook-catalog-page .mybook-catalog-hero {
+    border-radius: 0 0 20px 20px;
+    padding: 1.15rem;
+  }
+  .mybook-catalog-page .mybook-catalog-book-card {
+    border-radius: 15px;
+  }
+}
+
+
+/* Shared page frame for publications, blog, audio and author access. */
+.mybook-studio-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(125 105 190 / 13%), transparent 32rem),
+    #100f1b !important;
+  color: #f0edf8 !important;
+}
+.mybook-studio-page > div {
+  position: relative;
+}
+.mybook-studio-page section.relative {
+  border-color: rgb(190 174 230 / 18%) !important;
+  border-radius: 26px !important;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(144 117 205 / 16%), transparent 55%),
+    linear-gradient(145deg, #1b1929, #151522 72%) !important;
+  box-shadow: 0 18px 52px rgb(0 0 0 / 22%);
+}
+.mybook-studio-page :where(h1,h2,h3) {
+  letter-spacing: -.025em;
+}
+.mybook-studio-page :where(input,select,textarea) {
+  border-color: rgb(190 174 230 / 22%);
+  border-radius: 12px;
+}
+.mybook-studio-page :where(input,select,textarea):focus-visible {
+  outline: 2px solid rgb(177 151 235 / 70%);
+  outline-offset: 2px;
+}
+.mybook-studio-page :where(button,a) {
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+.mybook-studio-page :where(button,a):focus-visible {
+  outline: 2px solid rgb(177 151 235 / 80%);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .mybook-studio-page {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  .mybook-studio-page section.relative {
+    border-radius: 20px !important;
+  }
+}
