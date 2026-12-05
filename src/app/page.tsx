@@ -528,7 +528,7 @@ export default function HomePage() {
     const resolvedPageCount = bookToOpen.docxBlocks?.length
       ? paginateDocxBlocks(bookToOpen.docxBlocks).length
       : bookToOpen.chapters?.length
-        ? bookToOpen.chapters.reduce((count, chapter) => count + Math.max(1, paginateText(chapter.content).length), 0)
+        ? bookToOpen.chapters.reduce((count, chapter) => count + paginateText(chapter.content).length, 0)
         : paginateText(bookToOpen.content ?? "").length;
     const savedPage = bookToOpen.currentPage ?? Math.ceil((bookToOpen.totalPages ?? resolvedPageCount ?? 1) * bookToOpen.progress / 100);
     setCurrentPage(Math.min(Math.max(1, savedPage), Math.max(1, resolvedPageCount)));
@@ -700,11 +700,11 @@ export default function HomePage() {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
             }}
-            currentPage={activeReadingPage}
+            currentPage={currentPage}
             onBack={() => setCurrentBook(null)}
             onPageChange={(page) => {
               setCurrentPage(page);
-              const progress = Math.min(100, Math.round((page / totalReadingPages) * 100));
+              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
               setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
             }}
