@@ -51,6 +51,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
   const [publishedAuthors, setPublishedAuthors] = useState<AuthorProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [publisher, setPublisher] = useState("");
@@ -197,10 +198,10 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
     setBusy(true); setNotice("");
     try {
       const response = await fetch(API_URL + "/api/auth/login", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: adminEmail, password }),
       });
       const data = await response.json() as { token?: string; error?: string };
-      if (!response.ok || !data.token) throw new Error(data.error === "INVALID_CREDENTIALS" ? "Неверный пароль администратора." : "Не удалось войти в администрирование.");
+      if (!response.ok || !data.token) throw new Error(data.error === "INVALID_CREDENTIALS" ? "Почта или пароль владельца не подошли." : data.error === "TOO_MANY_ATTEMPTS" ? "Слишком много попыток. Подождите 15 минут." : "Не удалось войти в администрирование.");
       window.sessionStorage.setItem(TOKEN_KEY, data.token);
       setIsAdmin(true); setPassword(""); setNotice("Вход выполнен. Можно публиковать книги.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Ошибка входа."); }
@@ -403,7 +404,7 @@ export default function CatalogBrowser({ mode, fallbackBooks, onReadBook }: Cata
           {!selected.isRemote && <section className="mt-6 rounded-3xl border border-border bg-card p-5 sm:p-7">
             <h2 className="mb-2 text-lg font-semibold">Опубликовать в общей библиотеке</h2>
             <p className="mb-4 text-sm text-muted-foreground">Книга станет доступна другим читателям после загрузки файла и подтверждения прав на размещение.</p>
-            {!isAdmin ? <div className="flex flex-col gap-3 sm:flex-row"><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Пароль администратора" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" /><button type="button" disabled={busy || !password} onClick={() => void login()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"><LockKeyhole className="h-4 w-4" /> Войти</button></div> : <>
+            {!isAdmin ? <div className="flex flex-col gap-3 sm:flex-row"><input type="email" autoComplete="username" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="Почта владельца" aria-label="Почта владельца" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" /><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Пароль владельца" aria-label="Пароль владельца" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" /><button type="button" disabled={busy || !adminEmail.trim() || !password} onClick={() => void login()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"><LockKeyhole className="h-4 w-4" /> Войти</button></div> : <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input value={publisher} onChange={(event) => setPublisher(event.target.value)} placeholder="Издательство" className="h-10 rounded-xl border border-border bg-background px-3 text-sm" />
                 <input value={publicationYear} onChange={(event) => setPublicationYear(event.target.value)} inputMode="numeric" placeholder="Год издания" className="h-10 rounded-xl border border-border bg-background px-3 text-sm" />
