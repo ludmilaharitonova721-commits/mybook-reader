@@ -525,7 +525,13 @@ export default function HomePage() {
     }
 
     setCurrentBook(bookToOpen);
-    setCurrentPage(Math.max(1, book.currentPage ?? Math.ceil((book.totalPages ?? 1) * book.progress / 100)));
+    const resolvedPageCount = bookToOpen.docxBlocks?.length
+      ? paginateDocxBlocks(bookToOpen.docxBlocks).length
+      : bookToOpen.chapters?.length
+        ? bookToOpen.chapters.reduce((count, chapter) => count + Math.max(1, paginateText(chapter.content).length), 0)
+        : paginateText(bookToOpen.content ?? "").length;
+    const savedPage = bookToOpen.currentPage ?? Math.ceil((bookToOpen.totalPages ?? resolvedPageCount ?? 1) * bookToOpen.progress / 100);
+    setCurrentPage(Math.min(Math.max(1, savedPage), Math.max(1, resolvedPageCount)));
   };
 
   const handleBookDownload = async (book: { id: string; title: string; fileFormat?: string }) => {
@@ -694,11 +700,11 @@ export default function HomePage() {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
             }}
-            currentPage={currentPage}
+            currentPage={activeReadingPage}
             onBack={() => setCurrentBook(null)}
             onPageChange={(page) => {
               setCurrentPage(page);
-              const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+              const progress = Math.min(100, Math.round((page / totalReadingPages) * 100));
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
               setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
             }}
@@ -719,6 +725,8 @@ export default function HomePage() {
       const completeSpeechText = currentBook.chapters
         ? currentBook.chapters.map((chapter) => `${chapter.title}.\n\n${chapter.content}`).join("\n\n")
         : currentBook.content ?? "";
+      const totalReadingPages = Math.max(1, pages.length);
+      const activeReadingPage = Math.min(Math.max(1, currentPage), totalReadingPages);
       let nextChapterPage = 1;
       const chapterNavigation = (currentBook.chapters ?? []).map((chapter) => {
         const item = { title: chapter.title, page: nextChapterPage };
@@ -731,24 +739,24 @@ export default function HomePage() {
           bookTitle={currentBook.title}
           bookAuthor={currentBook.author}
           bookCover={currentBook.coverUrl}
-          content={pages[currentPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
-          docxBlocks={pages[currentPage - 1]?.docxBlocks}
+          content={pages[activeReadingPage - 1]?.content ?? (currentBook.content ? "" : undefined)}
+          docxBlocks={pages[activeReadingPage - 1]?.docxBlocks}
           speechText={completeSpeechText}
-          chapterTitle={pages[currentPage - 1]?.chapterTitle}
+          chapterTitle={pages[activeReadingPage - 1]?.chapterTitle}
           chapters={chapterNavigation}
           onChapterSelect={(page) => {
             setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            const progress = Math.min(100, Math.round((page / totalReadingPages) * 100));
             setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
             setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
           }}
           currentPage={currentPage}
-          totalPages={currentBook.totalPages ?? 1}
+          totalPages={totalReadingPages}
           initialSettings={{ ...readingSettings, theme: isDarkMode ? "dark" : "light" }}
           onBack={() => setCurrentBook(null)}
           onPageChange={(page) => {
             setCurrentPage(page);
-            const progress = Math.min(100, Math.round((page / Math.max(1, currentBook.totalPages ?? 1)) * 100));
+            const progress = Math.min(100, Math.round((page / totalReadingPages) * 100));
             setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
             setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
           }}
