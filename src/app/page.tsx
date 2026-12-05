@@ -530,7 +530,7 @@ export default function HomePage() {
       : bookToOpen.chapters?.length
         ? bookToOpen.chapters.reduce((count, chapter) => count + paginateText(chapter.content).length, 0)
         : paginateText(bookToOpen.content ?? "").length;
-    const savedPage = bookToOpen.currentPage ?? Math.ceil((bookToOpen.totalPages ?? resolvedPageCount ?? 1) * bookToOpen.progress / 100);
+    const savedPage = bookToOpen.currentPage ?? Math.ceil((resolvedPageCount || bookToOpen.totalPages || 1) * bookToOpen.progress / 100);
     setCurrentPage(Math.min(Math.max(1, savedPage), Math.max(1, resolvedPageCount)));
   };
 
@@ -747,10 +747,10 @@ export default function HomePage() {
           onChapterSelect={(page) => {
             setCurrentPage(page);
             const progress = Math.min(100, Math.round((page / totalReadingPages) * 100));
-            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page } : book));
-            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page } : previous);
+            setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, progress, currentPage: page, totalPages: totalReadingPages } : book));
+            setCurrentBook((previous) => previous ? { ...previous, progress, currentPage: page, totalPages: totalReadingPages } : previous);
           }}
-          currentPage={currentPage}
+          currentPage={activeReadingPage}
           totalPages={totalReadingPages}
           initialSettings={{ ...readingSettings, theme: isDarkMode ? "dark" : "light" }}
           onBack={() => setCurrentBook(null)}
