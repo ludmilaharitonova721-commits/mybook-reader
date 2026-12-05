@@ -1,11 +1,23 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { MessageCircle, Minimize2, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Mic, MessageCircle, Minimize2, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 
 type Message = { id: number; from: "kati" | "visitor"; text: string; href?: string; linkLabel?: string };
+type SpeechRecognitionResultLike = { 0: { transcript: string }; isFinal: boolean };
+type SpeechRecognitionEventLike = { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> };
+type SpeechRecognitionLike = {
+  lang: string; interimResults: boolean; maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null;
+  start: () => void; stop: () => void;
+};
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
 
-const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? (process.env.NODE_ENV === "production" ? "/mybook-reader" : "");
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const destinations = {
   library: APP_BASE_PATH + "/",
   reader: APP_BASE_PATH + "/?section=reading",
@@ -29,6 +41,9 @@ const quickQuestions = ["Где найти книги?", "Как слушать 
 export default function KatiReadingAssistant() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     { id: 1, from: "kati", text: "Привет! Я Кати 💜 Добро пожаловать в My Book Reader! Помогу освоиться и найти нужный раздел. Что будем искать?" },
   ]);
@@ -41,6 +56,7 @@ export default function KatiReadingAssistant() {
 
   useEffect(() => () => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    recognitionRef.current?.stop();
   }, []);
 
   const speak = (text: string) => {
@@ -50,6 +66,46 @@ export default function KatiReadingAssistant() {
     utterance.lang = "ru-RU";
     utterance.rate = 0.98;
     window.speechSynthesis.speak(utterance);
+  };
+
+  const toggleListening = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const speechWindow = window as SpeechWindow;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceNotice("Голосовой ввод не поддерживается этим браузером. Можно написать сообщение вручную.");
+      return;
+    }
+    try {
+      const recognition = new Recognition();
+      recognition.lang = "ru-RU";
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+        if (transcript.trim()) setDraft(transcript.trim());
+      };
+      recognition.onerror = () => {
+        setListening(false);
+        setVoiceNotice("Не удалось распознать речь. Проверь разрешение на микрофон и попробуй ещё раз.");
+      };
+      recognition.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      setVoiceNotice("Говори — я слушаю. Для микрофона нужно разрешение браузера.");
+      recognition.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+      setVoiceNotice("Не получилось включить микрофон. Попробуй ещё раз или напиши сообщение.");
+    }
   };
 
   const send = (value: string) => {
@@ -108,9 +164,11 @@ export default function KatiReadingAssistant() {
             <form onSubmit={submit} className="flex items-center gap-2">
               <label className="sr-only" htmlFor="kati-message">Сообщение для Кати</label>
               <input id="kati-message" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Напиши Кати..." className="min-w-0 flex-1 rounded-full border border-violet-200 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-violet-300/20 dark:bg-[#211b37] dark:text-white dark:focus:ring-violet-500/20" />
+              <button type="button" onClick={toggleListening} className={listening ? "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-600 text-white animate-pulse" : "grid h-10 w-10 shrink-0 place-items-center rounded-full border border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-300/20 dark:text-violet-200"} aria-label={listening ? "Остановить голосовой ввод" : "Голосовой ввод"} aria-pressed={listening}><Mic className="h-4 w-4" /></button>
               <button type="submit" disabled={!draft.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-violet-600 text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Отправить сообщение"><Send className="h-4 w-4" /></button>
             </form>
-            <p className="text-center text-[10px] text-slate-400">Пока работает в режиме подсказок; голосовые ответы озвучиваются браузером.</p>
+            {voiceNotice && <p role="status" className="text-center text-[10px] text-slate-500 dark:text-slate-400">{voiceNotice}</p>}
+            <p className="text-center text-[10px] text-slate-400">Голосовой ввод и озвучивание работают через возможности браузера; для микрофона потребуется разрешение.</p>
           </div>
         </section>
       )}
