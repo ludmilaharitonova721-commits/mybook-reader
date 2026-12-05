@@ -32,6 +32,10 @@ export default function AccountPage() {
   const [user, setUser] = useState<AccountUser | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [showNicknameInJournal, setShowNicknameInJournal] = useState(false);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
+  const [privacyMessage, setPrivacyMessage] = useState("");
 
   const appPath = (path: string) => APP_BASE_PATH + path;
 
@@ -78,6 +82,55 @@ export default function AccountPage() {
       .catch(() => { sessionStorage.removeItem(TOKEN_KEY); });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setPrivacyLoaded(false);
+      setPrivacyMessage("");
+      return;
+    }
+    let cancelled = false;
+    const token = sessionStorage.getItem(TOKEN_KEY) || "";
+    fetch(API + "/api/account/privacy", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "PRIVACY_SETTINGS_UNAVAILABLE");
+        return data as { showNicknameInJournal?: boolean };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setShowNicknameInJournal(data.showNicknameInJournal === true);
+        setPrivacyLoaded(true);
+        setPrivacyMessage("");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPrivacyLoaded(false);
+        setPrivacyMessage("Настройки видимости появятся после включения журнала прочтений.");
+      });
+    return () => { cancelled = true; };
+  }, [user]);
+
+  async function updateJournalPrivacy(nextValue: boolean) {
+    const token = sessionStorage.getItem(TOKEN_KEY) || "";
+    setPrivacyBusy(true);
+    setPrivacyMessage("");
+    try {
+      const response = await fetch(API + "/api/account/privacy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ showNicknameInJournal: nextValue }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Не удалось сохранить настройку.");
+      setShowNicknameInJournal(data.showNicknameInJournal === true);
+      setPrivacyMessage(nextValue ? "Ваш публичный псевдоним будет виден авторам в журнале прочтений." : "В журнале прочтений вы будете отображаться как неизвестный читатель.");
+    } catch (err) {
+      setPrivacyMessage(err instanceof Error ? err.message : "Не удалось сохранить настройку.");
+    } finally {
+      setPrivacyBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -160,6 +213,18 @@ export default function AccountPage() {
                   <p className="text-xs uppercase tracking-widest text-white/40">Ваши права доступа</p>
                   <div className="mt-3 flex flex-wrap gap-2">{user.roles.map(role => <span key={role} className="rounded-full border border-violet-300/20 bg-violet-300/10 px-3 py-1.5 text-xs text-violet-100">{roleLabels[role] || role}</span>)}</div>
                   <p className="mt-3 text-xs leading-5 text-white/45">Роли назначаются сервером после проверки. Через эту форму нельзя самостоятельно стать автором, чтецом или владельцем.</p>
+                </div>
+                <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold">Видимость в журнале прочтений</h3>
+                      <p className="mt-1 text-xs leading-5 text-white/50">Если включить, авторы смогут видеть ваш публичный псевдоним и переходить на вашу открытую страницу, когда вы читаете их произведения. Настоящее имя, почта и контакты не показываются.</p>
+                    </div>
+                    <button type="button" role="switch" aria-checked={showNicknameInJournal} disabled={!privacyLoaded || privacyBusy} onClick={() => void updateJournalPrivacy(!showNicknameInJournal)} className={"relative mt-1 h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 " + (showNicknameInJournal ? "bg-violet-400" : "bg-white/20")} aria-label="Показывать мой псевдоним в журнале прочтений">
+                      <span className={"absolute top-1 h-5 w-5 rounded-full bg-white shadow transition " + (showNicknameInJournal ? "left-6" : "left-1")} />
+                    </button>
+                  </div>
+                  <p className="mt-3 text-xs text-white/55">{privacyBusy ? "Сохраняем настройку…" : privacyMessage || (privacyLoaded ? (showNicknameInJournal ? "Псевдоним виден авторам." : "Сейчас вы отображаетесь как неизвестный читатель.") : "Загружаем настройки приватности…")}</p>
                 </div>
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   <a href={appPath("/?section=library")} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 transition hover:bg-white/[0.08]"><BookOpen className="mb-3 h-5 w-5 text-violet-200" /><span className="font-semibold">Моя библиотека</span><span className="mt-1 block text-xs text-white/45">Перейти к своим книгам</span></a>
