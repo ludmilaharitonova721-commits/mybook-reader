@@ -1011,11 +1011,33 @@ export default {
         const key = isCover ? row.cover_key : row.object_key;
         if (!key) return json({ error: "FILE_NOT_FOUND" }, 404, cors);
         const bucket = !isCover && row.file_bucket === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
-        const object = await bucket.get(key);
+        const total = Number(object?.size || 0);
         if (!object) return json({ error: "FILE_NOT_FOUND" }, 404, cors);
-        const headers = { ...cors, "Content-Type": isCover ? "image/*" : (row.content_type || "application/octet-stream"), "X-Content-Type-Options": "nosniff", "Cache-Control": row.status === "published" ? "public, max-age=3600" : "private, no-store" };
-        if (!isCover && row.file_name) headers["Content-Disposition"] = "inline; filename*=UTF-8''" + encodeURIComponent(row.file_name);
-        return new Response(object.body, { status: 200, headers });
+        const rangeHeader = request.headers.get("Range") || "";
+        let responseObject = object, status = 200, start = 0, end = Math.max(0, total - 1);
+        if (!isCover && rangeHeader) {
+          const match = rangeHeader.match(/^bytes=(\\d+)-(\\d*)$/);
+          if (!match || !total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          start = Number(match[1]); end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+          if (start > end || start >= total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
+          responseObject = await bucket.get(key, { range: { offset: start, length: end - start + 1 } });
+          status = 206;
+        }
+        if (!responseObject) return json({ error: "FILE_NOT_FOUND" }, 404, cors);
+        const headers = {
+          ...cors,
+          "Content-Type": isCover ? (responseObject.httpMetadata?.contentType || "application/octet-stream") : (row.content_type || "application/octet-stream"),
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": row.status === "published" ? "public, max-age=3600" : "private, no-store",
+        };
+        if (!isCover) {
+          headers["Accept-Ranges"] = "bytes";
+          headers["Content-Length"] = String(status === 206 ? end - start + 1 : total);
+          if (status === 206) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + total;
+          if (row.file_name) headers["Content-Disposition"] = "inline; filename*=UTF-8''" + encodeURIComponent(row.file_name);
+        }
+        if (responseObject.httpEtag) headers.ETag = responseObject.httpEtag;
+        return new Response(responseObject.body, { status, headers });
       }
 
       return json({ error: "NOT_FOUND" }, 404, cors);
