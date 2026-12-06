@@ -34,10 +34,12 @@ jobs:
           import sqlite3
           from pathlib import Path
           db = sqlite3.connect(":memory:")
+          db.executescript(Path("cloudflare/migrations/0000_create_publications_base.sql").read_text())
+          db.executescript(Path("cloudflare/migrations/0001_publications_api.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0003_shared_library.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0004_creator_portal.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0005_reader_accounts.sql").read_text())
           db.executescript(Path("cloudflare/migrations/0006_mybook_universe_creator_works.sql").read_text())
-          print("Audiobook, shared library, creator portal, reader accounts, and MyBook creator works migrations are valid.")
+          print("Preview base, publications, audiobook, shared library, creator portal, reader accounts, and MyBook creator works migrations are valid.")
           PY
