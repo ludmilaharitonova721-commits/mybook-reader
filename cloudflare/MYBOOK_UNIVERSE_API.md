@@ -9,7 +9,7 @@ The root wrangler.toml points at the existing production D1 database and product
 1. Create a separate empty D1 database named my-book-reader-preview.
 2. Create separate R2 buckets named my-book-reader-audio-preview and my-book-reader-library-preview.
 3. Copy wrangler.preview.toml.example to wrangler.preview.toml and replace the placeholder with the preview D1 database ID. Keep the preview resource names unchanged.
-4. Apply migrations 0001 through 0006 to the empty preview D1 database in numeric order.
+4. Apply migrations 0000 through 0006 to the empty preview D1 database in numeric order. Migration 0000 creates the base publications/auth-attempts tables; 0001 adds the later editorial columns; 0002–0006 add the remaining features.
 5. Add preview-only Worker secrets for the owner login, session signing, and email verification. Do not copy production secrets into an untrusted environment.
 6. Deploy only with: npx wrangler deploy --config wrangler.preview.toml
 7. Set the MyBook Universe Pages build variable NEXT_PUBLIC_CREATOR_API_URL to the preview Worker URL.
