@@ -900,8 +900,8 @@ export default {
         const coverKey = cleanString(body?.coverKey, 500);
         const fileBucket = kind === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
         if (!title) return json({ error: "TITLE_REQUIRED" }, 400, cors);
-        if (objectKey && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
-        if (coverKey && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (objectKey && !(identity.role === "owner" && objectKey === existing.object_key) && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (coverKey && !(identity.role === "owner" && coverKey === existing.cover_key) && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
         const rightsConfirmed = body?.rightsConfirmed === true;
         const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : "draft";
         if (requestedStatus === "published" && (identity.role !== "owner" || !rightsConfirmed)) return json({ error: "OWNER_APPROVAL_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
