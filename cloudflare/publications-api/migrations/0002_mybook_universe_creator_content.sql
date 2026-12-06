@@ -23,8 +23,7 @@ CREATE TABLE IF NOT EXISTS creator_works (
   cover_key TEXT NOT NULL DEFAULT '',
   is_public INTEGER NOT NULL DEFAULT 0 CHECK (is_public IN (0,1)),
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  FOREIGN KEY (owner_id) REFERENCES creator_accounts(id)
+  updated_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_creator_works_public_updated
