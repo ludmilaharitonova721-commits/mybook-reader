@@ -904,7 +904,8 @@ export default {
         if (coverKey && !(identity.role === "owner" && coverKey === existing.cover_key) && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
         const rightsConfirmed = body?.rightsConfirmed === true;
         const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : "draft";
-        if (requestedStatus === "published" && (identity.role !== "owner" || !rightsConfirmed)) return json({ error: "OWNER_APPROVAL_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        if (requestedStatus !== "draft" && !rightsConfirmed) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED_BEFORE_SUBMISSION" }, 403, cors);
+        if (requestedStatus === "published" && identity.role !== "owner") return json({ error: "OWNER_APPROVAL_REQUIRED" }, 403, cors);
         const status = identity.role === "owner" ? requestedStatus : (requestedStatus === "draft" ? "draft" : "pending");
         const id = crypto.randomUUID(), now = new Date().toISOString();
         await env.DB.prepare("INSERT INTO creator_works (id,owner_user_id,author_slug,kind,title,author_name,genre,description,body,object_key,cover_key,file_bucket,file_name,content_type,file_format,rights_confirmed,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -951,7 +952,8 @@ export default {
         if (coverKey && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
         const rightsConfirmed = body?.rightsConfirmed === undefined ? Number(existing.rights_confirmed) === 1 : body.rightsConfirmed === true;
         const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : existing.status;
-        if (requestedStatus === "published" && (identity.role !== "owner" || !rightsConfirmed)) return json({ error: "OWNER_APPROVAL_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        if (requestedStatus !== "draft" && !rightsConfirmed) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED_BEFORE_SUBMISSION" }, 403, cors);
+        if (requestedStatus === "published" && identity.role !== "owner") return json({ error: "OWNER_APPROVAL_REQUIRED" }, 403, cors);
         const status = identity.role === "owner" ? requestedStatus : (requestedStatus === "draft" ? "draft" : "pending");
         const now = new Date().toISOString();
         await env.DB.prepare("UPDATE creator_works SET kind=?,title=?,author_name=?,genre=?,description=?,body=?,object_key=?,cover_key=?,file_bucket=?,file_name=?,content_type=?,file_format=?,rights_confirmed=?,status=?,updated_at=? WHERE id=?")
