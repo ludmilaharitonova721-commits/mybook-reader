@@ -12,6 +12,7 @@ workers_dev = true
 binding = "DB"
 database_name = "my-book-reader-preview"
 database_id = "REPLACE_WITH_PREVIEW_D1_DATABASE_ID"
+migrations_dir = "cloudflare/migrations"
 
 [[r2_buckets]]
 binding = "AUDIO_BUCKET"
