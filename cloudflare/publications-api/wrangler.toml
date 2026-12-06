@@ -9,5 +9,13 @@ database_name = "my-book-reader-publications"
 database_id = "70287d8c-e63a-46b1-9a97-dd66582721c7"
 migrations_dir = "migrations"
 
+[[r2_buckets]]
+binding = "LIBRARY_BUCKET"
+bucket_name = "my-book-reader-library"
+
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "my-book-reader-audio"
+
 [vars]
 ALLOWED_ORIGINS = "https://ludmilaharitonova721-commits.github.io"
