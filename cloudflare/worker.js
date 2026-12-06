@@ -1,4 +1,4 @@
-const ALLOWED_ORIGIN = "https://ludmilaharitonova721-commits.github.io";
+const ALLOWED_ORIGINS = ["https://ludmilaharitonova721-commits.github.io", "https://lina1209.github.io"];
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -10,9 +10,9 @@ const json = (data, status = 200, headers = {}) =>
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin");
-  if (origin !== ALLOWED_ORIGIN) return {};
+  if (!ALLOWED_ORIGINS.includes(origin)) return {};
   return {
-    "access-control-allow-origin": ALLOWED_ORIGIN,
+    "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "access-control-allow-headers": "Content-Type, Authorization",
     "access-control-max-age": "86400",
@@ -183,15 +183,45 @@ async function requireAdmin(request, env) {
   return verifyToken(getBearer(request), env.SESSION_SECRET);
 }
 
+
+async function creatorIdentity(request, env) {
+  if (await requireAdmin(request, env)) return { id: "owner", role: "owner", name: "Lina", slug: "lina" };
+  const account = await readerSession(env.DB, getBearer(request));
+  if (!account || !account.roles.includes("author")) return null;
+  const link = await env.DB.prepare("SELECT author_slug FROM author_accounts WHERE user_id=?").bind(account.id).first();
+  if (!link) return null;
+  return { id: account.id, role: "author", name: account.displayName, slug: link.author_slug };
+}
+function creatorWorkApi(row, origin) {
+  return {
+    id: row.id, kind: row.kind, title: row.title, author: row.author_name, authorSlug: row.author_slug || "",
+    genre: row.genre || "", description: row.description || "", body: row.body || "",
+    fileName: row.file_name || "", contentType: row.content_type || "", fileFormat: row.file_format || "",
+    coverUrl: row.cover_key ? origin + "/api/creator/media/" + row.id + "/cover" : "",
+    fileUrl: row.object_key ? origin + "/api/creator/media/" + row.id + "/file" : "",
+    status: row.status, isPublic: row.status === "published", rightsConfirmed: Number(row.rights_confirmed) === 1,
+    views: Number(row.views || 0), createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+function safeUploadName(value) {
+  return String(value || "file").normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100) || "file";
+}
+async function validateCreatorObject(bucket, key, ownerId) {
+  if (!key) return true;
+  if (typeof key !== "string" || key.length > 500 || !/^[a-zA-Z0-9_/-]+$/.test(key)) return false;
+  const object = await bucket.head(key);
+  return Boolean(object && object.customMetadata?.ownerId === ownerId);
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request);
     const origin = request.headers.get("Origin");
     if (request.method === "OPTIONS") {
-      if (origin !== ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+      if (!ALLOWED_ORIGINS.includes(origin)) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: cors });
     }
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (origin && !ALLOWED_ORIGINS.includes(origin)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
 
@@ -788,6 +818,193 @@ export default {
           headers["Content-Disposition"] = 'attachment; filename="audiobook-chapter-' + audioStreamMatch[2] + '"';
         }
         return new Response(object.body, { status, headers });
+      }
+
+
+      // MyBook Universe author studio: account promotion is owner-only.
+      if (request.method === "POST" && path === "/api/admin/author-accounts") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const body = await readJson(request);
+        const userId = cleanString(body?.userId, 100);
+        const authorSlug = cleanString(body?.authorSlug, 100).toLowerCase();
+        if (!userId || !/^[a-z0-9_-]{3,100}$/.test(authorSlug)) return json({ error: "USER_ID_AND_AUTHOR_SLUG_REQUIRED" }, 400, cors);
+        const user = await env.DB.prepare("SELECT id,status FROM users WHERE id=?").bind(userId).first();
+        const profile = await env.DB.prepare("SELECT slug FROM author_profiles WHERE slug=?").bind(authorSlug).first();
+        if (!user || user.status !== "active") return json({ error: "ACTIVE_USER_NOT_FOUND" }, 404, cors);
+        if (!profile) return json({ error: "AUTHOR_PROFILE_NOT_FOUND" }, 404, cors);
+        const now = new Date().toISOString();
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO user_roles (user_id,role,granted_by,granted_at) VALUES (?,'author','owner',?) ON CONFLICT(user_id,role) DO NOTHING").bind(userId, now),
+          env.DB.prepare("INSERT INTO author_accounts (user_id,author_slug,linked_by,linked_at) VALUES (?,?, 'owner', ?) ON CONFLICT(user_id) DO UPDATE SET author_slug=excluded.author_slug,linked_by='owner',linked_at=excluded.linked_at").bind(userId, authorSlug, now),
+        ]);
+        return json({ ok: true, userId, authorSlug, role: "author" }, 200, cors);
+      }
+
+      // Authors upload their own cover, book, or audio files to the existing R2 buckets.
+      if (request.method === "POST" && path === "/api/creator/uploads") {
+        const identity = await creatorIdentity(request, env);
+        if (!identity) return json({ error: "AUTHOR_ACCOUNT_REQUIRED" }, 403, cors);
+        const length = Number(request.headers.get("content-length") || 0);
+        if (length > 96 * 1024 * 1024) return json({ error: "UPLOAD_TOO_LARGE_MAX_95_MB" }, 413, cors);
+        const form = await request.formData();
+        const file = form.get("file");
+        const purpose = cleanString(form.get("purpose"), 20) || "book";
+        if (!file || typeof file !== "object" || !("stream" in file) || !("size" in file) || file.size <= 0 || file.size > 95 * 1024 * 1024) {
+          return json({ error: "FILE_REQUIRED_MAX_95_MB" }, 400, cors);
+        }
+        const name = safeUploadName(file.name);
+        const extension = name.split(".").pop().toLowerCase();
+        const type = file.type || "application/octet-stream";
+        const audioExt = ["mp3","m4a","aac","ogg","opus","wav","flac","webm"];
+        const bookExt = ["txt","md","fb2","rtf","pdf","epub","docx","html","htm","doc","odt"];
+        const imageExt = ["jpg","jpeg","png","webp","gif","avif"];
+        let bucket = env.LIBRARY_BUCKET;
+        if (purpose === "audio") {
+          if (!(type.startsWith("audio/") || audioExt.includes(extension))) return json({ error: "AUDIO_FORMAT_REQUIRED" }, 415, cors);
+          bucket = env.AUDIO_BUCKET;
+        } else if (purpose === "cover") {
+          if (!(type.startsWith("image/") || imageExt.includes(extension))) return json({ error: "IMAGE_FORMAT_REQUIRED" }, 415, cors);
+        } else if (!(bookExt.includes(extension) || type === "application/pdf")) {
+          return json({ error: "UNSUPPORTED_BOOK_FORMAT" }, 415, cors);
+        }
+        if (!bucket) return json({ error: "R2_BUCKET_NOT_CONFIGURED" }, 503, cors);
+        const objectKey = "creator-works/" + identity.id + "/" + crypto.randomUUID() + "-" + name;
+        await bucket.put(objectKey, file.stream(), {
+          httpMetadata: { contentType: type },
+          customMetadata: { ownerId: identity.id, purpose, originalName: String(file.name || name).slice(0, 240) },
+        });
+        return json({ ok: true, objectKey, bucket: purpose === "audio" ? "audio" : "library", fileName: String(file.name || name).slice(0, 240), contentType: type, fileFormat: extension, sizeBytes: file.size }, 201, cors);
+      }
+
+      if (request.method === "GET" && path === "/api/creator/works") {
+        const rows = await env.DB.prepare("SELECT * FROM creator_works WHERE status='published' ORDER BY updated_at DESC LIMIT 300").all();
+        return json({ items: (rows.results || []).map(row => creatorWorkApi(row, url.origin)) }, 200, { ...cors, "cache-control": "public, max-age=60" });
+      }
+
+      if (request.method === "GET" && path === "/api/author/works") {
+        const identity = await creatorIdentity(request, env);
+        if (!identity) return json({ error: "AUTHOR_ACCOUNT_REQUIRED" }, 403, cors);
+        const rows = identity.role === "owner"
+          ? await env.DB.prepare("SELECT * FROM creator_works ORDER BY updated_at DESC LIMIT 500").all()
+          : await env.DB.prepare("SELECT * FROM creator_works WHERE owner_user_id=? ORDER BY updated_at DESC LIMIT 300").bind(identity.id).all();
+        return json({ items: (rows.results || []).map(row => creatorWorkApi(row, url.origin)) }, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/author/works") {
+        const identity = await creatorIdentity(request, env);
+        if (!identity) return json({ error: "AUTHOR_ACCOUNT_REQUIRED" }, 403, cors);
+        const body = await readJson(request);
+        const title = cleanString(body?.title, 240);
+        const kind = ["book","post","audio"].includes(body?.kind) ? body.kind : "book";
+        const objectKey = cleanString(body?.objectKey, 500);
+        const coverKey = cleanString(body?.coverKey, 500);
+        const fileBucket = kind === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
+        if (!title) return json({ error: "TITLE_REQUIRED" }, 400, cors);
+        if (objectKey && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (coverKey && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        const rightsConfirmed = body?.rightsConfirmed === true;
+        const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : "draft";
+        if (requestedStatus === "published" && (identity.role !== "owner" || !rightsConfirmed)) return json({ error: "OWNER_APPROVAL_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        const status = identity.role === "owner" ? requestedStatus : (requestedStatus === "draft" ? "draft" : "pending");
+        const id = crypto.randomUUID(), now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO creator_works (id,owner_user_id,author_slug,kind,title,author_name,genre,description,body,object_key,cover_key,file_bucket,file_name,content_type,file_format,rights_confirmed,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(id, identity.id, identity.slug, kind, title, cleanString(body?.author,120) || identity.name, cleanString(body?.genre,100), cleanString(body?.description,3000), cleanString(body?.body,500000), objectKey, coverKey, kind === "audio" ? "audio" : "library", cleanString(body?.fileName,240), cleanString(body?.contentType,160), cleanString(body?.fileFormat,20), rightsConfirmed ? 1 : 0, status, now, now).run();
+        const row = await env.DB.prepare("SELECT * FROM creator_works WHERE id=?").bind(id).first();
+        return json({ ok: true, item: creatorWorkApi(row, url.origin) }, 201, cors);
+      }
+
+      if (request.method === "GET" && path === "/api/admin/creator-works") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const rows = await env.DB.prepare("SELECT * FROM creator_works ORDER BY updated_at DESC LIMIT 500").all();
+        return json({ items: (rows.results || []).map(row => creatorWorkApi(row, url.origin)) }, 200, cors);
+      }
+
+      const creatorWorkMatch = path.match(/^\/api\/(?:author|creator)\/works\/([A-Za-z0-9_-]{1,100})$/);
+      if (creatorWorkMatch && request.method === "GET") {
+        const row = await env.DB.prepare("SELECT * FROM creator_works WHERE id=? AND status='published'").bind(creatorWorkMatch[1]).first();
+        if (!row) return json({ error: "WORK_NOT_FOUND" }, 404, cors);
+        await env.DB.prepare("UPDATE creator_works SET views=views+1 WHERE id=?").bind(creatorWorkMatch[1]).run();
+        row.views = Number(row.views || 0) + 1;
+        return json({ item: creatorWorkApi(row, url.origin) }, 200, cors);
+      }
+      if (creatorWorkMatch && (request.method === "PATCH" || request.method === "DELETE")) {
+        const identity = await creatorIdentity(request, env);
+        if (!identity) return json({ error: "AUTHOR_ACCOUNT_REQUIRED" }, 403, cors);
+        const existing = await env.DB.prepare("SELECT * FROM creator_works WHERE id=?").bind(creatorWorkMatch[1]).first();
+        if (!existing) return json({ error: "WORK_NOT_FOUND" }, 404, cors);
+        if (identity.role !== "owner" && existing.owner_user_id !== identity.id) return json({ error: "CANNOT_EDIT_ANOTHER_AUTHORS_WORK" }, 403, cors);
+        if (request.method === "DELETE") {
+          await env.DB.prepare("DELETE FROM creator_work_comments WHERE work_id=?").bind(creatorWorkMatch[1]).run();
+          await env.DB.prepare("DELETE FROM creator_works WHERE id=?").bind(creatorWorkMatch[1]).run();
+          if (existing.object_key) await (existing.file_bucket === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET).delete(existing.object_key);
+          if (existing.cover_key) await env.LIBRARY_BUCKET.delete(existing.cover_key);
+          return json({ ok: true }, 200, cors);
+        }
+        const body = await readJson(request);
+        const title = cleanString(body?.title, 240);
+        if (!title) return json({ error: "TITLE_REQUIRED" }, 400, cors);
+        const kind = ["book","post","audio"].includes(body?.kind) ? body.kind : existing.kind;
+        const objectKey = body?.objectKey === undefined ? existing.object_key : cleanString(body.objectKey,500);
+        const coverKey = body?.coverKey === undefined ? existing.cover_key : cleanString(body.coverKey,500);
+        const fileBucket = kind === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
+        if (objectKey && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (coverKey && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        const rightsConfirmed = body?.rightsConfirmed === undefined ? Number(existing.rights_confirmed) === 1 : body.rightsConfirmed === true;
+        const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : existing.status;
+        if (requestedStatus === "published" && (identity.role !== "owner" || !rightsConfirmed)) return json({ error: "OWNER_APPROVAL_AND_RIGHTS_CONFIRMATION_REQUIRED" }, 403, cors);
+        const status = identity.role === "owner" ? requestedStatus : (requestedStatus === "draft" ? "draft" : "pending");
+        const now = new Date().toISOString();
+        await env.DB.prepare("UPDATE creator_works SET kind=?,title=?,author_name=?,genre=?,description=?,body=?,object_key=?,cover_key=?,file_bucket=?,file_name=?,content_type=?,file_format=?,rights_confirmed=?,status=?,updated_at=? WHERE id=?")
+          .bind(kind,title,cleanString(body?.author,120) || existing.author_name,cleanString(body?.genre,100) ?? existing.genre,cleanString(body?.description,3000) ?? existing.description,cleanString(body?.body,500000) ?? existing.body,objectKey,coverKey,kind === "audio" ? "audio" : "library",cleanString(body?.fileName,240) || existing.file_name,cleanString(body?.contentType,160) || existing.content_type,cleanString(body?.fileFormat,20) || existing.file_format,rightsConfirmed ? 1 : 0,status,now,creatorWorkMatch[1]).run();
+        const row = await env.DB.prepare("SELECT * FROM creator_works WHERE id=?").bind(creatorWorkMatch[1]).first();
+        if (existing.object_key && existing.object_key !== objectKey) await (existing.file_bucket === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET).delete(existing.object_key);
+        if (existing.cover_key && existing.cover_key !== coverKey) await env.LIBRARY_BUCKET.delete(existing.cover_key);
+        return json({ ok: true, item: creatorWorkApi(row, url.origin) }, 200, cors);
+      }
+
+      const creatorCommentsMatch = path.match(/^\/api\/creator\/works\/([A-Za-z0-9_-]{1,100})\/comments$/);
+      if (creatorCommentsMatch && request.method === "GET") {
+        const work = await env.DB.prepare("SELECT id FROM creator_works WHERE id=? AND status='published'").bind(creatorCommentsMatch[1]).first();
+        if (!work) return json({ error: "WORK_NOT_FOUND" }, 404, cors);
+        const rows = await env.DB.prepare("SELECT id,author_name AS author,body AS text,created_at AS createdAt FROM creator_work_comments WHERE work_id=? ORDER BY created_at ASC LIMIT 500").bind(creatorCommentsMatch[1]).all();
+        return json({ items: rows.results || [] }, 200, cors);
+      }
+      if (creatorCommentsMatch && request.method === "POST") {
+        const work = await env.DB.prepare("SELECT id FROM creator_works WHERE id=? AND status='published'").bind(creatorCommentsMatch[1]).first();
+        if (!work) return json({ error: "WORK_NOT_FOUND" }, 404, cors);
+        const body = await readJson(request);
+        const text = cleanString(body?.text,3000), author = cleanString(body?.author,80) || "Читатель";
+        if (!text) return json({ error: "COMMENT_REQUIRED" }, 400, cors);
+        const id = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO creator_work_comments (id,work_id,author_name,body,created_at) VALUES (?,?,?,?,?)")
+          .bind(id,creatorCommentsMatch[1],author,text,new Date().toISOString()).run();
+        return json({ ok: true, id }, 201, cors);
+      }
+      const deleteCreatorComment = path.match(/^\/api\/admin\/creator-work-comments\/([A-Za-z0-9_-]{1,100})$/);
+      if (deleteCreatorComment && request.method === "DELETE") {
+        if (!(await requireAdmin(request, env))) return json({ error: "OWNER_ONLY_COMMENT_MODERATION" }, 403, cors);
+        const result = await env.DB.prepare("DELETE FROM creator_work_comments WHERE id=?").bind(deleteCreatorComment[1]).run();
+        if (!result.meta.changes) return json({ error: "COMMENT_NOT_FOUND" }, 404, cors);
+        return json({ ok: true }, 200, cors);
+      }
+
+      const creatorMediaMatch = path.match(/^\/api\/creator\/media\/([A-Za-z0-9_-]{1,100})\/(file|cover)$/);
+      if (creatorMediaMatch && request.method === "GET") {
+        const row = await env.DB.prepare("SELECT * FROM creator_works WHERE id=?").bind(creatorMediaMatch[1]).first();
+        if (!row) return json({ error: "WORK_NOT_FOUND" }, 404, cors);
+        if (row.status !== "published") {
+          const identity = await creatorIdentity(request, env);
+          if (!identity || (identity.role !== "owner" && identity.id !== row.owner_user_id)) return json({ error: "UNAUTHORIZED" }, 403, cors);
+        }
+        const isCover = creatorMediaMatch[2] === "cover";
+        const key = isCover ? row.cover_key : row.object_key;
+        if (!key) return json({ error: "FILE_NOT_FOUND" }, 404, cors);
+        const bucket = !isCover && row.file_bucket === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
+        const object = await bucket.get(key);
+        if (!object) return json({ error: "FILE_NOT_FOUND" }, 404, cors);
+        const headers = { ...cors, "Content-Type": isCover ? "image/*" : (row.content_type || "application/octet-stream"), "X-Content-Type-Options": "nosniff", "Cache-Control": row.status === "published" ? "public, max-age=3600" : "private, no-store" };
+        if (!isCover && row.file_name) headers["Content-Disposition"] = "inline; filename*=UTF-8''" + encodeURIComponent(row.file_name);
+        return new Response(object.body, { status: 200, headers });
       }
 
       return json({ error: "NOT_FOUND" }, 404, cors);
