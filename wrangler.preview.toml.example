@@ -1,0 +1,22 @@
+# Preview-only Worker configuration.
+# Copy to wrangler.preview.toml and replace the D1 ID after creating a separate
+# preview D1 database and the two preview R2 buckets in Cloudflare.
+# Never replace these names with production resources.
+
+name = "my-book-reader-api-preview"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-28"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "my-book-reader-preview"
+database_id = "REPLACE_WITH_PREVIEW_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "my-book-reader-audio-preview"
+
+[[r2_buckets]]
+binding = "LIBRARY_BUCKET"
+bucket_name = "my-book-reader-library-preview"
