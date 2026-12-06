@@ -653,6 +653,12 @@ export default {
         return json({ ok: true, status }, 200, cors);
       }
 
+      if (path === "/api/admin/authors" && request.method === "GET") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const rows = await env.DB.prepare("SELECT slug,display_name,bio,published FROM author_profiles ORDER BY display_name COLLATE NOCASE LIMIT 300").all();
+        return json({ items: (rows.results || []).map(row => ({ slug: row.slug, displayName: row.display_name, bio: row.bio, published: Number(row.published) === 1 })) }, 200, cors);
+      }
+
       if (path === "/api/admin/authors" && request.method === "POST") {
         if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
         const body = await readJson(request);
@@ -829,6 +835,14 @@ export default {
         return new Response(object.body, { status, headers });
       }
 
+
+      if (request.method === "GET" && path === "/api/admin/users") {
+        if (!(await requireAdmin(request, env))) return json({ error: "UNAUTHORIZED" }, 401, cors);
+        const rows = await env.DB.prepare(
+          "SELECT u.id,u.email,u.display_name,u.status,u.created_at,COALESCE((SELECT group_concat(role, ',') FROM user_roles r WHERE r.user_id=u.id),'') AS roles FROM users u ORDER BY u.created_at DESC LIMIT 300"
+        ).all();
+        return json({ items: (rows.results || []).map(row => ({ id: row.id, email: row.email, displayName: row.display_name, status: row.status, roles: String(row.roles || "").split(",").filter(Boolean), createdAt: row.created_at })) }, 200, cors);
+      }
 
       // MyBook Universe author studio: account promotion is owner-only.
       if (request.method === "POST" && path === "/api/admin/author-accounts") {
