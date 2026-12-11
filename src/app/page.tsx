@@ -1052,7 +1052,13 @@ export default function HomePage() {
           <section role="dialog" aria-modal="true" aria-labelledby="translation-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
             <h2 id="translation-dialog-title" className="text-lg font-semibold text-foreground">Перевод книги</h2>
             <p className="mt-2 text-sm text-muted-foreground">Создадим отдельную копию «{translationBook.title}». Исходный файл останется нетронутым.</p>
-            <p className="mt-3 text-xs text-muted-foreground">Исходный язык определяется автоматически. Переведённая копия появится в библиотеке отдельно.</p>
+            {translationBook.fileFormat === "pdf" ? (
+              <p className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-foreground">
+                Для PDF сейчас готовятся распознавание сканов, координаты текста и проверка размещения перевода. Создание нового PDF с заменённым текстом ещё не включено: не будем выдавать исходный файл или текстовую выгрузку за готовый перевод. Оригинал останется без изменений.
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-muted-foreground">Исходный язык определяется автоматически. Переведённая копия появится в библиотеке отдельно.</p>
+            )}
             <label className="mt-5 block text-sm font-medium text-foreground" htmlFor="translation-target">Язык перевода</label>
             <select
               id="translation-target"
@@ -1078,8 +1084,8 @@ export default function HomePage() {
             {translationError && <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{translationError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" disabled={translationBusy} onClick={() => setTranslationBook(null)} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-50">Отмена</button>
-              <button type="button" disabled={translationBusy || !translationBook.fileBlob || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                {translationBusy ? "Переводим…" : "Перевести"}
+              <button type="button" disabled={translationBusy || translationBook.fileFormat === "pdf" || !translationBook.fileBlob || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                {translationBusy ? "Переводим…" : translationBook.fileFormat === "pdf" ? "PDF — подготовка экспорта" : "Перевести"}
               </button>
             </div>
           </section>
