@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildOcrPageLayout, extractNativePdfPageLayout } from "../src/lib/translation/pdf-layout.mjs";
+import { buildOcrPageLayout, extractNativePdfPageLayout, flattenTesseractWords } from "../src/lib/translation/pdf-layout.mjs";
 
 test("OCR words are grouped into ordered lines with normalized page coordinates", () => {
   const page = buildOcrPageLayout([
@@ -83,4 +83,24 @@ test("native PDF extraction works against a real PDF.js document", async () => {
   } finally {
     await document.destroy();
   }
+});
+
+test("Tesseract nested blocks preserve paragraph and line grouping", () => {
+  const words = flattenTesseractWords({
+    blocks: [{
+      paragraphs: [{
+        lines: [
+          { words: [
+            { text: "First", confidence: 90, bbox: { x0: 0, y0: 0, x1: 30, y1: 10 } },
+            { text: "line", confidence: 90, bbox: { x0: 35, y0: 0, x1: 55, y1: 10 } },
+          ] },
+          { words: [{ text: "Second", confidence: 80, bbox: { x0: 0, y0: 15, x1: 35, y1: 25 } }] },
+        ],
+      }],
+    }],
+  });
+  const page = buildOcrPageLayout(words, { pageNumber: 1, width: 100, height: 100 });
+  assert.deepEqual(page.blocks.map((block) => block.text), ["First line", "Second"]);
+  assert.equal(page.blocks[0].confidence, 90);
+  assert.equal(page.blocks[1].y, 0.15);
 });
