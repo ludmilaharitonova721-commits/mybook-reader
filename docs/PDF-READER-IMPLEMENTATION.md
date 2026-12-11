@@ -73,8 +73,8 @@ The application deliberately disables the ordinary archive-translation action fo
 
 ## OCR checkpoints for large scanned PDFs
 
-- OCR now saves a checkpoint after each completed page to the existing local book record; the original PDF Blob is not rewritten.
+- OCR now awaits an IndexedDB checkpoint write after each completed page; the original PDF Blob is not rewritten.
 - Empty pages are stored as explicit page checkpoints, so the resume cursor does not repeatedly process them.
 - An interrupted OCR run can resume by skipping pages already checkpointed, but only when the saved OCR language matches the selected language. Changing the OCR language starts a fresh pass to avoid mixing languages.
 - Each checkpoint contains page-tagged recognized text, page geometry and text-block coordinates. The library persists it through the existing IndexedDB save path.
-- This reduces lost work after a tab close or interruption. It does not guarantee recovery if the browser is forcibly terminated before IndexedDB finishes a pending write, and it does not create a translated PDF.
+- The OCR loop waits for the IndexedDB write to finish before moving to the next page. A forced browser/device shutdown during the write can still lose that in-flight page; previously completed checkpoints remain. This does not create a translated PDF.
