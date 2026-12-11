@@ -79,19 +79,19 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
   }).filter((slot) => slot.activeRuns.length && hasLetters(slot.joined));
   if (!slots.length) return { xml, translated: 0 };
 
+  const allActiveRuns = slots.flatMap((slot) => slot.activeRuns);
+  const outputs = await translateArray(allActiveRuns.map((run) => run.text), translate, signal);
+  let outputIndex = 0;
   const edits = [];
   for (const slot of slots) {
-    // Translate each existing text node independently. Never redistribute
-    // paragraph text across styles: words must stay inside their source runs.
-    const outputs = await translateArray(slot.activeRuns.map((run) => run.text), translate, signal);
-    let runIndex = 0;
+    // Keep each translated value in its original text node/run.
     const rewritten = slot.match[0].replace(
       new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
       (whole, attributes, inner) => {
         const decoded = decodeXml(inner);
         if (!hasLetters(decoded)) return whole;
-        const next = align(decoded, outputs[runIndex++] ?? "");
-        const preserve = /^\s|\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
+        const next = align(decoded, outputs[outputIndex++] ?? "");
+        const preserve = /^\\s|\\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
           ? ` ${attributes} xml:space="preserve"`
           : attributes;
         return `<${textTag}${preserve ? ` ${preserve.trim()}` : ""}>${encodeXml(next)}</${textTag}>`;
@@ -148,11 +148,11 @@ async function rewriteEpubMarkup(markup, translate, signal) {
   );
   if (!activeGroups.length) return { markup, translated: 0 };
 
+  const allActiveNodes = activeGroups.flatMap((group) => group.nodes.filter((node) => hasLetters(node.text)));
+  const outputs = await translateArray(allActiveNodes.map((node) => node.text), translate, signal);
+  let outputIndex = 0;
   const edits = [];
   for (const group of activeGroups) {
-    const activeNodes = group.nodes.filter((node) => hasLetters(node.text));
-    const outputs = await translateArray(activeNodes.map((node) => node.text), translate, signal);
-    let outputIndex = 0;
     for (const node of group.nodes) {
       if (!hasLetters(node.text)) continue;
       const next = align(node.text, outputs[outputIndex++] ?? "");
