@@ -329,7 +329,7 @@ export async function translateFb2Document(input, translate, options = {}) {
   throwIfAborted(options.signal);
   const bytes = await toBytes(input);
   if (bytes.byteLength < 8 || bytes.byteLength > MAX_SOURCE_BYTES) throw new Error("FB2 должен быть не пустым и не превышать 20 МБ.");
-  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   const declaration = source.match(/^\uFEFF?\s*<\?xml[^?]*encoding=["']([^"']+)["']/i)?.[1];
   if (declaration && !/^utf-?8$/i.test(declaration)) throw new Error("Безопасный перевод FB2 пока поддерживает UTF-8. Сохраните копию в UTF-8; оригинал не изменён.");
   if (!/<FictionBook\b/i.test(source)) throw new Error("Файл не распознан как FB2 FictionBook.");
