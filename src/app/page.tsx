@@ -15,6 +15,8 @@ import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 import { parseDocx, type DocxBlock } from "@/lib/docx-parser";
+import { translateAndSaveStoredBook } from "@/lib/translation/save-translated-book";
+import { getLibreTranslateLanguages } from "@/lib/translation/libretranslate-provider.mjs";
 
 interface BookData {
   id: string;
@@ -34,6 +36,8 @@ interface BookData {
   totalPages?: number;
   chapters?: EpubChapter[];
   isFavorite?: boolean;
+  translationSourceId?: string;
+  translationLanguage?: string;
 }
 
 interface AddedBookData {
@@ -237,6 +241,11 @@ export default function HomePage() {
   const [storageReady, setStorageReady] = useState(false);
   const [storageMessage, setStorageMessage] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
+  const [translationBook, setTranslationBook] = useState<BookData | null>(null);
+  const [translationTarget, setTranslationTarget] = useState("en");
+  const [translationLanguages, setTranslationLanguages] = useState<Array<{ code: string; name: string; targets: string[] }>>([]);
+  const [translationBusy, setTranslationBusy] = useState(false);
+  const [translationProgress, setTranslationProgress] = useState({ done: 0, total: 0 });
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
@@ -362,6 +371,8 @@ export default function HomePage() {
       totalPages: book.totalPages,
       chapters: book.chapters,
       isFavorite: book.isFavorite,
+      translationSourceId: book.translationSourceId,
+      translationLanguage: book.translationLanguage,
     }));
     void saveStoredBooks(records).then(() => {
       setStorageMessage("Библиотека сохранена на этом устройстве.");
@@ -547,6 +558,73 @@ export default function HomePage() {
       setStorageMessage(error instanceof Error ? error.message : "Не удалось скачать файл книги.");
     }
   };
+  const handleBookTranslate = (selected: { id: string }) => {
+    const book = books.find((item) => item.id === selected.id);
+    if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub")) return;
+    setTranslationBook(book);
+    setTranslationProgress({ done: 0, total: 0 });
+    void getLibreTranslateLanguages().then((languages) => {
+      const available = languages.filter((item) => item && typeof item.code === "string" && typeof item.name === "string" && Array.isArray(item.targets));
+      setTranslationLanguages(available);
+      if (available.length && !available.some((item) => item.code === translationTarget)) {
+        setTranslationTarget(available.find((item) => item.code !== "ru")?.code ?? available[0].code);
+      }
+    }).catch((error: unknown) => {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось загрузить список языков перевода.");
+    });
+  };
+
+  const handleTranslationConfirm = async () => {
+    if (!translationBook || translationBusy) return;
+    setTranslationBusy(true);
+    setTranslationProgress({ done: 0, total: 0 });
+    try {
+      const record: StoredBook = {
+        id: translationBook.id,
+        title: translationBook.title,
+        author: translationBook.author,
+        genre: translationBook.genre,
+        progress: translationBook.progress,
+        currentPage: translationBook.currentPage,
+        coverUrl: translationBook.coverUrl?.startsWith("blob:") ? undefined : translationBook.coverUrl,
+        coverBlob: translationBook.coverBlob,
+        fileBlob: translationBook.fileBlob,
+        fileFormat: translationBook.fileFormat,
+        dateAdded: translationBook.dateAdded.toISOString(),
+        content: translationBook.content,
+        docxBlocks: translationBook.docxBlocks,
+        totalPages: translationBook.totalPages,
+        chapters: translationBook.chapters,
+        translationSourceId: translationBook.translationSourceId,
+        translationLanguage: translationBook.translationLanguage,
+      };
+      const translated = await translateAndSaveStoredBook(record, "auto", translationTarget, {
+        onProgress: (done, total) => setTranslationProgress({ done, total }),
+      });
+      const translatedBook: BookData = {
+        ...translationBook,
+        ...translated,
+        dateAdded: new Date(translated.dateAdded),
+        fileBlob: translated.fileBlob,
+        progress: 0,
+        currentPage: 1,
+        content: undefined,
+        chapters: undefined,
+        docxBlocks: undefined,
+        totalPages: undefined,
+      };
+      setBooks((current) => [translatedBook, ...current.filter((item) => item.id !== translatedBook.id)]);
+      setCatalogTotal((total) => total + 1);
+      setCatalogPage(1);
+      setTranslationBook(null);
+      setStorageMessage("Перевод сохранён отдельной книгой. Оригинал оставлен без изменений.");
+    } catch (error) {
+      setStorageMessage(error instanceof Error ? error.message : "Не удалось перевести книгу. Исходник не изменён.");
+    } finally {
+      setTranslationBusy(false);
+    }
+  };
+
   const handleBookAdded = async (data: AddedBookData, openAfterImport = true) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
@@ -899,6 +977,7 @@ export default function HomePage() {
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
             onBookDownload={handleBookDownload}
+            onBookTranslate={handleBookTranslate}
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
@@ -942,6 +1021,42 @@ export default function HomePage() {
 
       </div>
 
+      {translationBook && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !translationBusy) setTranslationBook(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="translation-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+            <h2 id="translation-dialog-title" className="text-lg font-semibold text-foreground">Перевод книги</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Создадим отдельную копию «{translationBook.title}». Исходный файл останется нетронутым.</p>
+            <label className="mt-5 block text-sm font-medium text-foreground" htmlFor="translation-target">Язык перевода</label>
+            <select
+              id="translation-target"
+              value={translationTarget}
+              onChange={(event) => setTranslationTarget(event.target.value)}
+              disabled={translationBusy}
+              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground"
+            >
+              {(translationLanguages.length ? translationLanguages : [
+                { code: "en", name: "English", targets: [] },
+                { code: "ru", name: "Русский", targets: [] },
+                { code: "de", name: "Deutsch", targets: [] },
+                { code: "fr", name: "Français", targets: [] },
+                { code: "es", name: "Español", targets: [] },
+                { code: "uk", name: "Українська", targets: [] },
+              ]).filter((item) => item.code !== "auto").map((item) => (
+                <option key={item.code} value={item.code}>{item.name} ({item.code})</option>
+              ))}
+            </select>
+            {translationProgress.total > 0 && (
+              <p className="mt-3 text-xs text-muted-foreground" role="status">Переведено фрагментов: {translationProgress.done} из {translationProgress.total}</p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={translationBusy} onClick={() => setTranslationBook(null)} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-50">Отмена</button>
+              <button type="button" disabled={translationBusy || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                {translationBusy ? "Переводим…" : "Перевести"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       <BookAddDialog
         isOpen={isBookAddDialogOpen}
         onClose={() => setIsBookAddDialogOpen(false)}
