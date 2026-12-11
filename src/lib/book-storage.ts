@@ -24,6 +24,8 @@ export interface StoredBook {
   isbn?: string;
   pageCount?: number;
   language?: string;
+  translationSourceId?: string;
+  translationLanguage?: string;
 }
 
 interface StoredBookFile {
