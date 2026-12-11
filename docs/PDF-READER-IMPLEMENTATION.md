@@ -55,3 +55,16 @@ OCR и потоковую обработку следует внедрять о�
 - Поисковый индекс: миграция не строит весь триграммный индекс внутри одной блокирующей versionchange-транзакции. Версия БД 6 создаёт служебный маркер, после чего индекс пополняется фоновыми пакетами по 100 книг.
 - Пока фоновое построение индекса не завершено, поиск использует безопасный обход метаданных книг; после завершения переключается на триграммный индекс.
 - Реальные тесты больших EPUB/PDF и Android-устройств всё ещё необходимы; успешная сборка не заменяет проверку реальных файлов.
+
+
+## Translation preparation — native text and OCR coordinates
+
+- Added a page-layout extractor for native PDF.js text items. Text items are grouped into visual lines and assigned normalized page-relative boxes.
+- Added an OCR layout normalizer for Tesseract word boxes. Words are grouped by block/paragraph/line, sorted in reading order, and stored as normalized top-left coordinates with confidence scores.
+- The PDF reader now runs OCR page by page and compares recognized text with any native text layer. It keeps the better page-level extraction and stores both recognized text and structured line geometry in the local book metadata.
+- OCR remains browser-side. The PDF itself is not uploaded to an OCR provider; Tesseract.js and language data are fetched on demand from the configured public CDN.
+- Added unit tests for OCR grouping, coordinate normalization, native PDF.js layout extraction, and a minimal real PDF.js document fixture.
+
+## Important translation status
+
+This is the extraction/layout stage only. It does **not yet export a translated PDF**. A safe writer must preserve embedded fonts, vector artwork, images, page boxes, rotations, annotations and reading order; scanned pages additionally need background-aware text removal and re-typesetting. Until those operations are implemented and validated on real documents, the source PDF remains untouched and the OCR coordinates are only saved as preparation data.
