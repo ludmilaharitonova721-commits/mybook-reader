@@ -51,7 +51,7 @@ test("DOCX translation keeps the original package, styles, images, tables and he
 
   const result = await translateDocxArchive(fileFrom(original, "novel.docx"), async (items) => items.map((item) => ({
     "Hello world": "Bonjour tout le monde",
-    Hello: "Bonjour",
+    "Hello ": "Bonjour ",
     world: "tout le monde",
     Cell: "Cellule",
     Header: "Entête",
