@@ -9,6 +9,7 @@ function fakeTranslationDb(rateCount = 0) {
   return {
     prepare(sql) {
       return {
+        run: async () => ({ success: true }),
         bind() {
           return {
             first: async () => ({ total: rateCount }),
