@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { translateDocxArchive, translateEpubArchive } from "../src/lib/translation/archive-translator.mjs";
+import { translateDocxArchive, translateEpubArchive, translateXlsxArchive } from "../src/lib/translation/archive-translator.mjs";
 
 function fileFrom(bytes, name) {
   const copy = bytes.slice();
@@ -237,4 +237,66 @@ test("stored-book workflow connects archive preservation, recovery pipeline and 
   assert.match(await outputZip.file("word/document.xml").async("string"), />Hello</);
   assert.equal(record.progress, 50);
   assert.equal(record.title, "Книга");
+});
+
+
+test("XLSX translation preserves workbook package, formulas, numeric cells, styles and rich-text runs", async () => {
+  const source = new JSZip();
+  const sharedStrings = '<sst xmlns="urn:sheet"><si><t>Hello</t></si>' +
+    '<si><r><rPr><b/></rPr><t>Bold </t></r><r><rPr><i/></rPr><t>title</t></r></si>' +
+    '<si><rPh sb="0" eb="2"><t>phonetic</t></rPh><t>World</t></si></sst>';
+  const sheet = '<worksheet><sheetData><row>' +
+    '<c r="A1" t="s"><v>0</v></c><c r="A2" t="inlineStr"><is><t>Inline label</t></is></c>' +
+    '<c r="B1"><f>SUM(A1:A2)</f><v>7</v></c><c r="B2" t="n"><v>123</v></c>' +
+    '</row></sheetData></worksheet>';
+  const comments = '<comments><comment ref="A1"><text><t>Note</t></text></comment></comments>';
+  const chart = '<c:chartSpace xmlns:c="urn:c" xmlns:a="urn:a"><c:title><c:tx><c:rich>' +
+    '<a:p><a:r><a:t>Chart title</a:t></a:r></a:p></c:rich></c:tx></c:title></c:chartSpace>';
+  const styles = '<styleSheet><fonts><font><b/></font></fonts></styleSheet>';
+  const image = new Uint8Array([8, 6, 7, 5, 3, 0, 9]);
+  source.file("[Content_Types].xml", '<Types/>');
+  source.file("xl/workbook.xml", '<workbook><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  source.file("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>');
+  source.file("xl/sharedStrings.xml", sharedStrings);
+  source.file("xl/worksheets/sheet1.xml", sheet);
+  source.file("xl/comments1.xml", comments);
+  source.file("xl/charts/chart1.xml", chart);
+  source.file("xl/styles.xml", styles);
+  source.file("xl/media/image1.png", image);
+  const original = await source.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const before = original.slice();
+
+  const result = await translateXlsxArchive(fileFrom(original, "budget.xlsx"), async (items) => items.map((item) => ({
+    Hello: "Bonjour",
+    "Bold ": "Gras ",
+    title: "titre",
+    World: "Monde",
+    "Inline label": "Étiquette",
+    Note: "Remarque",
+    "Chart title": "Titre graphique",
+  })[item] ?? item));
+
+  assert.equal(result.filename, "budget.translated.xlsx");
+  assert.equal(result.translatedBlocks, 6);
+  assert.deepEqual(original, before, "the input workbook bytes must remain untouched");
+
+  const output = await readZip(result.bytes);
+  const input = await readZip(original);
+  assert.deepEqual(Object.keys(output.files).sort(), Object.keys(input.files).sort());
+  const translatedStrings = await output.file("xl/sharedStrings.xml").async("string");
+  assert.deepEqual(textRuns(translatedStrings, "t"), ["Bonjour", "Gras ", "titre", "phonetic", "Monde"]);
+  assert.match(translatedStrings, /<rPr><b\/><\/rPr><t[^>]*>Gras <\/t>/);
+  assert.match(translatedStrings, /<rPr><i\/><\/rPr><t[^>]*>titre<\/t>/);
+  assert.match(translatedStrings, /<rPh[^>]*><t>phonetic<\/t><\/rPh>/);
+
+  const translatedSheet = await output.file("xl/worksheets/sheet1.xml").async("string");
+  assert.match(translatedSheet, /<is><t[^>]*>Étiquette<\/t><\/is>/);
+  assert.match(translatedSheet, /<f>SUM\(A1:A2\)<\/f><v>7<\/v>/);
+  assert.match(translatedSheet, /<c r="B2" t="n"><v>123<\/v><\/c>/);
+  assert.match(await output.file("xl/comments1.xml").async("string"), /Remarque/);
+  assert.match(await output.file("xl/charts/chart1.xml").async("string"), /Titre graphique/);
+  assert.equal(await output.file("xl/styles.xml").async("string"), styles);
+  assert.deepEqual(await output.file("xl/media/image1.png").async("uint8array"), image);
+  assert.equal(await output.file("xl/_rels/workbook.xml.rels").async("string"),
+    await input.file("xl/_rels/workbook.xml.rels").async("string"));
 });
