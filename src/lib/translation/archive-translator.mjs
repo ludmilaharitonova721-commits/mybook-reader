@@ -44,7 +44,7 @@ function isInsideTag(source, offset, tagName) {
 }
 
 function findTextRuns(paragraph, tagName, excludedTags = []) {
-  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\s\S]*?)<\\/${tagName}\\s*>`, "gi");
+  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/${tagName}\\s*>`, "gi");
   return [...paragraph.matchAll(expression)].map((match) => ({
     full: match[0],
     open: match[1] ?? "",
