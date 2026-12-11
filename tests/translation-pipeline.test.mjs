@@ -87,3 +87,18 @@ test("honors abort before making provider calls", async () => {
   );
   assert.equal(called, false);
 });
+
+test("prefers real paragraph boundaries when splitting long blocks", async () => {
+  const first = "A".repeat(140);
+  const second = "B".repeat(140);
+  const original = first + "\n\n" + second;
+  const calls = [];
+  const result = await translateDocumentBlocks(
+    [{ id: "paragraphs", text: original }],
+    async (items) => { calls.push(...items); return items; },
+    { charBudget: 256 },
+  );
+  assert.equal(result[0].text, original);
+  assert.equal(calls[0], first + "\n\n");
+  assert.equal(calls[1], second);
+});
