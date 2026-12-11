@@ -3,10 +3,11 @@ import path from "node:path";
 
 const LOADER = path.resolve(__dirname, "src/visual-edits/component-tagger-loader.js");
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
+const isStaticExport = isGitHubPages || process.env.STATIC_EXPORT === "true";
 const siteBasePath = isGitHubPages ? "/mybook-reader" : "";
 
 const nextConfig: NextConfig = {
-  ...(isGitHubPages
+  ...(isStaticExport
     ? {
         output: "export" as const,
         basePath: siteBasePath,
@@ -15,7 +16,7 @@ const nextConfig: NextConfig = {
       }
     : {}),
   images: {
-    unoptimized: isGitHubPages,
+    unoptimized: isStaticExport,
     remotePatterns: [
       { protocol: "https", hostname: "**" },
       { protocol: "http", hostname: "**" },
