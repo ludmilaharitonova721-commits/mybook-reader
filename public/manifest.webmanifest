@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "My Book Reader",
-  "short_name": "My Book",
-  "description": "Личная библиотека и удобная читалка книг.",
+  "name": "MyBook Universe",
+  "short_name": "MyBook",
+  "description": "Личная библиотека, читалка и пространство авторов.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f7f4ef",
-  "theme_color": "#6750a4",
+  "theme_color": "#193a30",
   "icons": [
     {
       "src": "./icon-192.png",
