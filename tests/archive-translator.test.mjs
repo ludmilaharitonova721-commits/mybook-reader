@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { translateDocxArchive, translateEpubArchive, translateXlsxArchive } from "../src/lib/translation/archive-translator.mjs";
+import { translateDocxArchive, translateEpubArchive, translateXlsxArchive, translateFb2Document, translateRtfDocument } from "../src/lib/translation/archive-translator.mjs";
 
 function fileFrom(bytes, name) {
   const copy = bytes.slice();
@@ -337,4 +337,74 @@ test("stored-book adapter creates an independent translated XLSX copy", async ()
   assert.deepEqual(await originalBlob.arrayBuffer(), originalBytes);
   const output = await readZip(new Uint8Array(await translated.fileBlob.arrayBuffer()));
   assert.match(await output.file("xl/sharedStrings.xml").async("string"), /Rapport trimestriel/);
+});
+
+
+test("FB2 translation changes readable book text but preserves metadata, binary cover and XML structure", async () => {
+  const source = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">' +
+    '<description><title-info><book-title>My Book</book-title><author><first-name>Jane</first-name><last-name>Writer</last-name></author><lang>en</lang></title-info></description>' +
+    '<body><section><title><p>Chapter One</p></title><p>Hello world.</p><annotation><p>Short summary.</p></annotation></section></body>' +
+    '<binary id="cover" content-type="image/png">AAECAwQ=</binary></FictionBook>';
+  const original = new TextEncoder().encode(source);
+  const before = original.slice();
+  const result = await translateFb2Document(fileFrom(original, "story.fb2"), async (items) => items.map((item) => ({
+    "My Book": "Mon livre",
+    "Chapter One": "Chapitre un",
+    "Hello world.": "Bonjour le monde.",
+    "Short summary.": "Résumé court.",
+  })[item] ?? item));
+  const output = new TextDecoder().decode(result.bytes);
+  assert.equal(result.filename, "story.translated.fb2");
+  assert.equal(result.translatedBlocks, 4);
+  assert.deepEqual(original, before);
+  assert.match(output, /<book-title>Mon livre<\/book-title>/);
+  assert.match(output, /<first-name>Jane<\/first-name>/);
+  assert.match(output, /<last-name>Writer<\/last-name>/);
+  assert.match(output, /<lang>en<\/lang>/);
+  assert.match(output, /<p>Chapitre un<\/p>/);
+  assert.match(output, /<p>Bonjour le monde\.<\/p>/);
+  assert.match(output, /<p>Résumé court\.<\/p>/);
+  assert.match(output, /<binary id="cover" content-type="image\/png">AAECAwQ=<\/binary>/);
+});
+
+test("RTF translation keeps formatting controls, metadata groups and original bytes outside translated text", async () => {
+  const source = String.raw`{\rtf1\ansi\ansicpg1252{\fonttbl{\f0 Arial;}}{\info{\title Original title}}\f0 Hello {\b world}! {\*\generator Test;}}`;
+  const bytes = Uint8Array.from(Array.from(source, (char) => char.charCodeAt(0)));
+  const before = bytes.slice();
+  const result = await translateRtfDocument(fileFrom(bytes, "story.rtf"), async (items) => items.map((item) => ({
+    "Hello ": "Bonjour ",
+    world: "monde",
+    "! ": "! ",
+  })[item] ?? item));
+  const output = String.fromCharCode(...result.bytes);
+  assert.equal(result.filename, "story.translated.rtf");
+  assert.deepEqual(bytes, before);
+  assert.match(output, /\\f0 Bonjour /);
+  assert.match(output, /\\b monde\\}/);
+  assert.match(output, /\\info\\{\\title Original title/);
+  assert.match(output, /\\*\\generator Test/);
+  assert.match(output, /\\rtf1\\ansi/);
+});
+
+test("stored-book adapter creates independent FB2 and RTF translated copies", async () => {
+  const { translateStoredBookArchive } = await import("../src/lib/translation/stored-book-adapter.mjs");
+  for (const [format, source, expected, mime] of [
+    ["fb2", '<?xml version="1.0" encoding="UTF-8"?><FictionBook><body><section><p>Hello FB2</p></section></body></FictionBook>', "Bonjour FB2", "application/x-fictionbook+xml"],
+    ["rtf", String.raw`{\rtf1\ansi Hello RTF}`, "Bonjour RTF", "application/rtf"],
+  ]) {
+    const bytes = format === "fb2" ? new TextEncoder().encode(source) : Uint8Array.from(Array.from(source, (char) => char.charCodeAt(0)));
+    const originalBlob = new Blob([bytes], { type: mime });
+    const original = await originalBlob.arrayBuffer();
+    const record = { id: "source-" + format, title: "Source", author: "Author", fileFormat: format };
+    const translated = await translateStoredBookArchive(record, originalBlob, "fr", async (items) => items.map(() => expected));
+    assert.notEqual(translated.id, record.id);
+    assert.equal(translated.translationSourceId, record.id);
+    assert.equal(translated.translationLanguage, "fr");
+    assert.equal(translated.fileFormat, format);
+    assert.equal(translated.fileBlob.type, mime);
+    assert.deepEqual(await originalBlob.arrayBuffer(), original);
+    if (format === "fb2") assert.match(new TextDecoder().decode(await translated.fileBlob.arrayBuffer()), /Bonjour FB2/);
+    else assert.match(String.fromCharCode(...new Uint8Array(await translated.fileBlob.arrayBuffer())), /Bonjour RTF/);
+  }
 });
