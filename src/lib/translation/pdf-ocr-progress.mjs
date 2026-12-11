@@ -8,7 +8,7 @@ export function parseOcrPageText(value) {
   const pattern = /(?:^|\n\n)\[Страница\s+(\d+)\]\r?\n([\s\S]*?)(?=\n\n\[Страница\s+\d+\]\r?\n|$)/g;
   for (const match of value.matchAll(pattern)) {
     const pageNumber = Number(match[1]);
-    if (Number.isInteger(pageNumber) && pageNumber > 0) pages.set(pageNumber, match[2].trim());
+    if (Number.isInteger(pageNumber) && pageNumber > 0) pages.set(pageNumber, (match[2] ?? "").trim());
   }
   return pages;
 }
