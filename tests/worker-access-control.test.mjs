@@ -143,13 +143,29 @@ test("document translation proxy validates batches and limits upstream usage", (
   assert.doesNotMatch(translate, /console\.log|console\.error/);
 });
 
-test("translation rate limit migration is included in the manual Worker deployment workflow", async () => {
+test("Worker deployment never reruns one-time production D1 migrations", async () => {
   const migration = await readFile(new URL("../cloudflare/migrations/0006_translation_rate_limits.sql", import.meta.url), "utf8");
   const deploy = await readFile(new URL("../.github/workflows/deploy-publications-worker.yml", import.meta.url), "utf8");
   assert.match(migration, /CREATE TABLE IF NOT EXISTS translation_rate_limits/);
   assert.match(migration, /idx_translation_rate_limits_ip_time/);
-  assert.match(deploy, /0006_translation_rate_limits\.sql/);
   assert.match(deploy, /ref: main/);
+  assert.match(deploy, /deploy --config wrangler\.toml/);
+  assert.doesNotMatch(deploy, /d1 execute|migrations\/000[456]/, "Applied production migrations must not run again during routine deploys");
+});
+
+test("Render preview is read-only for production data", async () => {
+  const previewOrigin = "https://mybook-universe-release-preview-v2.onrender.com";
+  const blocked = await workerHandler.fetch(
+    new Request("https://worker.test/api/creator-submissions", {
+      method: "POST",
+      headers: { Origin: previewOrigin, "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName: "Preview", email: "preview@example.invalid" }),
+    }),
+    { DB: fakeTranslationDb() },
+  );
+  assert.equal(blocked.status, 403);
+  assert.deepEqual(await blocked.json(), { error: "PREVIEW_READ_ONLY" });
+  assert.equal(blocked.headers.get("access-control-allow-origin"), previewOrigin);
 });
 
 
