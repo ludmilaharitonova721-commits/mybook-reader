@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildOcrPageLayout } from "@/lib/translation/pdf-layout.mjs";
+import { buildOcrPageLayout, extractNativePdfPageLayout } from "@/lib/translation/pdf-layout.mjs";
 
 interface PdfReaderProps {
   file: Blob;
@@ -22,6 +22,7 @@ interface PdfReaderProps {
 interface PdfPage {
   getViewport: (options: { scale: number }) => { width: number; height: number };
   render: (options: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel: () => void };
+  getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[]; width?: number; height?: number }> }>;
 }
 
 interface PdfDocument {
@@ -230,7 +231,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     setOcrError("");
     setOcrStatus("Загружаем распознавание…");
     const pageTexts: string[] = [];
-    const pageLayouts: Array<{ pageNumber: number; width: number; height: number; source: "ocr"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence: number | null; source: "ocr" }> }> = [];
+    const pageLayouts: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }> = [];
     let worker: TesseractWorker | null = null;
     try {
       const api = await loadTesseract();
@@ -241,6 +242,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         if (ocrCancelledRef.current) break;
         setOcrStatus(`Распознаём страницу ${pageNumber} из ${pdfDocument.numPages}…`);
         const page = await pdfDocument.getPage(pageNumber);
+        const nativeLayout = await extractNativePdfPageLayout(page, pageNumber);
+        const nativeText = nativeLayout.blocks.map((block) => block.text).join("\n");
         const base = page.getViewport({ scale: 1 });
         const scale = Math.min(2, 1800 / Math.max(base.width, base.height));
         const viewport = page.getViewport({ scale });
@@ -257,9 +260,12 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
           break;
         }
         const result = await worker.recognize(canvas);
-        const text = result.data.text.trim();
-        const layout = buildOcrPageLayout(result.data.words ?? [], { pageNumber, width: canvas.width, height: canvas.height });
-        if (layout.blocks.length) pageLayouts.push(layout);
+        const ocrText = result.data.text.trim();
+        const ocrLayout = buildOcrPageLayout(result.data.words ?? [], { pageNumber, width: canvas.width, height: canvas.height });
+        const preferOcr = ocrLayout.blocks.length > 0 && (nativeText.length < 40 || ocrText.length > nativeText.length * 1.25);
+        const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
+        const text = preferOcr ? ocrText : nativeText;
+        if (chosenLayout.blocks.length) pageLayouts.push(chosenLayout);
         if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
         canvas.width = 0;
         canvas.height = 0;
