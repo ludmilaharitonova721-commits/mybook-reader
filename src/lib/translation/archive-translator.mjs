@@ -92,7 +92,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
   for (const slot of slots) {
     // Keep each translated value in its original text node/run.
     const rewritten = slot.match[0].replace(
-      new RegExp(`<${textTag}\\b([^>]*)>([\s\S]*?)<\\/${textTag}\\s*>`, "gi"),
+      new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
       (whole, attributes, inner, offset) => {
         const decoded = decodeXml(inner);
         if (!hasLetters(decoded) || excludedTags.some((tag) => isInsideTag(slot.match[0], offset, tag))) return whole;
