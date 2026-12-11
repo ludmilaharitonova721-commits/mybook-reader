@@ -39,42 +39,6 @@ function align(source, translated) {
   return `${lead}${translated.trim()}${trail}`;
 }
 
-function distributeRuns(runs, translated) {
-  if (runs.length <= 1) return [translated];
-  const chars = [...translated];
-  const weights = runs.map((run) => [...run].length);
-  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-  const out = [];
-  let cursor = 0;
-  for (let index = 0; index < runs.length; index += 1) {
-    if (index === runs.length - 1) {
-      out.push(chars.slice(cursor).join(""));
-      break;
-    }
-    if (!weights[index]) {
-      out.push("");
-      continue;
-    }
-    const desired = Math.min(chars.length, cursor + Math.round((weights[index] / total) * chars.length));
-    let cut = desired;
-    if (cut > cursor && cut < chars.length) {
-      let boundary = -1;
-      for (let probe = cut; probe >= Math.max(cursor, cut - 12); probe -= 1) {
-        if (/\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
-      }
-      if (boundary < 0) {
-        for (let probe = cut; probe <= Math.min(chars.length - 1, cut + 12); probe += 1) {
-          if (/\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
-        }
-      }
-      if (boundary >= 0) cut = boundary;
-    }
-    out.push(chars.slice(cursor, cut).join(""));
-    cursor = cut;
-  }
-  return out;
-}
-
 function findTextRuns(paragraph, tagName) {
   const expression = new RegExp(`<${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/${tagName}\\s*>`, "gi");
   return [...paragraph.matchAll(expression)].map((match) => ({
