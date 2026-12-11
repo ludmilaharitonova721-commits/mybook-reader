@@ -300,3 +300,41 @@ test("XLSX translation preserves workbook package, formulas, numeric cells, styl
   assert.equal(await output.file("xl/_rels/workbook.xml.rels").async("string"),
     await input.file("xl/_rels/workbook.xml.rels").async("string"));
 });
+
+
+test("stored-book adapter creates an independent translated XLSX copy", async () => {
+  const { translateStoredBookArchive } = await import("../src/lib/translation/stored-book-adapter.mjs");
+  const source = new JSZip();
+  source.file("[Content_Types].xml", "<Types/>");
+  source.file("xl/workbook.xml", "<workbook/>");
+  source.file("xl/_rels/workbook.xml.rels", "<Relationships/>");
+  source.file("xl/sharedStrings.xml", "<sst><si><t>Quarterly report</t></si></sst>");
+  source.file("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>');
+  const bytes = await source.generateAsync({ type: "uint8array" });
+  const originalBlob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const originalBook = {
+    id: "source-xlsx",
+    title: "Quarterly report",
+    author: "Finance",
+    fileFormat: "xlsx",
+    progress: 0,
+  };
+  const originalBytes = await originalBlob.arrayBuffer();
+
+  const translated = await translateStoredBookArchive(
+    originalBook,
+    originalBlob,
+    "fr",
+    async (items) => items.map((item) => item === "Quarterly report" ? "Rapport trimestriel" : item),
+  );
+
+  assert.notEqual(translated.id, originalBook.id);
+  assert.equal(translated.translationSourceId, originalBook.id);
+  assert.equal(translated.translationLanguage, "fr");
+  assert.equal(translated.fileFormat, "xlsx");
+  assert.ok(translated.fileBlob instanceof Blob);
+  assert.equal(translated.fileBlob.type, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.deepEqual(await originalBlob.arrayBuffer(), originalBytes);
+  const output = await readZip(new Uint8Array(await translated.fileBlob.arrayBuffer()));
+  assert.match(await output.file("xl/sharedStrings.xml").async("string"), /Rapport trimestriel/);
+});
