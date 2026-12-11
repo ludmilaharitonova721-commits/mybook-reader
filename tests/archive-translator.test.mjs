@@ -186,3 +186,43 @@ test("stored-book adapter creates a separate translated copy and keeps the origi
   assert.equal(originalRecord.title, "My book");
   assert.equal(originalRecord.progress, 42);
 });
+
+
+test("stored-book workflow connects archive preservation, recovery pipeline and LibreTranslate batches", async () => {
+  const { translateStoredBookWithLibreTranslate } = await import("../src/lib/translation/stored-book-adapter.mjs");
+  const source = new JSZip();
+  source.file("word/document.xml", '<w:document><w:body><w:p><w:r><w:t>Привет</w:t></w:r></w:p></w:body></w:document>');
+  const bytes = await source.generateAsync({ type: "uint8array" });
+  const originalBlob = new Blob([bytes]);
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
+    if (String(url).endsWith("/languages")) {
+      return new Response(JSON.stringify([
+        { code: "ru", name: "Russian", targets: ["en"] },
+        { code: "en", name: "English", targets: ["ru"] },
+      ]), { status: 200 });
+    }
+    const q = JSON.parse(init.body).q;
+    return new Response(JSON.stringify({ translatedText: q.map((item) => item === "Привет" ? "Hello" : item) }), { status: 200 });
+  };
+  const record = { id: "source-1", title: "Книга", author: "Автор", fileFormat: "docx", progress: 50 };
+
+  const translated = await translateStoredBookWithLibreTranslate(
+    record,
+    originalBlob,
+    "ru",
+    "en",
+    { baseUrl: "https://api.example.test", fetchImpl },
+  );
+
+  assert.equal(calls[0].url, "https://api.example.test/languages");
+  assert.equal(calls[1].url, "https://api.example.test/translate");
+  assert.deepEqual(calls[1].body.q, ["Привет"]);
+  assert.equal(translated.translationLanguage, "en");
+  assert.equal(translated.translationSourceId, "source-1");
+  const outputZip = await readZip(new Uint8Array(await translated.fileBlob.arrayBuffer()));
+  assert.match(await outputZip.file("word/document.xml").async("string"), />Hello</);
+  assert.equal(record.progress, 50);
+  assert.equal(record.title, "Книга");
+});
