@@ -74,3 +74,14 @@ test("wraps unspaced CJK translations by character instead of treating the sente
   assert.ok(block.lines.length > 1);
   assert.equal(block.status, "fit");
 });
+
+test("requires explicit human approval of every page background before writer readiness", () => {
+  const result = planPdfTranslationLayout(
+    [page([{ id: "a", text: "Hello", x: 0.1, y: 0.1, width: 0.3, height: 0.03, fontSize: 12, background: { status: "candidate-review-required", reason: "uniform-local-background-requires-visual-approval" } }])],
+    { a: "Привет" },
+  );
+  assert.equal(result.summary.fitCount, 1);
+  assert.equal(result.summary.backgroundApprovedCount, 0);
+  assert.equal(result.summary.backgroundReviewCount, 1);
+  assert.equal(result.summary.readyForPdfWriter, false);
+});
