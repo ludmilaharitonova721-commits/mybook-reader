@@ -145,3 +145,44 @@ test("DOCX archive translation refuses encrypted packages", async () => {
     /защищён паролем/i,
   );
 });
+
+
+test("stored-book adapter creates a separate translated copy and keeps the original record", async () => {
+  const { translateStoredBookArchive } = await import("../src/lib/translation/stored-book-adapter.mjs");
+  const source = new JSZip();
+  source.file("word/document.xml", '<w:document><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p></w:body></w:document>');
+  const bytes = await source.generateAsync({ type: "uint8array" });
+  const originalBlob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  const originalRecord = {
+    id: "original-book-id",
+    title: "My book",
+    author: "Author",
+    fileFormat: "docx",
+    content: "Hello",
+    progress: 42,
+    currentPage: 7,
+    coverUrl: "https://example.test/cover.jpg",
+  };
+  const before = await originalBlob.arrayBuffer();
+
+  const translated = await translateStoredBookArchive(
+    originalRecord,
+    originalBlob,
+    "fr",
+    async (items) => items.map((item) => item === "Hello" ? "Bonjour" : item),
+  );
+
+  assert.notEqual(translated.id, originalRecord.id);
+  assert.equal(translated.title, "My book (fr)");
+  assert.equal(translated.translationSourceId, originalRecord.id);
+  assert.equal(translated.translationLanguage, "fr");
+  assert.equal(translated.fileFormat, "docx");
+  assert.equal(translated.progress, 0);
+  assert.equal(translated.currentPage, 1);
+  assert.equal(translated.content, undefined);
+  assert.ok(translated.fileBlob instanceof Blob);
+  assert.notEqual(translated.fileBlob, originalBlob);
+  assert.deepEqual(await originalBlob.arrayBuffer(), before);
+  assert.equal(originalRecord.title, "My book");
+  assert.equal(originalRecord.progress, 42);
+});
