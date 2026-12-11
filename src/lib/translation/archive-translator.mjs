@@ -145,40 +145,81 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
 
 async function rewriteEpubMarkup(markup, translate, signal) {
   const tokenPattern = /<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
+  const blockTags = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "title", "figcaption", "td", "th", "caption", "dt", "dd", "summary"]);
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
-  const candidates = [];
+  const groups = new Map();
+  let elementId = 0;
+
   for (const token of tokens) {
     const value = token[0];
     if (value.startsWith("<!--") || value.startsWith("<![CDATA[")) continue;
     if (value.startsWith("</")) {
       const name = value.match(/^<\\/\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
       if (name) {
-        const index = stack.lastIndexOf(name);
+        const index = stack.map((item) => item.name).lastIndexOf(name);
         if (index >= 0) stack.splice(index);
       }
       continue;
     }
     if (value.startsWith("<")) {
       const name = value.match(/^<\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
-      if (name && !/\\/>$/.test(value)) stack.push(name);
+      if (name && !/\\/>$/.test(value)) stack.push({ name, id: elementId++ });
       continue;
     }
-    if (stack.some((name) => SKIP_MARKUP_TAGS.has(name))) continue;
-    const decoded = decodeXml(value);
-    if (hasLetters(decoded)) candidates.push({ start: token.index, end: token.index + value.length, raw: value, text: decoded });
-  }
-  if (!candidates.length) return { markup, translated: 0 };
-  const outputs = await translateArray(candidates.map((item) => item.text), translate, signal);
-  let output = markup;
-  for (let index = candidates.length - 1; index >= 0; index -= 1) {
-    const item = candidates[index];
-    const replacement = encodeXml(align(item.text, outputs[index]));
-    output = output.slice(0, item.start) + replacement + output.slice(item.end);
-  }
-  return { markup: output, translated: candidates.length };
-}
+    if (stack.some((item) => SKIP_MARKUP_TAGS.has(item.name))) continue;
 
+    const owner = [...stack].reverse().find((item) => blockTags.has(item.name));
+    const key = owner ? "block:" + owner.id : "text:" + token.index;
+    if (!groups.has(key)) groups.set(key, { nodes: [] });
+    groups.get(key).nodes.push({
+      start: token.index,
+      end: token.index + value.length,
+      raw: value,
+      text: decodeXml(value),
+    });
+  }
+
+  const activeGroups = [...groups.values()].filter((group) =>
+    group.nodes.some((node) => hasLetters(node.text)),
+  );
+  if (!activeGroups.length) return { markup, translated: 0 };
+
+  const outputs = await translateArray(
+    activeGroups.map((group) => group.nodes.map((node) => node.text).join("")),
+    translate,
+    signal,
+  );
+  const edits = [];
+  activeGroups.forEach((group, groupIndex) => {
+    const active = group.nodes.filter((node) => hasLetters(node.text));
+    const segments = [];
+    let pendingWhitespace = "";
+    for (const node of group.nodes) {
+      if (hasLetters(node.text)) {
+        segments.push(pendingWhitespace + node.text);
+        pendingWhitespace = "";
+      } else {
+        pendingWhitespace += node.text;
+      }
+    }
+    if (pendingWhitespace && segments.length) segments[segments.length - 1] += pendingWhitespace;
+
+    const full = align(group.nodes.map((node) => node.text).join(""), outputs[groupIndex]);
+    const parts = distributeRuns(segments, full);
+    let partIndex = 0;
+    for (const node of group.nodes) {
+      const next = hasLetters(node.text) ? parts[partIndex++] ?? "" : "";
+      edits.push({ start: node.start, end: node.end, value: encodeXml(next) });
+    }
+  });
+
+  let output = markup;
+  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+    output = output.slice(0, edit.start) + edit.value + output.slice(edit.end);
+  }
+  return { markup: output, translated: activeGroups.length };
+}
 function archiveEntryOptions(entry, compression = "DEFLATE") {
   return {
     date: entry.date,
