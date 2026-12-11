@@ -60,11 +60,11 @@ function distributeRuns(runs, translated) {
     if (cut > cursor && cut < chars.length) {
       let boundary = -1;
       for (let probe = cut; probe >= Math.max(cursor, cut - 12); probe -= 1) {
-        if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe; break; }
+        if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
       }
       if (boundary < 0) {
         for (let probe = cut; probe <= Math.min(chars.length - 1, cut + 12); probe += 1) {
-          if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe; break; }
+          if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
         }
       }
       if (boundary >= 0) cut = boundary;
