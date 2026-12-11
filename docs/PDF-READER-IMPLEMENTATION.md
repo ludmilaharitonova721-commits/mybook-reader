@@ -62,7 +62,7 @@ OCR и потоковую обработку следует внедрять о�
 - Added a page-layout extractor for native PDF.js text items. Text items are grouped into visual lines and assigned normalized page-relative boxes.
 - Added an OCR layout normalizer for Tesseract word boxes. Words are grouped by block/paragraph/line, sorted in reading order, and stored as normalized top-left coordinates with confidence scores.
 - The PDF reader now runs OCR page by page and compares recognized text with any native text layer. It keeps the better page-level extraction and stores both recognized text and structured line geometry in the local book metadata.
-- OCR remains browser-side. The PDF itself is not uploaded to an OCR provider; Tesseract.js and language data are fetched on demand from the configured public CDN.
+- OCR remains browser-side. The PDF itself is not uploaded to an OCR provider; Tesseract.js and the selected language data are fetched on demand from the configured public CDN. The reader offers language choices including Russian/English, Kazakh, Ukrainian, German, French, Spanish, Portuguese, Turkish, Arabic, Hindi, Kyrgyz and Chinese.
 - Added unit tests for OCR grouping, coordinate normalization, native PDF.js layout extraction, and a minimal real PDF.js document fixture.
 
 ## Important translation status
