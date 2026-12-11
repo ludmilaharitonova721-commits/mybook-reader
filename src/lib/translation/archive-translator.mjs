@@ -115,27 +115,26 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
   }).filter((slot) => slot.activeRuns.length && hasLetters(slot.joined));
   if (!slots.length) return { xml, translated: 0 };
 
-  const outputs = await translateArray(slots.map((slot) => slot.joined), translate, signal);
   const edits = [];
-  slots.forEach((slot, index) => {
-    const full = align(slot.joined, outputs[index]);
-    const parts = distributeRuns(slot.activeRuns.map((run) => run.text), full);
+  for (const slot of slots) {
+    // Translate each existing text node independently. Never redistribute
+    // paragraph text across styles: words must stay inside their source runs.
+    const outputs = await translateArray(slot.activeRuns.map((run) => run.text), translate, signal);
     let runIndex = 0;
-    let rewritten = slot.match[0].replace(
+    const rewritten = slot.match[0].replace(
       new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
       (whole, attributes, inner) => {
         const decoded = decodeXml(inner);
         if (!hasLetters(decoded)) return whole;
-        const next = parts[runIndex] ?? "";
-        runIndex += 1;
-        const preserve = /^\s|\s$/u.test(next) && !/xml:space\s*=/.test(attributes)
+        const next = align(decoded, outputs[runIndex++] ?? "");
+        const preserve = /^\\s|\\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
           ? ` ${attributes} xml:space="preserve"`
           : attributes;
         return `<${textTag}${preserve ? ` ${preserve.trim()}` : ""}>${encodeXml(next)}</${textTag}>`;
       },
     );
     edits.push({ start: slot.match.index, end: slot.match.index + slot.match[0].length, value: rewritten });
-  });
+  }
   let output = xml;
   for (const edit of edits.sort((a, b) => b.start - a.start)) {
     output = output.slice(0, edit.start) + edit.value + output.slice(edit.end);
@@ -185,33 +184,17 @@ async function rewriteEpubMarkup(markup, translate, signal) {
   );
   if (!activeGroups.length) return { markup, translated: 0 };
 
-  const outputs = await translateArray(
-    activeGroups.map((group) => group.nodes.map((node) => node.text).join("")),
-    translate,
-    signal,
-  );
   const edits = [];
-  activeGroups.forEach((group, groupIndex) => {
-    const segments = [];
-    let pendingWhitespace = "";
+  for (const group of activeGroups) {
+    const activeNodes = group.nodes.filter((node) => hasLetters(node.text));
+    const outputs = await translateArray(activeNodes.map((node) => node.text), translate, signal);
+    let outputIndex = 0;
     for (const node of group.nodes) {
-      if (hasLetters(node.text)) {
-        segments.push(pendingWhitespace + node.text);
-        pendingWhitespace = "";
-      } else {
-        pendingWhitespace += node.text;
-      }
-    }
-    if (pendingWhitespace && segments.length) segments[segments.length - 1] += pendingWhitespace;
-
-    const full = align(group.nodes.map((node) => node.text).join(""), outputs[groupIndex]);
-    const parts = distributeRuns(segments, full);
-    let partIndex = 0;
-    for (const node of group.nodes) {
-      const next = hasLetters(node.text) ? parts[partIndex++] ?? "" : "";
+      if (!hasLetters(node.text)) continue;
+      const next = align(node.text, outputs[outputIndex++] ?? "");
       edits.push({ start: node.start, end: node.end, value: encodeXml(next) });
     }
-  });
+  }
 
   let output = markup;
   for (const edit of edits.sort((a, b) => b.start - a.start)) {
