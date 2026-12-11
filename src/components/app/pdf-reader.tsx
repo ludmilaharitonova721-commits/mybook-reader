@@ -5,6 +5,35 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, 
 import { Button } from "@/components/ui/button";
 import { buildOcrPageLayout, extractNativePdfPageLayout, flattenTesseractWords } from "@/lib/translation/pdf-layout.mjs";
 import { analyzePdfTextBackground } from "@/lib/translation/pdf-background-safety.mjs";
+import { mergeOcrPageLayouts, parseOcrPageText, serializeOcrPageText } from "@/lib/translation/pdf-ocr-progress.mjs";
+
+type OcrPageLayout = {
+  pageNumber: number;
+  width: number;
+  height: number;
+  source: "ocr" | "text";
+  blocks: Array<{
+    id: string;
+    pageNumber: number;
+    text: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    confidence?: number | null;
+    fontSize?: number;
+    source: "ocr" | "text";
+    background?: {
+      status: "candidate-review-required" | "manual-review" | "approved";
+      reason: string;
+      color?: number[];
+      deviation?: number;
+      luminance?: number;
+      textCoverage?: number;
+      sampleCount?: number;
+    };
+  }>;
+};
 
 interface PdfReaderProps {
   file: Blob;
@@ -15,9 +44,11 @@ interface PdfReaderProps {
   onPageCount: (count: number) => void;
   onBack: () => void;
   initialOcrText?: string;
+  initialOcrLayout?: OcrPageLayout[];
+  initialOcrLanguage?: string;
   onOcrText?: (text: string) => void;
-  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>;
-  onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>) => void;
+  onOcrLayout?: (pages: OcrPageLayout[]) => void;
+  onOcrCheckpoint?: (text: string, pages: OcrPageLayout[], language: string) => Promise<void> | void;
 }
 
 interface PdfPage {
@@ -88,7 +119,7 @@ interface PdfLoadingTask {
   destroy: () => Promise<void>;
 }
 
-export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout, onOcrLayout }: PdfReaderProps) {
+export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout, initialOcrLanguage, onOcrLayout, onOcrCheckpoint }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
@@ -96,7 +127,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const ocrCancelledRef = useRef(false);
   const ocrWorkerRef = useRef<TesseractWorker | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
-  const [ocrLanguage, setOcrLanguage] = useState("rus+eng");
+  const [ocrLanguage, setOcrLanguage] = useState(initialOcrLanguage ?? "rus+eng");
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
   const [ocrText, setOcrText] = useState(initialOcrText);
@@ -250,8 +281,13 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     setOcrProgress(0);
     setOcrError("");
     setOcrStatus("Загружаем распознавание…");
-    const pageTexts: string[] = [];
-    const pageLayouts: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }> = [];
+
+    // Resume only checkpoints made with the same OCR language. A language
+    // change starts a fresh pass instead of mixing recognition results.
+    const canResume = initialOcrLanguage === ocrLanguage;
+    const pageTexts = canResume ? parseOcrPageText(initialOcrText) : new Map<number, string>();
+    let pageLayouts: OcrPageLayout[] = canResume ? [...(initialOcrLayout ?? [])] : [];
+    const completedPages = new Set(pageLayouts.map((page) => page.pageNumber));
     let worker: TesseractWorker | null = null;
     try {
       const api = await loadTesseract();
@@ -260,6 +296,11 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       ocrWorkerRef.current = worker;
       for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
         if (ocrCancelledRef.current) break;
+        if (completedPages.has(pageNumber) && pageTexts.has(pageNumber)) {
+          setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
+          continue;
+        }
+
         setOcrStatus(`Распознаём страницу ${pageNumber} из ${pdfDocument.numPages}…`);
         const page = await pdfDocument.getPage(pageNumber);
         const nativeLayout = await extractNativePdfPageLayout(page, pageNumber);
@@ -272,65 +313,85 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         canvas.height = Math.ceil(viewport.height);
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) throw new Error("Не удалось подготовить страницу для распознавания.");
-        const task = page.render({ canvasContext: context, viewport });
-        await task.promise;
-        if (ocrCancelledRef.current) {
-          canvas.width = 0;
-          canvas.height = 0;
-          break;
-        }
-        const result = await worker.recognize(canvas);
-        const ocrText = result.data.text.trim();
-        const ocrLayout = buildOcrPageLayout(flattenTesseractWords(result.data), { pageNumber, width: canvas.width, height: canvas.height });
-        const preferOcr = ocrLayout.blocks.length > 0 && (nativeText.length < 40 || ocrText.length > nativeText.length * 1.25);
-        const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
-        const text = preferOcr ? ocrText : nativeText;
-        if (chosenLayout.blocks.length) {
-          let backgroundAssessments: ReturnType<typeof analyzePdfTextBackground>;
-          try {
-            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-            backgroundAssessments = analyzePdfTextBackground(
-              { width: canvas.width, height: canvas.height, data: pixels.data },
-              chosenLayout.blocks,
-            );
-          } catch {
-            backgroundAssessments = chosenLayout.blocks.map((block) => ({
-              id: block.id,
-              status: "manual-review" as const,
-              reason: "background-pixel-analysis-unavailable",
-            }));
+
+        try {
+          const task = page.render({ canvasContext: context, viewport });
+          await task.promise;
+          if (ocrCancelledRef.current) break;
+
+          const result = await worker.recognize(canvas);
+          const recognizedText = result.data.text.trim();
+          const ocrLayout = buildOcrPageLayout(flattenTesseractWords(result.data), {
+            pageNumber,
+            width: canvas.width,
+            height: canvas.height,
+          });
+          const preferOcr = ocrLayout.blocks.length > 0 &&
+            (nativeText.length < 40 || recognizedText.length > nativeText.length * 1.25);
+          const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
+          const text = preferOcr ? recognizedText : nativeText;
+
+          let backgroundAssessments: ReturnType<typeof analyzePdfTextBackground> = [];
+          if (chosenLayout.blocks.length) {
+            try {
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+              backgroundAssessments = analyzePdfTextBackground(
+                { width: canvas.width, height: canvas.height, data: pixels.data },
+                chosenLayout.blocks,
+              );
+            } catch {
+              backgroundAssessments = chosenLayout.blocks.map((block) => ({
+                id: block.id,
+                status: "manual-review" as const,
+                reason: "background-pixel-analysis-unavailable",
+              }));
+            }
           }
           const assessmentById = new Map(backgroundAssessments.map((assessment) => [assessment.id, assessment]));
-          pageLayouts.push({
+          const pageLayout: OcrPageLayout = {
             ...chosenLayout,
             blocks: chosenLayout.blocks.map((block) => ({
               ...block,
               background: assessmentById.get(block.id) ?? {
-                status: "manual-review",
+                status: "manual-review" as const,
                 reason: "background-assessment-missing",
               },
             })),
-          });
+          };
+
+          // Save even empty pages as checkpoints. This prevents repeatedly
+          // OCR-scanning blank pages after an interruption.
+          pageLayouts = mergeOcrPageLayouts(pageLayouts, pageLayout);
+          pageTexts.set(pageNumber, text);
+          const checkpointText = serializeOcrPageText(pageTexts);
+          const checkpointLayouts = [...pageLayouts].sort((a, b) => a.pageNumber - b.pageNumber);
+          setOcrText(checkpointText);
+          setOcrLayout(checkpointLayouts);
+          setOcrVisible(true);
+          await onOcrCheckpoint?.(checkpointText, checkpointLayouts, ocrLanguage);
+          completedPages.add(pageNumber);
+          setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
         }
-        if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
-        canvas.width = 0;
-        canvas.height = 0;
-        setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
       }
-      const recognized = pageTexts.join("\n\n");
+
+      const recognized = serializeOcrPageText(pageTexts);
       if (recognized) {
         setOcrText(recognized);
         setOcrVisible(true);
         onOcrText?.(recognized);
       }
       if (pageLayouts.length) {
-        setOcrLayout(pageLayouts);
-        onOcrLayout?.(pageLayouts);
+        const sortedLayouts = [...pageLayouts].sort((a, b) => a.pageNumber - b.pageNumber);
+        setOcrLayout(sortedLayouts);
+        onOcrLayout?.(sortedLayouts);
       }
       if (ocrCancelledRef.current) {
-        setOcrStatus(`Остановлено. Распознано страниц: ${pageTexts.length}.`);
+        setOcrStatus(`Остановлено. Сохранены результаты ${pageTexts.size} страниц; можно продолжить позже.`);
       } else if (recognized) {
-        setOcrStatus(`Готово. Распознано страниц: ${pageTexts.length}.`);
+        setOcrStatus(`Готово. Обработано страниц: ${pageTexts.size} из ${pdfDocument.numPages}.`);
       } else {
         setOcrStatus("Текст не обнаружен. Возможно, скан слишком низкого качества.");
       }
@@ -341,7 +402,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       if (ocrWorkerRef.current === worker) ocrWorkerRef.current = null;
       setOcrBusy(false);
     }
-  }, [ocrBusy, ocrLanguage, onOcrText, onOcrLayout]);
+  }, [ocrBusy, ocrLanguage, initialOcrText, initialOcrLayout, initialOcrLanguage, onOcrText, onOcrLayout, onOcrCheckpoint]);
 
   const cancelOcr = useCallback(() => {
     ocrCancelledRef.current = true;

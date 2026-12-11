@@ -69,3 +69,12 @@ OCR и потоковую обработку следует внедрять о�
 This is still the extraction and translation-layout preparation stage. It does **not yet export a translated PDF**. Translated text can now be associated with its original page coordinates and assessed for fit, but no text is erased or painted over. A safe writer must preserve embedded fonts, vector artwork, images, page boxes, rotations, annotations and reading order; scanned pages additionally need background-aware text removal and re-typesetting. Until those operations are implemented and validated on real documents, the source PDF remains untouched.
 
 The application deliberately disables the ordinary archive-translation action for PDF files so users cannot mistake an unchanged PDF or a text extraction for a translated PDF. The PDF translation planner and background assessment are internal, tested building blocks and are not exposed as a finished export feature. The next implementation stage still needs a PDF writer that preserves original page resources and embedded fonts, plus a visual approval flow for redaction candidates. Scanned pages with textured paper or artwork will remain in manual review until background reconstruction is validated.
+
+
+## OCR checkpoints for large scanned PDFs
+
+- OCR now awaits an IndexedDB checkpoint write after each completed page; the original PDF Blob is not rewritten.
+- Empty pages are stored as explicit page checkpoints, so the resume cursor does not repeatedly process them.
+- An interrupted OCR run can resume by skipping pages already checkpointed, but only when the saved OCR language matches the selected language. Changing the OCR language starts a fresh pass to avoid mixing languages.
+- Each checkpoint contains page-tagged recognized text, page geometry and text-block coordinates. The library persists it through the existing IndexedDB save path.
+- The OCR loop waits for the IndexedDB write to finish before moving to the next page. A forced browser/device shutdown during the write can still lose that in-flight page; previously completed checkpoints remain. This does not create a translated PDF.

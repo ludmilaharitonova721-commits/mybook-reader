@@ -33,6 +33,7 @@ interface BookData {
   content?: string;
   ocrText?: string;
   ocrLayout?: StoredBook["ocrLayout"];
+  ocrLanguage?: string;
   docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
@@ -370,6 +371,7 @@ export default function HomePage() {
       content: book.content,
       ocrText: book.ocrText,
       ocrLayout: book.ocrLayout,
+      ocrLanguage: book.ocrLanguage,
       docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
@@ -790,6 +792,19 @@ export default function HomePage() {
             author={currentBook.author}
             initialOcrText={currentBook.ocrText}
             initialOcrLayout={currentBook.ocrLayout}
+            initialOcrLanguage={currentBook.ocrLanguage}
+            onOcrCheckpoint={async (text, layout, language) => {
+              const checkpointBook = { ...currentBook, ocrText: text, ocrLayout: layout, ocrLanguage: language };
+              await saveStoredBooks([{
+                ...checkpointBook,
+                coverUrl: checkpointBook.coverUrl?.startsWith("blob:") ? undefined : checkpointBook.coverUrl,
+                dateAdded: checkpointBook.dateAdded.toISOString(),
+              }]);
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id
+                ? checkpointBook
+                : book));
+              setCurrentBook((previous) => previous?.id === checkpointBook.id ? checkpointBook : previous);
+            }}
             onOcrLayout={(layout) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrLayout: layout } : previous);
