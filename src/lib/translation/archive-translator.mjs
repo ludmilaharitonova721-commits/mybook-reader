@@ -127,7 +127,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
         const decoded = decodeXml(inner);
         if (!hasLetters(decoded)) return whole;
         const next = align(decoded, outputs[runIndex++] ?? "");
-        const preserve = /^\\s|\\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
+        const preserve = /^\s|\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
           ? ` ${attributes} xml:space="preserve"`
           : attributes;
         return `<${textTag}${preserve ? ` ${preserve.trim()}` : ""}>${encodeXml(next)}</${textTag}>`;
