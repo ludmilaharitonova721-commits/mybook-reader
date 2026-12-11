@@ -44,7 +44,7 @@ function isInsideTag(source, offset, tagName) {
 }
 
 function findTextRuns(paragraph, tagName, excludedTags = []) {
-  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/${tagName}\\s*>`, "gi");
+  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\s\S]*?)<\\/${tagName}\\s*>`, "gi");
   return [...paragraph.matchAll(expression)].map((match) => ({
     full: match[0],
     open: match[1] ?? "",
@@ -92,7 +92,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
   for (const slot of slots) {
     // Keep each translated value in its original text node/run.
     const rewritten = slot.match[0].replace(
-      new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
+      new RegExp(`<${textTag}\\b([^>]*)>([\s\S]*?)<\\/${textTag}\\s*>`, "gi"),
       (whole, attributes, inner, offset) => {
         const decoded = decodeXml(inner);
         if (!hasLetters(decoded) || excludedTags.some((tag) => isInsideTag(slot.match[0], offset, tag))) return whole;
@@ -182,7 +182,7 @@ const FB2_SKIP_TAGS = new Set([
 ]);
 
 async function rewriteFb2Markup(markup, translate, signal) {
-  const tokenPattern = /<!--[\\s\\S]*?-->|<\\?[^?]*\\?>|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
+  const tokenPattern = /<!--[\s\S]*?-->|<\\?[^?]*\\?>|<!\\[CDATA\\[[\s\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
   const blockTags = new Set(["p", "title", "subtitle", "empty-line", "text-author", "annotation", "epigraph", "cite", "poem", "stanza", "v", "section", "table", "tr", "td", "th"]);
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
@@ -192,13 +192,13 @@ async function rewriteFb2Markup(markup, translate, signal) {
     const value = token[0];
     if (value.startsWith("<!--") || value.startsWith("<?") || value.startsWith("<![CDATA[")) continue;
     if (value.startsWith("</")) {
-      const name = value.match(/^<\\/\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      const name = value.match(/^<\/\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
       if (name) { const index = stack.map((item) => item.name).lastIndexOf(name); if (index >= 0) stack.splice(index); }
       continue;
     }
     if (value.startsWith("<")) {
-      const name = value.match(/^<\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
-      if (name && !/\\/>$/.test(value)) stack.push({ name, id: elementId++ });
+      const name = value.match(/^<\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      if (name && !/\/>$/.test(value)) stack.push({ name, id: elementId++ });
       continue;
     }
     if (stack.some((item) => FB2_SKIP_TAGS.has(item.name))) continue;
@@ -241,9 +241,9 @@ function extractRtfSpans(input) {
     return { word, num, next: cursor };
   };
   const destination = (index) => {
-    if (input[index] !== "\\\\") return { star: false, word: "" };
+    if (input[index] !== "\\") return { star: false, word: "" };
     if (input[index + 1] === "*") {
-      const control = input[index + 2] === "\\\\" ? readControl(index + 3) : { word: "" };
+      const control = input[index + 2] === "\\" ? readControl(index + 3) : { word: "" };
       return { star: true, word: control.word };
     }
     return { star: false, word: readControl(index + 1).word };
@@ -261,7 +261,7 @@ function extractRtfSpans(input) {
       stack.push(frame); index++; continue;
     }
     if (char === "}") { flush(); if (stack.length > 1) stack.pop(); index++; continue; }
-    if (char === "\\\\") {
+    if (char === "\\") {
       if (input[index + 1] === "'") {
         const byte = Number.parseInt(input.slice(index + 2, index + 4), 16), end = index + 4;
         if (!current().skip && Number.isFinite(byte)) push(index, end, decodeByte(byte, current().cp));
@@ -290,13 +290,13 @@ function encodeRtfText(value) {
   let output = "";
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
-    if (char === "\\\\") output += "\\\\\\\\";
-    else if (char === "{") output += "\\\\{";
-    else if (char === "}") output += "\\\\}";
-    else if (char === "\\n") output += "\\\\line ";
-    else if (char === "\\t") output += "\\\\tab ";
+    if (char === "\\") output += "\\\\";
+    else if (char === "{") output += "\\{";
+    else if (char === "}") output += "\\};
+    else if (char === "\\n") output += "\\line ";
+    else if (char === "\\t") output += "\\tab ";
     else if (code >= 32 && code < 127) output += char;
-    else output += "\\\\u" + (code > 32767 ? code - 65536 : code) + "?";
+    else output += "\\u" + (code > 32767 ? code - 65536 : code) + "?";
   }
   return output;
 }
@@ -306,7 +306,7 @@ async function translateRtfBytes(input, translate, signal) {
   if (bytes.byteLength < 8 || bytes.byteLength > MAX_SOURCE_BYTES) throw new Error("RTF должен быть не пустым и не превышать 20 МБ.");
   let source = "";
   for (const byte of bytes) source += String.fromCharCode(byte);
-  if (!/^\\s*\\{\\\\rtf/i.test(source)) throw new Error("Файл не распознан как RTF.");
+  if (!/^\s*\{\\rtf/i.test(source)) throw new Error("Файл не распознан как RTF.");
   const spans = extractRtfSpans(source).filter((span) => hasLetters(span.decoded));
   if (!spans.length) throw new Error("В RTF не найден текст для перевода.");
   const outputs = await translateArray(spans.map((span) => span.decoded), translate, signal);
@@ -330,9 +330,9 @@ export async function translateFb2Document(input, translate, options = {}) {
   const bytes = await toBytes(input);
   if (bytes.byteLength < 8 || bytes.byteLength > MAX_SOURCE_BYTES) throw new Error("FB2 должен быть не пустым и не превышать 20 МБ.");
   const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const declaration = source.match(/^\\uFEFF?\\s*<\\?xml[^?]*encoding=["']([^"']+)["']/i)?.[1];
+  const declaration = source.match(/^\uFEFF?\\s*<\\?xml[^?]*encoding=["']([^"']+)["']/i)?.[1];
   if (declaration && !/^utf-?8$/i.test(declaration)) throw new Error("Безопасный перевод FB2 пока поддерживает UTF-8. Сохраните копию в UTF-8; оригинал не изменён.");
-  if (!/<FictionBook\\b/i.test(source)) throw new Error("Файл не распознан как FB2 FictionBook.");
+  if (!/<FictionBook\b/i.test(source)) throw new Error("Файл не распознан как FB2 FictionBook.");
   const result = await rewriteFb2Markup(source, translate, options.signal);
   if (!result.translated) throw new Error("В FB2 не найден текст для перевода.");
   return { bytes: new TextEncoder().encode(result.markup), filename: translatedFilename(input?.name ?? "book.fb2"), translatedBlocks: result.translated };
