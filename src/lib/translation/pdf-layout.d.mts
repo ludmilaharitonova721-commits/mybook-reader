@@ -26,6 +26,7 @@ export interface OcrWord {
   line_num?: number;
   word_num?: number;
 }
+export function flattenTesseractWords(data: { blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: OcrWord[] }> }> }>; words?: OcrWord[] } | null | undefined): OcrWord[];
 export function buildOcrPageLayout(
   words: OcrWord[],
   page: { pageNumber: number; width: number; height: number },
