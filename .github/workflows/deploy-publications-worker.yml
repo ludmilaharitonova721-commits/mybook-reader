@@ -30,6 +30,13 @@ jobs:
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           command: d1 execute my-book-reader-publications --remote --file cloudflare/migrations/0005_reader_accounts.sql --config wrangler.toml
 
+      - name: Apply translation rate-limit D1 table
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute my-book-reader-publications --remote --file cloudflare/migrations/0006_translation_rate_limits.sql --config wrangler.toml
+
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
