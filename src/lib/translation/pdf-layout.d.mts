@@ -9,6 +9,7 @@ export interface PdfLayoutBlock {
   confidence?: number | null;
   fontSize?: number;
   source: "ocr" | "text";
+  background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number };
 }
 export interface PdfPageLayout {
   pageNumber: number;
