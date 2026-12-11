@@ -18,7 +18,7 @@ export function serializeOcrPageText(pages) {
   return [...pages.entries()]
     .filter(([pageNumber, text]) => Number.isInteger(pageNumber) && pageNumber > 0 && typeof text === "string")
     .sort(([a], [b]) => a - b)
-    .map(([pageNumber, text]) => "[Страница " + pageNumber + "]\n" + text)
+    .map(([pageNumber, text]) => "[Страница " + pageNumber + "]" + (text ? "\n" + text : ""))
     .join("\n\n");
 }
 
