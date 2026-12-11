@@ -130,3 +130,21 @@ test("native text extraction does not merge distant columns into one line", asyn
   assert.equal(page.blocks.length, 2);
   assert.deepEqual(page.blocks.map((block) => block.text), ["Left", "Right"]);
 });
+
+test("native PDF text geometry follows rotated page viewport coordinates", async () => {
+  const page = await extractNativePdfPageLayout({
+    getViewport: () => ({
+      width: 300,
+      height: 200,
+      convertToViewportPoint: (x, y) => [y, 200 - x],
+    }),
+    getTextContent: async () => ({
+      items: [{ str: "Rotated", transform: [10, 0, 0, 10, 20, 50], width: 30, height: 10 }],
+    }),
+  }, 1);
+  assert.equal(page.blocks.length, 1);
+  assert.equal(page.blocks[0].x, 50 / 300);
+  assert.equal(page.blocks[0].y, 150 / 200);
+  assert.equal(page.blocks[0].width, 10 / 300);
+  assert.equal(page.blocks[0].height, 30 / 200);
+});
