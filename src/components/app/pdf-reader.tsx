@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildOcrPageLayout } from "@/lib/translation/pdf-layout.mjs";
 
 interface PdfReaderProps {
   file: Blob;
@@ -14,6 +15,8 @@ interface PdfReaderProps {
   onBack: () => void;
   initialOcrText?: string;
   onOcrText?: (text: string) => void;
+  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }>;
+  onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }>) => void;
 }
 
 interface PdfPage {
@@ -28,7 +31,7 @@ interface PdfDocument {
 }
 
 interface TesseractWorker {
-  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>;
+  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number }; block_num?: number; par_num?: number; line_num?: number; word_num?: number }> } }>;
   terminate: () => Promise<unknown>;
 }
 
@@ -65,7 +68,7 @@ interface PdfLoadingTask {
   destroy: () => Promise<void>;
 }
 
-export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText }: PdfReaderProps) {
+export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout = [], onOcrLayout }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
@@ -76,10 +79,12 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
   const [ocrText, setOcrText] = useState(initialOcrText);
+  const [ocrLayout, setOcrLayout] = useState(initialOcrLayout);
   const [ocrVisible, setOcrVisible] = useState(false);
   const [ocrError, setOcrError] = useState("");
   useEffect(() => { onPageCountRef.current = onPageCount; }, [onPageCount]);
   useEffect(() => { setOcrText(initialOcrText); }, [initialOcrText]);
+  useEffect(() => { setOcrLayout(initialOcrLayout); }, [initialOcrLayout]);
   useEffect(() => () => {
     ocrCancelledRef.current = true;
     void ocrWorkerRef.current?.terminate().catch(() => undefined);
@@ -225,6 +230,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     setOcrError("");
     setOcrStatus("Загружаем распознавание…");
     const pageTexts: string[] = [];
+    const pageLayouts: Array<{ pageNumber: number; width: number; height: number; source: "ocr"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence: number | null; source: "ocr" }> }> = [];
     let worker: TesseractWorker | null = null;
     try {
       const api = await loadTesseract();
@@ -277,7 +283,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       if (ocrWorkerRef.current === worker) ocrWorkerRef.current = null;
       setOcrBusy(false);
     }
-  }, [ocrBusy, onOcrText]);
+  }, [ocrBusy, onOcrText, onOcrLayout]);
 
   const cancelOcr = useCallback(() => {
     ocrCancelledRef.current = true;
@@ -317,7 +323,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
               </div>
             </div>
             {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-violet-300 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
-            {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
+            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты распознанных строк: {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} блоков на {ocrLayout.length} страницах. Это основа для последующего размещения перевода на исходных страницах.</p>}\n            {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
             <p className="text-[10px] text-white/45">Распознавание выполняется в браузере. Для загрузки OCR-модуля и языковых данных требуется интернет; сам PDF не отправляется на сервер распознавания.</p>
           </div>
         </section>
