@@ -5,16 +5,16 @@
 export function parseOcrPageText(value) {
   const pages = new Map();
   if (typeof value !== "string" || !value.trim()) return pages;
-  const markers = [...value.matchAll(/\\[Страница\\s+(\\d+)\\]/g)];
+  const markers = [...value.matchAll(/\[Страница\s+(\d+)\]/g)];
   markers.forEach((marker, index) => {
     const pageNumber = Number(marker[1]);
     if (!Number.isInteger(pageNumber) || pageNumber < 1 || marker.index === undefined) return;
     let start = marker.index + marker[0].length;
-    if (value.slice(start).startsWith("\\r\\n")) start += 2;
-    else if (value[start] === "\\n") start += 1;
+    if (value.slice(start).startsWith("\r\n")) start += 2;
+    else if (value[start] === "\n") start += 1;
     const next = markers[index + 1];
     const end = next?.index ?? value.length;
-    const text = value.slice(start, end).replace(/(?:\\r?\\n){1,2}$/, "").trim();
+    const text = value.slice(start, end).replace(/(?:\r?\n){1,2}$/, "").trim();
     pages.set(pageNumber, text);
   });
   return pages;
