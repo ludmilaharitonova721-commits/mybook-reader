@@ -73,7 +73,7 @@ test("rejects duplicate block ids and preserves empty blocks", async () => {
 
 test("keeps exact source whitespace across chunk boundaries", async () => {
   const original = "alpha ".repeat(80) + "omega";
-  const result = await translateDocumentBlocks([{ id: "long", text: original }], async (items) => items);
+  const result = await translateDocumentBlocks([{ id: "long", text: original }], async (items) => items, { charBudget: 256 });
   assert.equal(result[0].text, original);
 });
 
