@@ -51,6 +51,8 @@ test("DOCX translation keeps the original package, styles, images, tables and he
 
   const result = await translateDocxArchive(fileFrom(original, "novel.docx"), async (items) => items.map((item) => ({
     "Hello world": "Bonjour tout le monde",
+    Hello: "Bonjour",
+    world: "tout le monde",
     Cell: "Cellule",
     Header: "Entête",
   })[item] ?? item));
@@ -99,6 +101,8 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   const result = await translateEpubArchive(fileFrom(original, "book.epub"), async (items) => items.map((item) => ({
     "Book title": "Titre du livre",
     "Привет мир!": "Hello world!",
+    "Привет ": "Hello ",
+    "мир!": "world!",
     Contents: "Sommaire",
   })[item] ?? item));
 
