@@ -5,7 +5,8 @@ This checklist governs completion of the user-facing MyBook platform. All work s
 ## Safety boundaries
 - Work only on `work/complete-mybook-universe` until reviewed.
 - Never modify `Lina1209/mirror-my-library`; read-only comparison is permitted.
-- Do not run production D1 migrations or deploy a preview using production D1/R2 bindings.
+- The Render preview may use public read endpoints and the translation proxy only; Worker write/auth routes are blocked for the preview origin. Translation requests still increment the production rate-limit counter.
+- Never use the preview to create accounts, publications, audiobooks, or other production records.
 - Never overwrite an imported original book or document; translations are separate records/files.
 - Do not merge an unfinished feature branch or deploy a preview configuration against production resources.
 
