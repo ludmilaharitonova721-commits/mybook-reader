@@ -20,6 +20,24 @@ function wrapText(text, maxWidth, fontSize) {
   const lines = [];
   let current = "";
   for (const word of words) {
+    if (measureApproximate(word, fontSize) > maxWidth) {
+      if (current) {
+        lines.push(current);
+        current = "";
+      }
+      let chunk = "";
+      for (const character of Array.from(word)) {
+        const candidate = chunk + character;
+        if (chunk && measureApproximate(candidate, fontSize) > maxWidth) {
+          lines.push(chunk);
+          chunk = character;
+        } else {
+          chunk = candidate;
+        }
+      }
+      current = chunk;
+      continue;
+    }
     const candidate = current ? current + " " + word : word;
     if (measureApproximate(candidate, fontSize) <= maxWidth || !current) {
       current = candidate;
