@@ -7,6 +7,8 @@ const isStaticExport = isGitHubPages || process.env.STATIC_EXPORT === "true";
 const siteBasePath = isGitHubPages ? "/mybook-reader" : "";
 
 const nextConfig: NextConfig = {
+  // Make internal links use the GitHub Pages prefix only on Pages builds.
+  env: { NEXT_PUBLIC_BASE_PATH: siteBasePath },
   ...(isStaticExport
     ? {
         output: "export" as const,
