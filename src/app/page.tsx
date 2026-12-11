@@ -635,6 +635,7 @@ export default function HomePage() {
     const isFb2 = extension === "fb2";
     const isRtf = extension === "rtf";
     const isDocx = extension === "docx";
+    const isXlsx = extension === "xlsx";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
@@ -654,10 +655,10 @@ export default function HomePage() {
 
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
     const parsedDocx = isDocx && data.bookFile ? await parseDocx(data.bookFile) : undefined;
-    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx ? await data.bookFile.text() : undefined;
+    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx && !isXlsx ? await data.bookFile.text() : undefined;
     const parsedFb2 = isFb2 && rawText ? parseFb2Text(rawText) : undefined;
     const bookContent = parsedDocx?.content ?? (isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText);
-    if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
+    if (data.bookFile && !isEpub && !isPdf && !isXlsx && !bookContent?.trim()) {
       throw new Error("Файл пустой или не содержит читаемого текста.");
     }
     const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
@@ -681,7 +682,7 @@ export default function HomePage() {
       docxBlocks: parsedDocx?.blocks,
       chapters,
       fileBlob: data.bookFile,
-      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : isXlsx ? "xlsx" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -704,7 +705,7 @@ export default function HomePage() {
     }]);
     // Update the visible shelf immediately; do not make the reader wait for a later storage refresh.
     setBooks((previous) => [book, ...previous.filter((item) => item.id !== book.id)]);
-    if (data.bookFile && openAfterImport) {
+    if (data.bookFile && openAfterImport && !isXlsx) {
       setCurrentPage(1);
       setCurrentBook(book);
     }
@@ -733,16 +734,17 @@ export default function HomePage() {
       const isFb2 = name.endsWith(".fb2");
       const isRtf = name.endsWith(".rtf");
       const isDocx = name.endsWith(".docx");
-      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
-        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX`);
+      const isXlsx = name.endsWith(".xlsx");
+      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx && !isXlsx) {
+        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF, DOCX и XLSX`);
         continue;
       }
-      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : (isDocx || isXlsx) ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
       if (!file.size || file.size > maxSize) {
         failures.push(`${file.name}: превышен лимит размера или файл пуст`);
         continue;
       }
-      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, "");
+      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx|xlsx)$/i, "");
       try {
         await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file }, false);
         added += 1;
