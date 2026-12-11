@@ -1,6 +1,7 @@
 const ALLOWED_ORIGINS = new Set([
   "https://ludmilaharitonova721-commits.github.io",
   "https://mybook-universe-preview.onrender.com",
+  "https://mybook-universe-release-preview-v2.onrender.com",
 ]);
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
