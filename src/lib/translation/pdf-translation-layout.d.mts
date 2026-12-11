@@ -14,6 +14,7 @@ export interface PdfTranslationBlock {
   fontScale?: number;
   lineHeight?: number;
   requiredHeight?: number;
+  background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number };
   status: "fit" | "needs-review" | "missing";
   reason?: string;
 }
@@ -24,6 +25,8 @@ export interface PdfTranslationPlan {
     fitCount: number;
     reviewCount: number;
     missingCount: number;
+    backgroundApprovedCount: number;
+    backgroundReviewCount: number;
     readyForPdfWriter: boolean;
   };
   limitations: string[];
