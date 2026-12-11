@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
+const { default: workerHandler } = await import("../cloudflare/worker.js");
+
+function fakeTranslationDb(rateCount = 0) {
+  return {
+    prepare(sql) {
+      return {
+        run: async () => ({ success: true }),
+        bind() {
+          return {
+            first: async () => ({ total: rateCount }),
+            run: async () => ({ success: true }),
+          };
+        },
+      };
+    },
+  };
+}
 
 function routeBlock(marker) {
   const start = worker.indexOf(marker);
@@ -109,4 +126,117 @@ test("reader login does not reveal whether an email is registered or pending", (
   const login = routeBlock('if (request.method === "POST" && path === "/api/auth/reader-login")');
   assert.match(login, /INVALID_CREDENTIALS/);
   assert.doesNotMatch(login, /EMAIL_NOT_VERIFIED/);
+});
+
+
+test("document translation proxy validates batches and limits upstream usage", () => {
+  const languages = routeBlock('if (request.method === "GET" && path === "/api/translation/languages")');
+  const translate = routeBlock('if (request.method === "POST" && path === "/api/translation/translate")');
+  assert.ok(languages.includes('TRANSLATION_API_BASE_URL + "/languages"'));
+  assert.match(translate, /texts.length > 8/);
+  assert.match(translate, /value.length > 5000/);
+  assert.match(translate, /totalChars > 20000/);
+  assert.match(translate, /translationRateLimited\(env\.DB, ip\)/);
+  assert.match(translate, /recordTranslationAttempt\(env\.DB, ip\)/);
+  assert.ok(translate.includes('TRANSLATION_API_BASE_URL + "/translate"'));
+  assert.match(translate, /translatedText.length !== texts.length/);
+  assert.doesNotMatch(translate, /console\.log|console\.error/);
+});
+
+test("translation rate limit migration is included in the manual Worker deployment workflow", async () => {
+  const migration = await readFile(new URL("../cloudflare/migrations/0006_translation_rate_limits.sql", import.meta.url), "utf8");
+  const deploy = await readFile(new URL("../.github/workflows/deploy-publications-worker.yml", import.meta.url), "utf8");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS translation_rate_limits/);
+  assert.match(migration, /idx_translation_rate_limits_ip_time/);
+  assert.match(deploy, /0006_translation_rate_limits\.sql/);
+  assert.match(deploy, /ref: main/);
+});
+
+
+test("translation languages route proxies the live catalogue with MyBook CORS", async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamUrl = "";
+  globalThis.fetch = async (url) => {
+    upstreamUrl = String(url);
+    return new Response(JSON.stringify([{ code: "en", name: "English", targets: ["ru"] }]), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    const response = await workerHandler.fetch(
+      new Request("https://worker.test/api/translation/languages", {
+        headers: { Origin: "https://ludmilaharitonova721-commits.github.io" },
+      }),
+      { DB: fakeTranslationDb() },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(upstreamUrl, "https://libretranslate-engine-lina.onrender.com/languages");
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://ludmilaharitonova721-commits.github.io");
+    assert.deepEqual(await response.json(), [{ code: "en", name: "English", targets: ["ru"] }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("translation route forwards validated batches and returns ordered translations", async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamBody;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), "https://libretranslate-engine-lina.onrender.com/translate");
+    upstreamBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({ translatedText: ["Bonjour", "Au revoir"] }), { status: 200 });
+  };
+  try {
+    const response = await workerHandler.fetch(
+      new Request("https://worker.test/api/translation/translate", {
+        method: "POST",
+        headers: {
+          Origin: "https://ludmilaharitonova721-commits.github.io",
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "203.0.113.10",
+        },
+        body: JSON.stringify({ q: ["Hello", "Goodbye"], source: "en", target: "fr", format: "text" }),
+      }),
+      { DB: fakeTranslationDb() },
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(upstreamBody, { q: ["Hello", "Goodbye"], source: "en", target: "fr", format: "text" });
+    assert.deepEqual(await response.json(), { translatedText: ["Bonjour", "Au revoir"] });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("translation route rejects oversized batches and rate-limits before upstream calls", async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return new Response(JSON.stringify({ translatedText: ["ok"] }), { status: 200 });
+  };
+  try {
+    const invalid = await workerHandler.fetch(
+      new Request("https://worker.test/api/translation/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ q: new Array(9).fill("text"), source: "en", target: "fr" }),
+      }),
+      { DB: fakeTranslationDb() },
+    );
+    assert.equal(invalid.status, 400);
+
+    const limited = await workerHandler.fetch(
+      new Request("https://worker.test/api/translation/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.11" },
+        body: JSON.stringify({ q: ["Hello"], source: "en", target: "fr" }),
+      }),
+      { DB: fakeTranslationDb(240) },
+    );
+    assert.equal(limited.status, 429);
+    assert.equal(upstreamCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

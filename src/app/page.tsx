@@ -15,6 +15,8 @@ import libraryData from "@/data/library.json";
 import { getStoredBooksPage, getStoredBooks, getStoredBookFile, saveStoredBooks, type StoredBook } from "@/lib/book-storage";
 import { parseEpub, type EpubChapter } from "@/lib/epub-parser";
 import { parseDocx, type DocxBlock } from "@/lib/docx-parser";
+import { translateAndSaveStoredBook } from "@/lib/translation/save-translated-book";
+import { getLibreTranslateLanguages } from "@/lib/translation/libretranslate-provider.mjs";
 
 interface BookData {
   id: string;
@@ -26,14 +28,17 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx";
   dateAdded: Date;
   content?: string;
   ocrText?: string;
+  ocrLayout?: StoredBook["ocrLayout"];
   docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
   isFavorite?: boolean;
+  translationSourceId?: string;
+  translationLanguage?: string;
 }
 
 interface AddedBookData {
@@ -237,6 +242,12 @@ export default function HomePage() {
   const [storageReady, setStorageReady] = useState(false);
   const [storageMessage, setStorageMessage] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
+  const [translationBook, setTranslationBook] = useState<BookData | null>(null);
+  const [translationTarget, setTranslationTarget] = useState("en");
+  const [translationLanguages, setTranslationLanguages] = useState<Array<{ code: string; name: string; targets: string[] }>>([]);
+  const [translationBusy, setTranslationBusy] = useState(false);
+  const [translationError, setTranslationError] = useState("");
+  const [translationProgress, setTranslationProgress] = useState({ done: 0, total: 0 });
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
 
@@ -286,7 +297,7 @@ export default function HomePage() {
     const restoreBook = async (book: StoredBook): Promise<BookData> => {
       const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
       if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
-      // PDF binaries live in the dedicated IndexedDB file store, not in book metadata.
+      // PDF binaries are loaded for the reader; other source files are loaded lazily when needed.
       const fileBlob = book.fileFormat === "pdf" ? await getStoredBookFile(book.id) : undefined;
       return { ...book, fileBlob, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
     };
@@ -358,10 +369,13 @@ export default function HomePage() {
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
       ocrText: book.ocrText,
+      ocrLayout: book.ocrLayout,
       docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
       isFavorite: book.isFavorite,
+      translationSourceId: book.translationSourceId,
+      translationLanguage: book.translationLanguage,
     }));
     void saveStoredBooks(records).then(() => {
       setStorageMessage("Библиотека сохранена на этом устройстве.");
@@ -547,6 +561,89 @@ export default function HomePage() {
       setStorageMessage(error instanceof Error ? error.message : "Не удалось скачать файл книги.");
     }
   };
+  const handleBookTranslate = async (selected: { id: string }) => {
+    const book = books.find((item) => item.id === selected.id);
+    if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub" && book.fileFormat !== "xlsx" && book.fileFormat !== "fb2" && book.fileFormat !== "rtf")) return;
+    setTranslationError("");
+    let sourceFile = book.fileBlob;
+    try {
+      sourceFile ??= await getStoredBookFile(book.id);
+    } catch (error) {
+      setTranslationBook(book);
+      setTranslationError(error instanceof Error ? error.message : "Не удалось открыть исходный файл книги.");
+      return;
+    }
+    if (!sourceFile) {
+      setTranslationBook(book);
+      setTranslationError("Исходный файл книги не найден в локальном хранилище. Оригинал не изменён.");
+      return;
+    }
+    const readyBook = { ...book, fileBlob: sourceFile };
+    setTranslationBook(readyBook);
+    setTranslationProgress({ done: 0, total: 0 });
+    void getLibreTranslateLanguages().then((languages) => {
+      const available = languages.filter((item) => item && typeof item.code === "string" && typeof item.name === "string" && Array.isArray(item.targets));
+      setTranslationLanguages(available);
+      if (available.length && !available.some((item) => item.code === translationTarget)) {
+        setTranslationTarget(available.find((item) => item.code !== "ru")?.code ?? available[0].code);
+      }
+    }).catch((error: unknown) => {
+      setTranslationError(error instanceof Error ? error.message : "Не удалось загрузить список языков перевода.");
+    });
+  };
+
+  const handleTranslationConfirm = async () => {
+    if (!translationBook || translationBusy) return;
+    setTranslationBusy(true);
+    setTranslationError("");
+    setTranslationProgress({ done: 0, total: 0 });
+    try {
+      const record: StoredBook = {
+        id: translationBook.id,
+        title: translationBook.title,
+        author: translationBook.author,
+        genre: translationBook.genre,
+        progress: translationBook.progress,
+        currentPage: translationBook.currentPage,
+        coverUrl: translationBook.coverUrl?.startsWith("blob:") ? undefined : translationBook.coverUrl,
+        coverBlob: translationBook.coverBlob,
+        fileBlob: translationBook.fileBlob,
+        fileFormat: translationBook.fileFormat,
+        dateAdded: translationBook.dateAdded.toISOString(),
+        content: translationBook.content,
+        docxBlocks: translationBook.docxBlocks,
+        totalPages: translationBook.totalPages,
+        chapters: translationBook.chapters,
+        translationSourceId: translationBook.translationSourceId,
+        translationLanguage: translationBook.translationLanguage,
+      };
+      const translated = await translateAndSaveStoredBook(record, "auto", translationTarget, {
+        onProgress: (done, total) => setTranslationProgress({ done, total }),
+      });
+      const translatedBook: BookData = {
+        ...translationBook,
+        ...translated,
+        dateAdded: new Date(translated.dateAdded),
+        fileBlob: translated.fileBlob,
+        progress: 0,
+        currentPage: 1,
+        content: undefined,
+        chapters: undefined,
+        docxBlocks: undefined,
+        totalPages: undefined,
+      };
+      setBooks((current) => [translatedBook, ...current.filter((item) => item.id !== translatedBook.id)]);
+      setCatalogTotal((total) => total + 1);
+      setCatalogPage(1);
+      setTranslationBook(null);
+      setStorageMessage("Перевод сохранён отдельной книгой. Оригинал оставлен без изменений.");
+    } catch (error) {
+      setTranslationError(error instanceof Error ? error.message : "Не удалось перевести книгу. Исходник не изменён.");
+    } finally {
+      setTranslationBusy(false);
+    }
+  };
+
   const handleBookAdded = async (data: AddedBookData, openAfterImport = true) => {
     const extension = data.bookFile?.name.toLowerCase().split(".").pop();
     const isEpub = extension === "epub";
@@ -554,6 +651,7 @@ export default function HomePage() {
     const isFb2 = extension === "fb2";
     const isRtf = extension === "rtf";
     const isDocx = extension === "docx";
+    const isXlsx = extension === "xlsx";
 
     // Browser quota estimates are advisory, but can prevent predictable PDF storage failures.
     if (data.bookFile && typeof navigator !== "undefined" && navigator.storage?.estimate) {
@@ -573,10 +671,10 @@ export default function HomePage() {
 
     const parsedEpub = isEpub && data.bookFile ? await parseEpub(data.bookFile) : undefined;
     const parsedDocx = isDocx && data.bookFile ? await parseDocx(data.bookFile) : undefined;
-    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx ? await data.bookFile.text() : undefined;
+    const rawText = data.bookFile && !isEpub && !isPdf && !isDocx && !isXlsx ? await data.bookFile.text() : undefined;
     const parsedFb2 = isFb2 && rawText ? parseFb2Text(rawText) : undefined;
     const bookContent = parsedDocx?.content ?? (isRtf && rawText ? rtfToText(rawText) : parsedFb2 ? parsedFb2.content : rawText);
-    if (data.bookFile && !isEpub && !isPdf && !bookContent?.trim()) {
+    if (data.bookFile && !isEpub && !isPdf && !isXlsx && !bookContent?.trim()) {
       throw new Error("Файл пустой или не содержит читаемого текста.");
     }
     const chapters = parsedEpub?.chapters ?? parsedFb2?.chapters;
@@ -600,7 +698,7 @@ export default function HomePage() {
       docxBlocks: parsedDocx?.blocks,
       chapters,
       fileBlob: data.bookFile,
-      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : "txt") : undefined,
+      fileFormat: data.bookFile ? (isPdf ? "pdf" : isEpub ? "epub" : isFb2 ? "fb2" : isRtf ? "rtf" : isDocx ? "docx" : isXlsx ? "xlsx" : "txt") : undefined,
       totalPages: isPdf ? 1 : bookPages.length || 1,
       dateAdded: new Date(),
     };
@@ -623,7 +721,7 @@ export default function HomePage() {
     }]);
     // Update the visible shelf immediately; do not make the reader wait for a later storage refresh.
     setBooks((previous) => [book, ...previous.filter((item) => item.id !== book.id)]);
-    if (data.bookFile && openAfterImport) {
+    if (data.bookFile && openAfterImport && !isXlsx) {
       setCurrentPage(1);
       setCurrentBook(book);
     }
@@ -652,16 +750,17 @@ export default function HomePage() {
       const isFb2 = name.endsWith(".fb2");
       const isRtf = name.endsWith(".rtf");
       const isDocx = name.endsWith(".docx");
-      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx) {
-        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF и DOCX`);
+      const isXlsx = name.endsWith(".xlsx");
+      if (!isTxt && !isEpub && !isPdf && !isFb2 && !isRtf && !isDocx && !isXlsx) {
+        failures.push(`${file.name}: поддерживаются TXT, EPUB, PDF, FB2, RTF, DOCX и XLSX`);
         continue;
       }
-      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : isDocx ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
+      const maxSize = isPdf ? 50 * 1024 * 1024 : isEpub ? 20 * 1024 * 1024 : (isFb2 || isRtf) ? 10 * 1024 * 1024 : (isDocx || isXlsx) ? 20 * 1024 * 1024 : 5 * 1024 * 1024;
       if (!file.size || file.size > maxSize) {
         failures.push(`${file.name}: превышен лимит размера или файл пуст`);
         continue;
       }
-      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx)$/i, "");
+      const title = file.name.replace(/\.(txt|epub|pdf|fb2|rtf|docx|xlsx)$/i, "");
       try {
         await handleBookAdded({ title, author: "Автор не указан", genre: "Без жанра", bookFile: file }, false);
         added += 1;
@@ -690,6 +789,11 @@ export default function HomePage() {
             title={currentBook.title}
             author={currentBook.author}
             initialOcrText={currentBook.ocrText}
+            initialOcrLayout={currentBook.ocrLayout}
+            onOcrLayout={(layout) => {
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
+              setCurrentBook((previous) => previous ? { ...previous, ocrLayout: layout } : previous);
+            }}
             onOcrText={(text) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
@@ -899,6 +1003,7 @@ export default function HomePage() {
             onBookRead={handleBookRead}
             onBookDetails={handleBookRead}
             onBookDownload={handleBookDownload}
+            onBookTranslate={handleBookTranslate}
             onFavoriteToggle={handleFavoriteToggle}
             onBookAdd={() => setIsBookAddDialogOpen(true)}
             searchQuery={searchQuery}
@@ -942,6 +1047,50 @@ export default function HomePage() {
 
       </div>
 
+      {translationBook && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !translationBusy) setTranslationBook(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="translation-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+            <h2 id="translation-dialog-title" className="text-lg font-semibold text-foreground">Перевод книги</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Создадим отдельную копию «{translationBook.title}». Исходный файл останется нетронутым.</p>
+            {translationBook.fileFormat === "pdf" ? (
+              <p className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-foreground">
+                Для PDF сейчас готовятся распознавание сканов, координаты текста и проверка размещения перевода. Создание нового PDF с заменённым текстом ещё не включено: не будем выдавать исходный файл или текстовую выгрузку за готовый перевод. Оригинал останется без изменений.
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-muted-foreground">Исходный язык определяется автоматически. Переведённая копия появится в библиотеке отдельно.</p>
+            )}
+            <label className="mt-5 block text-sm font-medium text-foreground" htmlFor="translation-target">Язык перевода</label>
+            <select
+              id="translation-target"
+              value={translationTarget}
+              onChange={(event) => setTranslationTarget(event.target.value)}
+              disabled={translationBusy}
+              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground"
+            >
+              {(translationLanguages.length ? translationLanguages : [
+                { code: "en", name: "English", targets: [] },
+                { code: "ru", name: "Русский", targets: [] },
+                { code: "de", name: "Deutsch", targets: [] },
+                { code: "fr", name: "Français", targets: [] },
+                { code: "es", name: "Español", targets: [] },
+                { code: "uk", name: "Українська", targets: [] },
+              ]).filter((item) => item.code !== "auto").map((item) => (
+                <option key={item.code} value={item.code}>{item.name} ({item.code})</option>
+              ))}
+            </select>
+            {translationProgress.total > 0 && (
+              <p className="mt-3 text-xs text-muted-foreground" role="status">Переведено фрагментов: {translationProgress.done} из {translationProgress.total}</p>
+            )}
+            {translationError && <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{translationError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={translationBusy} onClick={() => setTranslationBook(null)} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-50">Отмена</button>
+              <button type="button" disabled={translationBusy || translationBook.fileFormat === "pdf" || !translationBook.fileBlob || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                {translationBusy ? "Переводим…" : translationBook.fileFormat === "pdf" ? "PDF — подготовка экспорта" : "Перевести"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       <BookAddDialog
         isOpen={isBookAddDialogOpen}
         onClose={() => setIsBookAddDialogOpen(false)}

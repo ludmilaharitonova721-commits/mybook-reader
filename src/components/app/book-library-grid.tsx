@@ -20,6 +20,7 @@ interface BookGridProps {
   onBookRead: (book: Book) => void;
   onBookDetails: (book: Book) => void;
   onBookDownload?: (book: Book) => void;
+  onBookTranslate?: (book: Book) => void;
   onFavoriteToggle: (bookId: string) => void;
   onBookAdd: () => void;
   searchQuery: string;
@@ -43,7 +44,7 @@ const bookDescriptions: Record<string, string> = {
 };
 
 export const BookGrid: React.FC<BookGridProps> = ({
-  books, onBookRead, onBookDetails, onBookDownload, onFavoriteToggle, onBookAdd,
+  books, onBookRead, onBookDetails, onBookDownload, onBookTranslate, onFavoriteToggle, onBookAdd,
   searchQuery, onSearchChange, sortBy, onSortChange,
   currentPage, totalBooks, onPageChange,
 }) => {
@@ -181,6 +182,15 @@ export const BookGrid: React.FC<BookGridProps> = ({
                         </button>
                       )}
                     </div>
+                    {onBookTranslate && (book.fileFormat === "docx" || book.fileFormat === "epub" || book.fileFormat === "xlsx" || book.fileFormat === "fb2" || book.fileFormat === "rtf") && (
+                      <button
+                        type="button"
+                        onClick={e => { e.stopPropagation(); onBookTranslate(book); }}
+                        className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-2 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10 sm:text-sm"
+                      >
+                        Перевести книгу
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

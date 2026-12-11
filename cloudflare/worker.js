@@ -203,6 +203,18 @@ async function requireAdmin(request, env) {
   return verifyToken(getBearer(request), env.SESSION_SECRET);
 }
 
+const TRANSLATION_API_BASE_URL = "https://libretranslate-engine-lina.onrender.com";
+async function translationRateLimited(db, ip) {
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS total FROM translation_rate_limits WHERE ip=? AND attempted_at >= datetime('now','-15 minutes')"
+  ).bind(ip).first();
+  return Number(row?.total || 0) >= 240;
+}
+async function recordTranslationAttempt(db, ip) {
+  await db.prepare("INSERT INTO translation_rate_limits (ip,attempted_at) VALUES (?,datetime('now'))").bind(ip).run();
+  await db.prepare("DELETE FROM translation_rate_limits WHERE attempted_at < datetime('now','-7 days')").run();
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request);
@@ -221,6 +233,48 @@ export default {
         return json({ ok: true, service: "my-book-reader-api", version: 1 }, 200, cors);
       }
       if (!env.DB) return json({ error: "DATABASE_BINDING_MISSING" }, 500, cors);
+
+      // Translation proxy keeps browser clients independent of upstream CORS
+      // and never exposes provider credentials or document contents in logs.
+      if (request.method === "GET" && path === "/api/translation/languages") {
+        const upstream = await fetch(TRANSLATION_API_BASE_URL + "/languages", {
+          headers: { Accept: "application/json" },
+        });
+        if (!upstream.ok) return json({ error: "TRANSLATION_PROVIDER_UNAVAILABLE" }, 502, cors);
+        const languages = await upstream.json().catch(() => null);
+        if (!Array.isArray(languages)) return json({ error: "TRANSLATION_PROVIDER_INVALID_RESPONSE" }, 502, cors);
+        return json(languages, 200, cors);
+      }
+
+      if (request.method === "POST" && path === "/api/translation/translate") {
+        const body = await readJson(request);
+        const texts = Array.isArray(body?.q) ? body.q : [body?.q];
+        const validCode = (value) => typeof value === "string" && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(value);
+        if (!texts.length || texts.length > 8 ||
+            texts.some((value) => typeof value !== "string" || !value.trim() || value.length > 5000) ||
+            !validCode(body?.target) ||
+            !(body?.source === "auto" || validCode(body?.source)) ||
+            (body?.format !== undefined && body.format !== "text")) {
+          return json({ error: "INVALID_TRANSLATION_REQUEST" }, 400, cors);
+        }
+        const totalChars = texts.reduce((sum, value) => sum + value.length, 0);
+        if (totalChars > 20000) return json({ error: "TRANSLATION_BATCH_TOO_LARGE" }, 413, cors);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (await translationRateLimited(env.DB, ip)) return json({ error: "TRANSLATION_RATE_LIMITED" }, 429, cors);
+        await recordTranslationAttempt(env.DB, ip);
+        const upstream = await fetch(TRANSLATION_API_BASE_URL + "/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ q: texts, source: body.source, target: body.target, format: "text" }),
+        });
+        const payload = await upstream.json().catch(() => null);
+        const translatedText = payload?.translatedText;
+        if (!upstream.ok || !Array.isArray(translatedText) || translatedText.length !== texts.length ||
+            translatedText.some((value) => typeof value !== "string" || !value.trim())) {
+          return json({ error: "TRANSLATION_PROVIDER_FAILED" }, 502, cors);
+        }
+        return json({ translatedText }, 200, cors);
+      }
 
 
       // Reader accounts. These routes are inactive until migration 0005 is applied.

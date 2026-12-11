@@ -17,13 +17,7 @@
 
 ## Что пока не реализовано
 
-- OCR сканированных страниц.
-- Поиск и выделение текста поверх canvas.
 - Миниатюры страниц и панель закладок/оглавления PDF.
-- OCR сканированных страниц.
-- Поиск и выделение текста поверх canvas.
-- Миниатюры страниц и панель закладок/оглавления PDF.
-- Автоматическое повышение лимита выше 50 МБ.
 - Автоматическое повышение лимита выше 50 МБ.
 - Полная проверка на реальных PDF-файлах разных производителей и на Android-устройствах.
 
@@ -55,3 +49,23 @@ OCR и потоковую обработку следует внедрять о�
 - Поисковый индекс: миграция не строит весь триграммный индекс внутри одной блокирующей versionchange-транзакции. Версия БД 6 создаёт служебный маркер, после чего индекс пополняется фоновыми пакетами по 100 книг.
 - Пока фоновое построение индекса не завершено, поиск использует безопасный обход метаданных книг; после завершения переключается на триграммный индекс.
 - Реальные тесты больших EPUB/PDF и Android-устройств всё ещё необходимы; успешная сборка не заменяет проверку реальных файлов.
+
+
+## Translation preparation — native text and OCR coordinates
+
+- Added a page-layout extractor for native PDF.js text items. Text items are grouped into visual lines and assigned normalized page-relative boxes.
+- Added an OCR layout normalizer for Tesseract word boxes. Words are grouped by block/paragraph/line, sorted in reading order, and stored as normalized top-left coordinates with confidence scores.
+- The PDF reader now runs OCR page by page and compares recognized text with any native text layer. It keeps the better page-level extraction and stores both recognized text and structured line geometry in the local book metadata.
+- OCR remains browser-side. The PDF itself is not uploaded to an OCR provider; Tesseract.js and the selected language data are fetched on demand from the configured public CDN. The reader offers language choices including Russian/English, Kazakh, Ukrainian, German, French, Spanish, Portuguese, Turkish, Arabic, Hindi, Kyrgyz and Chinese.
+- Added unit tests for OCR grouping, coordinate normalization, native PDF.js layout extraction, a minimal real PDF.js document fixture, rotated pages and multi-column text.
+- Added a positioned-text translation step that sends extracted page blocks through the existing translation pipeline while preserving block IDs and order.
+- Added a conservative layout planner that estimates translated text fit within the original boxes, may reduce font size within a configured floor, and flags overflow, missing translations and overlapping source boxes for review.
+- Added a page-pixel background assessment around every positioned text block. Uniform, light surroundings are only marked as candidates requiring visual approval; textured, transparent, edge-clipped or image-like surroundings are sent to manual review. The assessment is stored with OCR/layout metadata and shown in the PDF reader.
+- PDF writer readiness now requires explicit human approval for every block background in addition to successful fit and collision checks. An automatic pixel score can never authorize source-text erasure.
+- The planner does not enlarge boxes or paint over content. The background assessor does not erase or repaint pixels; it only identifies simple areas that might be suitable for a future reviewed redaction. These are quality gates for a future writer, not a PDF serializer.
+
+## Important translation status
+
+This is still the extraction and translation-layout preparation stage. It does **not yet export a translated PDF**. Translated text can now be associated with its original page coordinates and assessed for fit, but no text is erased or painted over. A safe writer must preserve embedded fonts, vector artwork, images, page boxes, rotations, annotations and reading order; scanned pages additionally need background-aware text removal and re-typesetting. Until those operations are implemented and validated on real documents, the source PDF remains untouched.
+
+The application deliberately disables the ordinary archive-translation action for PDF files so users cannot mistake an unchanged PDF or a text extraction for a translated PDF. The PDF translation planner and background assessment are internal, tested building blocks and are not exposed as a finished export feature. The next implementation stage still needs a PDF writer that preserves original page resources and embedded fonts, plus a visual approval flow for redaction candidates. Scanned pages with textured paper or artwork will remain in manual review until background reconstruction is validated.

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildOcrPageLayout, extractNativePdfPageLayout, flattenTesseractWords } from "@/lib/translation/pdf-layout.mjs";
+import { analyzePdfTextBackground } from "@/lib/translation/pdf-background-safety.mjs";
 
 interface PdfReaderProps {
   file: Blob;
@@ -14,11 +16,14 @@ interface PdfReaderProps {
   onBack: () => void;
   initialOcrText?: string;
   onOcrText?: (text: string) => void;
+  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>;
+  onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>) => void;
 }
 
 interface PdfPage {
   getViewport: (options: { scale: number }) => { width: number; height: number };
   render: (options: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel: () => void };
+  getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[]; width?: number; height?: number }> }>;
 }
 
 interface PdfDocument {
@@ -28,7 +33,7 @@ interface PdfDocument {
 }
 
 interface TesseractWorker {
-  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>;
+  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number }; block_num?: number; par_num?: number; line_num?: number; word_num?: number }>; blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }> } }>;
   terminate: () => Promise<unknown>;
 }
 
@@ -39,6 +44,24 @@ interface TesseractApi {
 declare global {
   interface Window { Tesseract?: TesseractApi }
 }
+
+const OCR_LANGUAGE_OPTIONS = [
+  { code: "rus+eng", label: "Русский + English" },
+  { code: "eng", label: "English" },
+  { code: "rus", label: "Русский" },
+  { code: "kaz", label: "Қазақша" },
+  { code: "ukr", label: "Українська" },
+  { code: "deu", label: "Deutsch" },
+  { code: "fra", label: "Français" },
+  { code: "spa", label: "Español" },
+  { code: "por", label: "Português" },
+  { code: "tur", label: "Türkçe" },
+  { code: "ara", label: "العربية" },
+  { code: "hin", label: "हिन्दी" },
+  { code: "kir", label: "Кыргызча" },
+  { code: "chi_sim", label: "中文（简体）" },
+  { code: "chi_tra", label: "中文（繁體）" },
+];
 
 let tesseractLoadPromise: Promise<TesseractApi> | null = null;
 
@@ -65,7 +88,7 @@ interface PdfLoadingTask {
   destroy: () => Promise<void>;
 }
 
-export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText }: PdfReaderProps) {
+export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout, onOcrLayout }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
@@ -73,13 +96,16 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const ocrCancelledRef = useRef(false);
   const ocrWorkerRef = useRef<TesseractWorker | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrLanguage, setOcrLanguage] = useState("rus+eng");
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
   const [ocrText, setOcrText] = useState(initialOcrText);
+  const [ocrLayout, setOcrLayout] = useState(initialOcrLayout ?? []);
   const [ocrVisible, setOcrVisible] = useState(false);
   const [ocrError, setOcrError] = useState("");
   useEffect(() => { onPageCountRef.current = onPageCount; }, [onPageCount]);
   useEffect(() => { setOcrText(initialOcrText); }, [initialOcrText]);
+  useEffect(() => { setOcrLayout(initialOcrLayout ?? []); }, [initialOcrLayout]);
   useEffect(() => () => {
     ocrCancelledRef.current = true;
     void ocrWorkerRef.current?.terminate().catch(() => undefined);
@@ -225,16 +251,19 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
     setOcrError("");
     setOcrStatus("Загружаем распознавание…");
     const pageTexts: string[] = [];
+    const pageLayouts: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }> = [];
     let worker: TesseractWorker | null = null;
     try {
       const api = await loadTesseract();
       if (ocrCancelledRef.current) return;
-      worker = await api.createWorker("rus+eng");
+      worker = await api.createWorker(ocrLanguage);
       ocrWorkerRef.current = worker;
       for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
         if (ocrCancelledRef.current) break;
         setOcrStatus(`Распознаём страницу ${pageNumber} из ${pdfDocument.numPages}…`);
         const page = await pdfDocument.getPage(pageNumber);
+        const nativeLayout = await extractNativePdfPageLayout(page, pageNumber);
+        const nativeText = nativeLayout.blocks.map((block) => block.text).join("\n");
         const base = page.getViewport({ scale: 1 });
         const scale = Math.min(2, 1800 / Math.max(base.width, base.height));
         const viewport = page.getViewport({ scale });
@@ -251,7 +280,38 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
           break;
         }
         const result = await worker.recognize(canvas);
-        const text = result.data.text.trim();
+        const ocrText = result.data.text.trim();
+        const ocrLayout = buildOcrPageLayout(flattenTesseractWords(result.data), { pageNumber, width: canvas.width, height: canvas.height });
+        const preferOcr = ocrLayout.blocks.length > 0 && (nativeText.length < 40 || ocrText.length > nativeText.length * 1.25);
+        const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
+        const text = preferOcr ? ocrText : nativeText;
+        if (chosenLayout.blocks.length) {
+          let backgroundAssessments: ReturnType<typeof analyzePdfTextBackground>;
+          try {
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+            backgroundAssessments = analyzePdfTextBackground(
+              { width: canvas.width, height: canvas.height, data: pixels.data },
+              chosenLayout.blocks,
+            );
+          } catch {
+            backgroundAssessments = chosenLayout.blocks.map((block) => ({
+              id: block.id,
+              status: "manual-review" as const,
+              reason: "background-pixel-analysis-unavailable",
+            }));
+          }
+          const assessmentById = new Map(backgroundAssessments.map((assessment) => [assessment.id, assessment]));
+          pageLayouts.push({
+            ...chosenLayout,
+            blocks: chosenLayout.blocks.map((block) => ({
+              ...block,
+              background: assessmentById.get(block.id) ?? {
+                status: "manual-review",
+                reason: "background-assessment-missing",
+              },
+            })),
+          });
+        }
         if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
         canvas.width = 0;
         canvas.height = 0;
@@ -262,6 +322,10 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         setOcrText(recognized);
         setOcrVisible(true);
         onOcrText?.(recognized);
+      }
+      if (pageLayouts.length) {
+        setOcrLayout(pageLayouts);
+        onOcrLayout?.(pageLayouts);
       }
       if (ocrCancelledRef.current) {
         setOcrStatus(`Остановлено. Распознано страниц: ${pageTexts.length}.`);
@@ -277,7 +341,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
       if (ocrWorkerRef.current === worker) ocrWorkerRef.current = null;
       setOcrBusy(false);
     }
-  }, [ocrBusy, onOcrText]);
+  }, [ocrBusy, ocrLanguage, onOcrText, onOcrLayout]);
 
   const cancelOcr = useCallback(() => {
     ocrCancelledRef.current = true;
@@ -297,6 +361,16 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.max(0.5, Number((value - 0.1).toFixed(1))))} aria-label="Уменьшить масштаб"><ZoomOut className="h-4 w-4" /></Button>
         <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
         <Button variant="ghost" size="icon" onClick={() => setZoom((value) => Math.min(2.5, Number((value + 0.1).toFixed(1))))} aria-label="Увеличить масштаб"><ZoomIn className="h-4 w-4" /></Button>
+        <select
+          aria-label="Язык распознавания PDF"
+          title="Язык текста на страницах"
+          value={ocrLanguage}
+          onChange={(event) => setOcrLanguage(event.target.value)}
+          disabled={ocrBusy}
+          className="max-w-[104px] rounded-lg border border-white/15 bg-white/5 px-1.5 py-2 text-[10px] text-white disabled:opacity-50 sm:max-w-[150px] sm:px-2 sm:text-xs"
+        >
+          {OCR_LANGUAGE_OPTIONS.map((option) => <option key={option.code} value={option.code} className="bg-[#171528] text-white">{option.label}</option>)}
+        </select>
         <Button variant="outline" size="sm" onClick={() => void runOcr()} disabled={loading || ocrBusy || !pageCount} className="gap-1.5 border-white/15 bg-white/5 text-xs text-white hover:bg-white/10">
           {ocrBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanText className="h-3.5 w-3.5" />}
           <span className="hidden sm:inline">{ocrBusy ? "Распознаём…" : "OCR всего PDF"}</span><span className="sm:hidden">OCR</span>
@@ -317,6 +391,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
               </div>
             </div>
             {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-violet-300 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
+            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} текстовых блоков на {ocrLayout.length} страницах. Фон: {ocrLayout.reduce((total, page) => total + page.blocks.filter((block) => block.background?.status === "candidate-review-required").length, 0)} предварительных кандидатов; {ocrLayout.reduce((total, page) => total + page.blocks.filter((block) => block.background?.status !== "candidate-review-required").length, 0)} требуют ручной проверки. Ни один блок не разрешено автоматически закрашивать.</p>}
             {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
             <p className="text-[10px] text-white/45">Распознавание выполняется в браузере. Для загрузки OCR-модуля и языковых данных требуется интернет; сам PDF не отправляется на сервер распознавания.</p>
           </div>
