@@ -368,6 +368,7 @@ export default function HomePage() {
       dateAdded: book.dateAdded.toISOString(),
       content: book.content,
       ocrText: book.ocrText,
+      ocrLayout: book.ocrLayout,
       docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
