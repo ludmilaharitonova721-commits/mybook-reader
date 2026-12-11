@@ -25,7 +25,7 @@ function decodeXml(value) {
 }
 
 function textRuns(xml, tag) {
-  const pattern = new RegExp("<" + tag + "\\\\b[^>]*>([\\\\s\\\\S]*?)</" + tag + "\\\\s*>", "gi");
+  const pattern = new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)</" + tag + "\\s*>", "gi");
   return [...xml.matchAll(pattern)].map((match) => decodeXml(match[1]));
 }
 
@@ -68,8 +68,8 @@ test("DOCX translation keeps the original package, styles, images, tables and he
   assert.equal(textRuns(translatedDocument, "w:t").slice(0, 2).join(""), "Bonjour tout le monde");
   assert.equal(textRuns(translatedDocument, "w:t")[2], "Cellule");
   assert.equal(textRuns(translatedHeader, "w:t").join(""), "Entête");
-  assert.match(translatedDocument, /<w:b\\/>/);
-  assert.match(translatedDocument, /<w:i\\/>/);
+  assert.match(translatedDocument, /<w:b\/>/);
+  assert.match(translatedDocument, /<w:i\/>/);
   assert.match(translatedDocument, /w:val="Heading1"/);
   assert.match(translatedDocument, /<w:sectPr>/);
   assert.equal(await output.file("word/styles.xml").async("string"), stylesXml);
@@ -113,17 +113,17 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   assert.equal((await output.file("mimetype").async("string")).trim(), "application/epub+zip");
 
   const translatedChapter = await output.file("OEBPS/chapter.xhtml").async("string");
-  assert.match(translatedChapter, /<title>Titre du livre<\\/title>/);
-  assert.match(translatedChapter, /<p>Hello <em>world!<\\/em><\\/p>/);
-  assert.match(translatedChapter, /<code>const value = 1;<\\/code>/);
-  assert.match(translatedChapter, /\\.chapter \\{ color: red; \\}/);
+  assert.match(translatedChapter, /<title>Titre du livre<\/title>/);
+  assert.match(translatedChapter, /<p>Hello <em>world!<\/em><\/p>/);
+  assert.match(translatedChapter, /<code>const value = 1;<\/code>/);
+  assert.match(translatedChapter, /\.chapter \{ color: red; \}/);
   assert.equal(await output.file("OEBPS/styles/book.css").async("string"), css);
   assert.deepEqual(await output.file("OEBPS/images/cover.jpg").async("uint8array"), cover);
   assert.match(await output.file("OEBPS/nav.xhtml").async("string"), /Sommaire/);
   const translatedOpf = await output.file("OEBPS/content.opf").async("string");
-  assert.match(translatedOpf, /<dc:title>Titre du livre<\\/dc:title>/);
-  assert.match(translatedOpf, /<dc:creator>Author Name<\\/dc:creator>/);
-  assert.match(translatedOpf, /<dc:language>en<\\/dc:language>/);
+  assert.match(translatedOpf, /<dc:title>Titre du livre<\/dc:title>/);
+  assert.match(translatedOpf, /<dc:creator>Author Name<\/dc:creator>/);
+  assert.match(translatedOpf, /<dc:language>en<\/dc:language>/);
   assert.match(translatedOpf, /2026-12-11T00:00:00Z/);
 });
 
