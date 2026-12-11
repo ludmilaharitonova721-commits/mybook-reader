@@ -4,7 +4,7 @@ const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 120 * 1024 * 1024;
 const WORD_PARAGRAPH = /<w:p\\b[^>]*>[\\s\\S]*?<\\/w:p>/gi;
 const DRAWING_PARAGRAPH = /<a:p\\b[^>]*>[\\s\\S]*?<\\/a:p>/gi;
-const SKIP_MARKUP_TAGS = new Set(["script", "style", "code", "pre", "noscript", "binary", "bindata"]);
+const SKIP_MARKUP_TAGS = new Set(["script", "style", "code", "pre", "noscript", "binary", "bindata", "meta", "creator", "contributor", "publisher", "language", "identifier", "date", "rights", "type", "format", "relation", "coverage", "source"]);
 
 function toBytes(input) {
   if (input instanceof Uint8Array) return input.slice();
@@ -145,7 +145,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
 
 async function rewriteEpubMarkup(markup, translate, signal) {
   const tokenPattern = /<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
-  const blockTags = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "title", "figcaption", "td", "th", "caption", "dt", "dd", "summary"]);
+  const blockTags = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "title", "figcaption", "td", "th", "caption", "dt", "dd", "summary", "description", "subject"]);
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
   const groups = new Map();
@@ -310,7 +310,7 @@ export async function translateEpubArchive(input, translate, options = {}) {
   let translated = 0;
   for (const name of names) {
     const entry = sourceZip.file(name);
-    if (!entry || entry.dir || !/\\.(xhtml|html|htm|ncx|svg)$/i.test(name)) continue;
+    if (!entry || entry.dir || !/\\.(xhtml|html|htm|ncx|svg|opf)$/i.test(name)) continue;
     const source = await entry.async("string");
     const result = await rewriteEpubMarkup(source, translate, signal);
     if (result.markup !== source) rewritten.set(name, result.markup);
