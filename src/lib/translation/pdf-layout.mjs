@@ -22,7 +22,7 @@ export function flattenTesseractWords(data) {
       });
     });
   }
-  if (Array.isArray(data.words)) {
+  if (output.length === 0 && Array.isArray(data.words)) {
     data.words.forEach((word, index) => {
       output.push({
         ...word,
