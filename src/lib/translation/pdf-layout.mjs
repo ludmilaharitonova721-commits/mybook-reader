@@ -135,6 +135,7 @@ export async function extractNativePdfPageLayout(page, pageNumber) {
       fontSize,
     };
   });
+  items.sort((a, b) => b.baseline - a.baseline || a.x0 - b.x0);
   const lines = [];
   for (const item of items) {
     let line = lines.find((candidate) =>
