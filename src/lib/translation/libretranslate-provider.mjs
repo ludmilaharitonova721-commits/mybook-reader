@@ -1,4 +1,4 @@
-export const LIBRETRANSLATE_BASE_URL = "https://libretranslate-engine-lina.onrender.com";
+export const LIBRETRANSLATE_BASE_URL = "https://my-book-reader-api.ludmilaharitonova721.workers.dev/api/translation";
 const MAX_BATCH_ITEMS = 8;
 const MAX_TEXT_CHARS = 5000;
 
