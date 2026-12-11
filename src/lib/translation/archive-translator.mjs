@@ -2,8 +2,8 @@ import JSZip from "jszip";
 
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 120 * 1024 * 1024;
-const WORD_PARAGRAPH = /<w:p\\b[^>]*>[\\s\\S]*?<\\/w:p>/gi;
-const DRAWING_PARAGRAPH = /<a:p\\b[^>]*>[\\s\\S]*?<\\/a:p>/gi;
+const WORD_PARAGRAPH = /<w:p\b[^>]*>[\s\S]*?<\/w:p>/gi;
+const DRAWING_PARAGRAPH = /<a:p\b[^>]*>[\s\S]*?<\/a:p>/gi;
 const SKIP_MARKUP_TAGS = new Set(["script", "style", "code", "pre", "noscript", "binary", "bindata", "meta", "creator", "contributor", "publisher", "language", "identifier", "date", "rights", "type", "format", "relation", "coverage", "source"]);
 
 function toBytes(input) {
@@ -14,7 +14,7 @@ function toBytes(input) {
 }
 
 function hasLetters(value) {
-  return /\\p{L}/u.test(value);
+  return /\p{L}/u.test(value);
 }
 
 function decodeXml(value) {
@@ -34,8 +34,8 @@ function encodeXml(value) {
 
 function align(source, translated) {
   if (typeof translated !== "string" || !translated.trim()) throw new Error("Переводчик вернул пустой фрагмент.");
-  const lead = source.match(/^\\s*/)?.[0] ?? "";
-  const trail = source.match(/\\s*$/)?.[0] ?? "";
+  const lead = source.match(/^\s*/)?.[0] ?? "";
+  const trail = source.match(/\s*$/)?.[0] ?? "";
   return `${lead}${translated.trim()}${trail}`;
 }
 
@@ -60,11 +60,11 @@ function distributeRuns(runs, translated) {
     if (cut > cursor && cut < chars.length) {
       let boundary = -1;
       for (let probe = cut; probe >= Math.max(cursor, cut - 12); probe -= 1) {
-        if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
+        if (/\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
       }
       if (boundary < 0) {
         for (let probe = cut; probe <= Math.min(chars.length - 1, cut + 12); probe += 1) {
-          if (/\\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
+          if (/\s/u.test(chars[probe] ?? "")) { boundary = probe + 1; break; }
         }
       }
       if (boundary >= 0) cut = boundary;
@@ -128,7 +128,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
         if (!hasLetters(decoded)) return whole;
         const next = parts[runIndex] ?? "";
         runIndex += 1;
-        const preserve = /^\\s|\\s$/u.test(next) && !/xml:space\\s*=/.test(attributes)
+        const preserve = /^\s|\s$/u.test(next) && !/xml:space\s*=/.test(attributes)
           ? ` ${attributes} xml:space="preserve"`
           : attributes;
         return `<${textTag}${preserve ? ` ${preserve.trim()}` : ""}>${encodeXml(next)}</${textTag}>`;
@@ -144,7 +144,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
 }
 
 async function rewriteEpubMarkup(markup, translate, signal) {
-  const tokenPattern = /<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
+  const tokenPattern = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<[^>]+>|[^<]+/g;
   const blockTags = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "title", "figcaption", "td", "th", "caption", "dt", "dd", "summary", "description", "subject"]);
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
@@ -155,7 +155,7 @@ async function rewriteEpubMarkup(markup, translate, signal) {
     const value = token[0];
     if (value.startsWith("<!--") || value.startsWith("<![CDATA[")) continue;
     if (value.startsWith("</")) {
-      const name = value.match(/^<\\/\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      const name = value.match(/^<\/\s*([\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
       if (name) {
         const index = stack.map((item) => item.name).lastIndexOf(name);
         if (index >= 0) stack.splice(index);
@@ -163,8 +163,8 @@ async function rewriteEpubMarkup(markup, translate, signal) {
       continue;
     }
     if (value.startsWith("<")) {
-      const name = value.match(/^<\\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
-      if (name && !/\\/>$/.test(value)) stack.push({ name, id: elementId++ });
+      const name = value.match(/^<\s*([\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      if (name && !/\/>$/.test(value)) stack.push({ name, id: elementId++ });
       continue;
     }
     if (stack.some((item) => SKIP_MARKUP_TAGS.has(item.name))) continue;
@@ -251,8 +251,8 @@ async function verifyArchiveRoundTrip(bytes, expectedNames) {
 }
 
 function translatedFilename(filename) {
-  const clean = String(filename || "book").replace(/\\.[^.]+$/, "");
-  return `${clean}.translated${String(filename).match(/\\.[^.]+$/)?.[0] ?? ""}`;
+  const clean = String(filename || "book").replace(/\.[^.]+$/, "");
+  return `${clean}.translated${String(filename).match(/\.[^.]+$/)?.[0] ?? ""}`;
 }
 
 /**
@@ -273,8 +273,8 @@ export async function translateDocxArchive(input, translate, options = {}) {
   for (const name of names) {
     const entry = zip.file(name);
     if (!entry || entry.dir || !name.toLowerCase().endsWith(".xml")) continue;
-    const isWordPart = /^word\\/(document|footnotes|endnotes|comments|header\\d+|footer\\d+)\\.xml$/i.test(name);
-    const isDrawingPart = /^word\\/(diagrams|charts)\\/.+\\.xml$/i.test(name);
+    const isWordPart = /^word\/(document|footnotes|endnotes|comments|header\d+|footer\d+)\.xml$/i.test(name);
+    const isDrawingPart = /^word\/(diagrams|charts)\/.+\.xml$/i.test(name);
     if (!isWordPart && !isDrawingPart) continue;
     const source = await entry.async("string");
     const result = await rewriteParagraphXml(source, isDrawingPart ? DRAWING_PARAGRAPH : WORD_PARAGRAPH, isDrawingPart ? "a:t" : "w:t", translate, signal);
@@ -310,7 +310,7 @@ export async function translateEpubArchive(input, translate, options = {}) {
   let translated = 0;
   for (const name of names) {
     const entry = sourceZip.file(name);
-    if (!entry || entry.dir || !/\\.(xhtml|html|htm|ncx|svg|opf)$/i.test(name)) continue;
+    if (!entry || entry.dir || !/\.(xhtml|html|htm|ncx|svg|opf)$/i.test(name)) continue;
     const source = await entry.async("string");
     const result = await rewriteEpubMarkup(source, translate, signal);
     if (result.markup !== source) rewritten.set(name, result.markup);
