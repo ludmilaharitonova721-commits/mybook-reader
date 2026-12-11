@@ -115,13 +115,13 @@ test("reader login does not reveal whether an email is registered or pending", (
 test("document translation proxy validates batches and limits upstream usage", () => {
   const languages = routeBlock('if (request.method === "GET" && path === "/api/translation/languages")');
   const translate = routeBlock('if (request.method === "POST" && path === "/api/translation/translate")');
-  assert.match(languages, /TRANSLATION_API_BASE_URL \\+ "\/languages"/);
+  assert.ok(languages.includes('TRANSLATION_API_BASE_URL + "/languages"'));
   assert.match(translate, /texts.length > 8/);
   assert.match(translate, /value.length > 5000/);
   assert.match(translate, /totalChars > 20000/);
   assert.match(translate, /translationRateLimited\(env\.DB, ip\)/);
   assert.match(translate, /recordTranslationAttempt\(env\.DB, ip\)/);
-  assert.match(translate, /TRANSLATION_API_BASE_URL \\+ "\/translate"/);
+  assert.ok(translate.includes('TRANSLATION_API_BASE_URL + "/translate"'));
   assert.match(translate, /translatedText.length !== texts.length/);
   assert.doesNotMatch(translate, /console\.log|console\.error/);
 });
