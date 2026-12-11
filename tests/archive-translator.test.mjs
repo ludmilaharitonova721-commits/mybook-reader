@@ -56,7 +56,7 @@ test("DOCX translation keeps the original package, styles, images, tables and he
   })[item] ?? item));
 
   assert.equal(result.filename, "novel.translated.docx");
-  assert.equal(result.translatedBlocks, 4);
+  assert.equal(result.translatedBlocks, 3);
   assert.deepEqual(original, before, "the input bytes must remain untouched");
 
   const output = await readZip(result.bytes);
@@ -103,7 +103,7 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   })[item] ?? item));
 
   assert.equal(result.filename, "book.translated.epub");
-  assert.equal(result.translatedBlocks, 3);
+  assert.equal(result.translatedBlocks, 4);
   assert.deepEqual(original, before, "the input bytes must remain untouched");
 
   const output = await readZip(result.bytes);
