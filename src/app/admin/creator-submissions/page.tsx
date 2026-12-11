@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const API = "https://my-book-reader-api.ludmilaharitonova721.workers.dev";
+const APP_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const TOKEN_KEY = "my-book-reader-admin-token";
 
 type Submission = {
@@ -103,7 +104,7 @@ export default function CreatorSubmissionsAdminPage() {
   return (
     <main className="min-h-screen bg-[#090b16] px-4 py-8 text-white sm:px-6">
       <div className="mx-auto max-w-5xl">
-        <a href="/mybook-reader/" className="text-sm text-violet-200/70 hover:text-white">← MyBook Universe</a>
+        <a href={`${APP_BASE_PATH}/`} className="text-sm text-violet-200/70 hover:text-white">← MyBook Universe</a>
         <header className="mt-6 rounded-3xl border border-violet-300/20 bg-gradient-to-br from-[#17152b] via-[#151a31] to-[#10243a] p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-200/70">Панель владельца</p>
           <h1 className="mt-2 font-serif text-3xl font-semibold">Заявки авторов и чтецов</h1>
@@ -112,7 +113,7 @@ export default function CreatorSubmissionsAdminPage() {
 
         {!token && <section className="mt-6 rounded-2xl border border-amber-300/20 bg-amber-400/5 p-5">
           <p className="text-sm text-amber-100">Для просмотра заявок войдите в управление аудиотекой.</p>
-          <a href="/mybook-reader/audiobooks/admin/" className="mt-3 inline-flex rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white">Перейти ко входу</a>
+          <a href={`${APP_BASE_PATH}/audiobooks/admin/`} className="mt-3 inline-flex rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white">Перейти ко входу</a>
         </section>}
 
         {error && <p role="alert" className="mt-5 rounded-xl border border-rose-400/25 bg-rose-500/10 p-4 text-sm text-rose-100">{error}</p>}
