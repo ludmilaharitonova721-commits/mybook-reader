@@ -1,4 +1,6 @@
 import { translateDocxArchive, translateEpubArchive } from "./archive-translator.mjs";
+import { translateDocumentBlocks } from "./pipeline.mjs";
+import { createLibreTranslateBatch, assertLibreTranslateLanguagePair } from "./libretranslate-provider.mjs";
 
 const MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -14,7 +16,7 @@ function createId() {
  * Builds a new library record from the stored original file.
  * The original record and original Blob are never modified or overwritten.
  */
-export async function translateStoredBookArchive(book, originalBlob, targetLanguage, translateBatch) {
+export async function translateStoredBookArchive(book, originalBlob, targetLanguage, translateBatch, options = {}) {
   if (!book || !book.id || !book.title) throw new TypeError("Не переданы данные исходной книги.");
   if (!(originalBlob instanceof Blob)) throw new TypeError("Не найден исходный файл книги в хранилище.");
   if (!/^[a-zA-Z0-9-]{2,16}$/.test(String(targetLanguage || ""))) {
@@ -22,11 +24,23 @@ export async function translateStoredBookArchive(book, originalBlob, targetLangu
   }
   if (typeof translateBatch !== "function") throw new TypeError("Не подключён переводчик.");
 
+  const translateWithPipeline = async (texts, context = {}) => {
+    const blocks = texts.map((text, index) => ({ id: String(index), text }));
+    const output = await translateDocumentBlocks(blocks, translateBatch, {
+      signal: context.signal ?? options.signal,
+      batchSize: 8,
+      charBudget: 4500,
+      retries: 2,
+      onProgress: options.onProgress,
+    });
+    return output.map((block) => block.text);
+  };
+
   let translated;
   if (book.fileFormat === "docx") {
-    translated = await translateDocxArchive(originalBlob, translateBatch);
+    translated = await translateDocxArchive(originalBlob, translateWithPipeline, options);
   } else if (book.fileFormat === "epub") {
-    translated = await translateEpubArchive(originalBlob, translateBatch);
+    translated = await translateEpubArchive(originalBlob, translateWithPipeline, options);
   } else {
     throw new Error("Архивный перевод пока поддерживает DOCX и EPUB. Исходный файл не изменён.");
   }
@@ -52,4 +66,29 @@ export async function translateStoredBookArchive(book, originalBlob, targetLangu
     translationSourceId: book.id,
     translationLanguage: targetLanguage,
   };
+}
+
+/**
+ * Convenience entry point using the configured self-hosted LibreTranslate API.
+ * Language availability is checked before any document text is sent.
+ */
+export async function translateStoredBookWithLibreTranslate(
+  book,
+  originalBlob,
+  sourceLanguage,
+  targetLanguage,
+  options = {},
+) {
+  const providerOptions = {
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    signal: options.signal,
+  };
+  await assertLibreTranslateLanguagePair(sourceLanguage, targetLanguage, providerOptions);
+  const translateBatch = createLibreTranslateBatch({
+    ...providerOptions,
+    source: sourceLanguage,
+    target: targetLanguage,
+  });
+  return translateStoredBookArchive(book, originalBlob, targetLanguage, translateBatch, options);
 }
