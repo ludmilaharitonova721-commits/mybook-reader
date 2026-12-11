@@ -86,9 +86,19 @@ function findTextRuns(paragraph, tagName) {
   }));
 }
 
-async function translateArray(items, translate) {
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    const error = new Error("Перевод остановлен.");
+    error.name = "AbortError";
+    throw error;
+  }
+}
+
+async function translateArray(items, translate, signal) {
   if (!items.length) return [];
-  const result = await translate(items);
+  throwIfAborted(signal);
+  const result = await translate(items, { signal });
+  throwIfAborted(signal);
   if (!Array.isArray(result) || result.length !== items.length ||
       result.some((item) => typeof item !== "string" || !item.trim())) {
     throw new Error("Переводчик вернул неполный ответ. Исходный файл не изменён.");
@@ -96,7 +106,7 @@ async function translateArray(items, translate) {
   return result;
 }
 
-async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate) {
+async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, signal) {
   const paragraphs = [...xml.matchAll(paragraphRegex)];
   const slots = paragraphs.map((match) => {
     const runs = findTextRuns(match[0], textTag);
@@ -105,7 +115,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate) {
   }).filter((slot) => slot.activeRuns.length && hasLetters(slot.joined));
   if (!slots.length) return { xml, translated: 0 };
 
-  const outputs = await translateArray(slots.map((slot) => slot.joined), translate);
+  const outputs = await translateArray(slots.map((slot) => slot.joined), translate, signal);
   const edits = [];
   slots.forEach((slot, index) => {
     const full = align(slot.joined, outputs[index]);
@@ -133,7 +143,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate) {
   return { xml: output, translated: slots.length };
 }
 
-async function rewriteEpubMarkup(markup, translate) {
+async function rewriteEpubMarkup(markup, translate, signal) {
   const tokenPattern = /<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
@@ -159,7 +169,7 @@ async function rewriteEpubMarkup(markup, translate) {
     if (hasLetters(decoded)) candidates.push({ start: token.index, end: token.index + value.length, raw: value, text: decoded });
   }
   if (!candidates.length) return { markup, translated: 0 };
-  const outputs = await translateArray(candidates.map((item) => item.text), translate);
+  const outputs = await translateArray(candidates.map((item) => item.text), translate, signal);
   let output = markup;
   for (let index = candidates.length - 1; index >= 0; index -= 1) {
     const item = candidates[index];
@@ -209,7 +219,9 @@ function translatedFilename(filename) {
  * Translates text in the original DOCX package. All non-text package parts,
  * relationships, styles, images and run properties remain in the archive.
  */
-export async function translateDocxArchive(input, translate) {
+export async function translateDocxArchive(input, translate, options = {}) {
+  const signal = options.signal;
+  throwIfAborted(signal);
   const bytes = await toBytes(input);
   if (bytes.byteLength < 22 || bytes.byteLength > MAX_SOURCE_BYTES) throw new Error("DOCX должен быть не пустым и не превышать 20 МБ.");
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
@@ -225,13 +237,15 @@ export async function translateDocxArchive(input, translate) {
     const isDrawingPart = /^word\\/(diagrams|charts)\\/.+\\.xml$/i.test(name);
     if (!isWordPart && !isDrawingPart) continue;
     const source = await entry.async("string");
-    const result = await rewriteParagraphXml(source, isDrawingPart ? DRAWING_PARAGRAPH : WORD_PARAGRAPH, isDrawingPart ? "a:t" : "w:t", translate);
+    const result = await rewriteParagraphXml(source, isDrawingPart ? DRAWING_PARAGRAPH : WORD_PARAGRAPH, isDrawingPart ? "a:t" : "w:t", translate, signal);
     if (result.xml !== source) zip.file(name, result.xml);
     translated += result.translated;
   }
   if (!translated) throw new Error("В DOCX не найден текст для перевода.");
+  throwIfAborted(signal);
   const output = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
   await verifyArchiveRoundTrip(output, names.slice().sort());
+  throwIfAborted(signal);
   return { bytes: output, filename: translatedFilename(input?.name ?? "book.docx"), translatedBlocks: translated };
 }
 
@@ -239,7 +253,9 @@ export async function translateDocxArchive(input, translate) {
  * Translates EPUB XHTML/HTML/NCX/SVG text while retaining every other package
  * entry, including the cover, images, CSS, fonts, OPF metadata and navigation.
  */
-export async function translateEpubArchive(input, translate) {
+export async function translateEpubArchive(input, translate, options = {}) {
+  const signal = options.signal;
+  throwIfAborted(signal);
   const bytes = await toBytes(input);
   if (bytes.byteLength < 22 || bytes.byteLength > MAX_SOURCE_BYTES) throw new Error("EPUB должен быть не пустым и не превышать 20 МБ.");
   const sourceZip = await JSZip.loadAsync(bytes, { checkCRC32: true });
@@ -256,7 +272,7 @@ export async function translateEpubArchive(input, translate) {
     const entry = sourceZip.file(name);
     if (!entry || entry.dir || !/\\.(xhtml|html|htm|ncx|svg)$/i.test(name)) continue;
     const source = await entry.async("string");
-    const result = await rewriteEpubMarkup(source, translate);
+    const result = await rewriteEpubMarkup(source, translate, signal);
     if (result.markup !== source) rewritten.set(name, result.markup);
     translated += result.translated;
   }
@@ -277,8 +293,10 @@ export async function translateEpubArchive(input, translate) {
       : await entry.async("uint8array");
     outputZip.file(name, content, archiveEntryOptions(entry));
   }
+  throwIfAborted(signal);
   const output = await outputZip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
   const verified = await verifyArchiveRoundTrip(output, names.slice().sort());
+  throwIfAborted(signal);
   const verifiedMime = verified.file("mimetype");
   if (!verifiedMime || (await verifiedMime.async("string")).trim() !== "application/epub+zip") {
     throw new Error("Проверка EPUB не прошла: потерян обязательный mimetype.");
