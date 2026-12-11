@@ -9,8 +9,8 @@ test("translates PDF text in stable order and returns page-positioned fit result
     height: 800,
     source: "text",
     blocks: [
-      { id: "p1-a", text: "Hello", x: 0.1, y: 0.1, width: 0.3, height: 0.03, fontSize: 12, source: "text" },
-      { id: "p1-b", text: "World", x: 0.1, y: 0.2, width: 0.3, height: 0.03, fontSize: 12, source: "text" },
+      { id: "p1-a", text: "Hello", x: 0.1, y: 0.1, width: 0.3, height: 0.03, fontSize: 12, source: "text", background: { status: "approved", reason: "human-approved" } },
+      { id: "p1-b", text: "World", x: 0.1, y: 0.2, width: 0.3, height: 0.03, fontSize: 12, source: "text", background: { status: "approved", reason: "human-approved" } },
     ],
   }];
   const calls = [];
