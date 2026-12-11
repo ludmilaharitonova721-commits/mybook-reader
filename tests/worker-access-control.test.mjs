@@ -110,3 +110,27 @@ test("reader login does not reveal whether an email is registered or pending", (
   assert.match(login, /INVALID_CREDENTIALS/);
   assert.doesNotMatch(login, /EMAIL_NOT_VERIFIED/);
 });
+
+
+test("document translation proxy validates batches and limits upstream usage", () => {
+  const languages = routeBlock('if (request.method === "GET" && path === "/api/translation/languages")');
+  const translate = routeBlock('if (request.method === "POST" && path === "/api/translation/translate")');
+  assert.match(languages, /TRANSLATION_API_BASE_URL \\+ "\/languages"/);
+  assert.match(translate, /texts.length > 8/);
+  assert.match(translate, /value.length > 5000/);
+  assert.match(translate, /totalChars > 20000/);
+  assert.match(translate, /translationRateLimited\(env\.DB, ip\)/);
+  assert.match(translate, /recordTranslationAttempt\(env\.DB, ip\)/);
+  assert.match(translate, /TRANSLATION_API_BASE_URL \\+ "\/translate"/);
+  assert.match(translate, /translatedText.length !== texts.length/);
+  assert.doesNotMatch(translate, /console\.log|console\.error/);
+});
+
+test("translation rate limit migration is included in the manual Worker deployment workflow", async () => {
+  const migration = await readFile(new URL("../cloudflare/migrations/0006_translation_rate_limits.sql", import.meta.url), "utf8");
+  const deploy = await readFile(new URL("../.github/workflows/deploy-publications-worker.yml", import.meta.url), "utf8");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS translation_rate_limits/);
+  assert.match(migration, /idx_translation_rate_limits_ip_time/);
+  assert.match(deploy, /0006_translation_rate_limits\.sql/);
+  assert.match(deploy, /ref: main/);
+});
