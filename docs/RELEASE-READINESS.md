@@ -18,6 +18,11 @@ This checklist governs completion of the user-facing MyBook platform. All work s
 - Personal imported library, notes, bookmarks, collections and some reading progress are currently browser-local; cross-device cloud sync is not complete.
 - Translation status document explicitly says PDF translated export is not implemented and JPG/JPEG/PNG text replacement is not implemented. DOCX/XLSX/EPUB/FB2/RTF need real-world round-trip validation.
 
+## Deployment routing
+- Render preview builds use an empty base path; GitHub Pages builds use `/mybook-reader`.
+- Internal author, publication, audio, account, and moderation links use the build-specific base path rather than hard-coded host paths.
+- Preview-origin Worker access is read-only for production records; only public GETs and translation proxy requests are allowed.
+
 ## Release gates
 - [ ] Audit all navigation links and page routes on mobile and desktop.
 - [ ] Verify visual consistency, typography, spacing, empty/loading/error states and PWA install behavior.
