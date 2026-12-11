@@ -28,10 +28,11 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx" | "fb2" | "rtf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx";
   dateAdded: Date;
   content?: string;
   ocrText?: string;
+  ocrLayout?: StoredBook["ocrLayout"];
   docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
