@@ -48,7 +48,7 @@ interface PdfReaderProps {
   initialOcrLanguage?: string;
   onOcrText?: (text: string) => void;
   onOcrLayout?: (pages: OcrPageLayout[]) => void;
-  onOcrCheckpoint?: (text: string, pages: OcrPageLayout[], language: string) => void;
+  onOcrCheckpoint?: (text: string, pages: OcrPageLayout[], language: string) => Promise<void> | void;
 }
 
 interface PdfPage {
@@ -368,7 +368,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
           setOcrText(checkpointText);
           setOcrLayout(checkpointLayouts);
           setOcrVisible(true);
-          onOcrCheckpoint?.(checkpointText, checkpointLayouts, ocrLanguage);
+          await onOcrCheckpoint?.(checkpointText, checkpointLayouts, ocrLanguage);
           completedPages.add(pageNumber);
           setOcrProgress(Math.round((pageNumber / pdfDocument.numPages) * 100));
         } finally {
