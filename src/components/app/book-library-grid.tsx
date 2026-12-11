@@ -182,7 +182,7 @@ export const BookGrid: React.FC<BookGridProps> = ({
                         </button>
                       )}
                     </div>
-                    {onBookTranslate && (book.fileFormat === "docx" || book.fileFormat === "epub" || book.fileFormat === "xlsx") && (
+                    {onBookTranslate && (book.fileFormat === "docx" || book.fileFormat === "epub" || book.fileFormat === "xlsx" || book.fileFormat === "fb2" || book.fileFormat === "rtf") && (
                       <button
                         type="button"
                         onClick={e => { e.stopPropagation(); onBookTranslate(book); }}
