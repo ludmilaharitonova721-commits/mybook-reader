@@ -97,13 +97,12 @@ test("EPUB translation keeps package resources and places stored mimetype first"
 
   const result = await translateEpubArchive(fileFrom(original, "book.epub"), async (items) => items.map((item) => ({
     "Book title": "Titre du livre",
-    "Привет ": "Hello ",
-    "мир!": "world!",
+    "Привет мир!": "Hello world!",
     Contents: "Sommaire",
   })[item] ?? item));
 
   assert.equal(result.filename, "book.translated.epub");
-  assert.equal(result.translatedBlocks, 4);
+  assert.equal(result.translatedBlocks, 3);
   assert.deepEqual(original, before, "the input bytes must remain untouched");
 
   const output = await readZip(result.bytes);
