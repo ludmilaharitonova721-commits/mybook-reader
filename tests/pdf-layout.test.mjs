@@ -104,3 +104,29 @@ test("Tesseract nested blocks preserve paragraph and line grouping", () => {
   assert.equal(page.blocks[0].confidence, 90);
   assert.equal(page.blocks[1].y, 0.15);
 });
+
+test("flat OCR words without hierarchy are grouped by their vertical position", () => {
+  const words = flattenTesseractWords({
+    words: [
+      { text: "Top", confidence: 90, bbox: { x0: 0, y0: 10, x1: 20, y1: 20 } },
+      { text: "line", confidence: 90, bbox: { x0: 25, y0: 10, x1: 45, y1: 20 } },
+      { text: "Bottom", confidence: 90, bbox: { x0: 0, y0: 50, x1: 35, y1: 60 } },
+    ],
+  });
+  const page = buildOcrPageLayout(words, { pageNumber: 1, width: 100, height: 100 });
+  assert.deepEqual(page.blocks.map((block) => block.text), ["Top line", "Bottom"]);
+});
+
+test("native text extraction does not merge distant columns into one line", async () => {
+  const page = await extractNativePdfPageLayout({
+    getViewport: () => ({ width: 400, height: 300 }),
+    getTextContent: async () => ({
+      items: [
+        { str: "Left", transform: [10, 0, 0, 10, 10, 260], width: 20, height: 10 },
+        { str: "Right", transform: [10, 0, 0, 10, 300, 260], width: 30, height: 10 },
+      ],
+    }),
+  }, 1);
+  assert.equal(page.blocks.length, 2);
+  assert.deepEqual(page.blocks.map((block) => block.text), ["Left", "Right"]);
+});
