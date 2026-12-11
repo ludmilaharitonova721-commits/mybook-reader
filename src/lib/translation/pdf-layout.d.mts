@@ -33,7 +33,7 @@ export function buildOcrPageLayout(
 ): PdfPageLayout;
 export function extractNativePdfPageLayout(
   page: {
-    getViewport(options: { scale: number }): { width: number; height: number };
+    getViewport(options: { scale: number }): { width: number; height: number; convertToViewportPoint?: (x: number, y: number) => [number, number] };
     getTextContent(): Promise<{ items: Array<{ str?: string; transform?: number[]; width?: number; height?: number }> }>;
   },
   pageNumber: number,
