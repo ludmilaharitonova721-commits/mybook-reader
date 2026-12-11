@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildOcrPageLayout, extractNativePdfPageLayout } from "@/lib/translation/pdf-layout.mjs";
+import { buildOcrPageLayout, extractNativePdfPageLayout, flattenTesseractWords } from "@/lib/translation/pdf-layout.mjs";
 
 interface PdfReaderProps {
   file: Blob;
@@ -32,7 +32,7 @@ interface PdfDocument {
 }
 
 interface TesseractWorker {
-  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number }; block_num?: number; par_num?: number; line_num?: number; word_num?: number }> } }>;
+  recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number }; block_num?: number; par_num?: number; line_num?: number; word_num?: number }>; blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }> } }>;
   terminate: () => Promise<unknown>;
 }
 
@@ -69,7 +69,7 @@ interface PdfLoadingTask {
   destroy: () => Promise<void>;
 }
 
-export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout = [], onOcrLayout }: PdfReaderProps) {
+export default function PdfReader({ file, title, author, currentPage, onPageChange, onPageCount, onBack, initialOcrText = "", onOcrText, initialOcrLayout, onOcrLayout }: PdfReaderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<PdfDocument | null>(null);
@@ -80,12 +80,12 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
   const [ocrText, setOcrText] = useState(initialOcrText);
-  const [ocrLayout, setOcrLayout] = useState(initialOcrLayout);
+  const [ocrLayout, setOcrLayout] = useState(initialOcrLayout ?? []);
   const [ocrVisible, setOcrVisible] = useState(false);
   const [ocrError, setOcrError] = useState("");
   useEffect(() => { onPageCountRef.current = onPageCount; }, [onPageCount]);
   useEffect(() => { setOcrText(initialOcrText); }, [initialOcrText]);
-  useEffect(() => { setOcrLayout(initialOcrLayout); }, [initialOcrLayout]);
+  useEffect(() => { setOcrLayout(initialOcrLayout ?? []); }, [initialOcrLayout]);
   useEffect(() => () => {
     ocrCancelledRef.current = true;
     void ocrWorkerRef.current?.terminate().catch(() => undefined);
@@ -261,7 +261,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         }
         const result = await worker.recognize(canvas);
         const ocrText = result.data.text.trim();
-        const ocrLayout = buildOcrPageLayout(result.data.words ?? [], { pageNumber, width: canvas.width, height: canvas.height });
+        const ocrLayout = buildOcrPageLayout(flattenTesseractWords(result.data), { pageNumber, width: canvas.width, height: canvas.height });
         const preferOcr = ocrLayout.blocks.length > 0 && (nativeText.length < 40 || ocrText.length > nativeText.length * 1.25);
         const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
         const text = preferOcr ? ocrText : nativeText;
