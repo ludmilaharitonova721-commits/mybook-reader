@@ -245,6 +245,7 @@ export default function HomePage() {
   const [translationTarget, setTranslationTarget] = useState("en");
   const [translationLanguages, setTranslationLanguages] = useState<Array<{ code: string; name: string; targets: string[] }>>([]);
   const [translationBusy, setTranslationBusy] = useState(false);
+  const [translationError, setTranslationError] = useState("");
   const [translationProgress, setTranslationProgress] = useState({ done: 0, total: 0 });
   const backupInputRef = useRef<HTMLInputElement>(null);
   const deviceBookInputRef = useRef<HTMLInputElement>(null);
@@ -562,6 +563,7 @@ export default function HomePage() {
     const book = books.find((item) => item.id === selected.id);
     if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub")) return;
     setTranslationBook(book);
+    setTranslationError("");
     setTranslationProgress({ done: 0, total: 0 });
     void getLibreTranslateLanguages().then((languages) => {
       const available = languages.filter((item) => item && typeof item.code === "string" && typeof item.name === "string" && Array.isArray(item.targets));
@@ -570,13 +572,14 @@ export default function HomePage() {
         setTranslationTarget(available.find((item) => item.code !== "ru")?.code ?? available[0].code);
       }
     }).catch((error: unknown) => {
-      setStorageMessage(error instanceof Error ? error.message : "Не удалось загрузить список языков перевода.");
+      setTranslationError(error instanceof Error ? error.message : "Не удалось загрузить список языков перевода.");
     });
   };
 
   const handleTranslationConfirm = async () => {
     if (!translationBook || translationBusy) return;
     setTranslationBusy(true);
+    setTranslationError("");
     setTranslationProgress({ done: 0, total: 0 });
     try {
       const record: StoredBook = {
@@ -619,7 +622,7 @@ export default function HomePage() {
       setTranslationBook(null);
       setStorageMessage("Перевод сохранён отдельной книгой. Оригинал оставлен без изменений.");
     } catch (error) {
-      setStorageMessage(error instanceof Error ? error.message : "Не удалось перевести книгу. Исходник не изменён.");
+      setTranslationError(error instanceof Error ? error.message : "Не удалось перевести книгу. Исходник не изменён.");
     } finally {
       setTranslationBusy(false);
     }
@@ -1026,6 +1029,7 @@ export default function HomePage() {
           <section role="dialog" aria-modal="true" aria-labelledby="translation-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
             <h2 id="translation-dialog-title" className="text-lg font-semibold text-foreground">Перевод книги</h2>
             <p className="mt-2 text-sm text-muted-foreground">Создадим отдельную копию «{translationBook.title}». Исходный файл останется нетронутым.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Исходный язык определяется автоматически. Переведённая копия появится в библиотеке отдельно.</p>
             <label className="mt-5 block text-sm font-medium text-foreground" htmlFor="translation-target">Язык перевода</label>
             <select
               id="translation-target"
@@ -1048,6 +1052,7 @@ export default function HomePage() {
             {translationProgress.total > 0 && (
               <p className="mt-3 text-xs text-muted-foreground" role="status">Переведено фрагментов: {translationProgress.done} из {translationProgress.total}</p>
             )}
+            {translationError && <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{translationError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" disabled={translationBusy} onClick={() => setTranslationBook(null)} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-50">Отмена</button>
               <button type="button" disabled={translationBusy || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
