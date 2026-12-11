@@ -258,6 +258,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         }
         const result = await worker.recognize(canvas);
         const text = result.data.text.trim();
+        const layout = buildOcrPageLayout(result.data.words ?? [], { pageNumber, width: canvas.width, height: canvas.height });
+        if (layout.blocks.length) pageLayouts.push(layout);
         if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
         canvas.width = 0;
         canvas.height = 0;
@@ -268,6 +270,10 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         setOcrText(recognized);
         setOcrVisible(true);
         onOcrText?.(recognized);
+      }
+      if (pageLayouts.length) {
+        setOcrLayout(pageLayouts);
+        onOcrLayout?.(pageLayouts);
       }
       if (ocrCancelledRef.current) {
         setOcrStatus(`Остановлено. Распознано страниц: ${pageTexts.length}.`);
@@ -323,7 +329,8 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
               </div>
             </div>
             {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-violet-300 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
-            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты распознанных строк: {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} блоков на {ocrLayout.length} страницах. Это основа для последующего размещения перевода на исходных страницах.</p>}\n            {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
+            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты распознанных строк: {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} блоков на {ocrLayout.length} страницах. Это основа для последующего размещения перевода на исходных страницах.</p>}
+            {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
             <p className="text-[10px] text-white/45">Распознавание выполняется в браузере. Для загрузки OCR-модуля и языковых данных требуется интернет; сам PDF не отправляется на сервер распознавания.</p>
           </div>
         </section>
