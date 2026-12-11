@@ -56,7 +56,7 @@ test("DOCX translation keeps the original package, styles, images, tables and he
   })[item] ?? item));
 
   assert.equal(result.filename, "novel.translated.docx");
-  assert.equal(result.translatedBlocks, 3);
+  assert.equal(result.translatedBlocks, 4);
   assert.deepEqual(original, before, "the input bytes must remain untouched");
 
   const output = await readZip(result.bytes);
@@ -88,6 +88,7 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   const cover = new Uint8Array([9, 8, 7, 6, 5]);
   source.file("mimetype", "application/epub+zip", { compression: "STORE" });
   source.file("META-INF/container.xml", '<container><rootfile full-path="OEBPS/content.opf"/></container>');
+  source.file("OEBPS/content.opf", '<package xmlns:dc="urn:dc"><metadata><dc:title>Book title</dc:title><dc:creator>Author Name</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-11T00:00:00Z</meta></metadata></package>');
   source.file("OEBPS/chapter.xhtml", chapter);
   source.file("OEBPS/styles/book.css", css);
   source.file("OEBPS/images/cover.jpg", cover);
@@ -119,6 +120,11 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   assert.equal(await output.file("OEBPS/styles/book.css").async("string"), css);
   assert.deepEqual(await output.file("OEBPS/images/cover.jpg").async("uint8array"), cover);
   assert.match(await output.file("OEBPS/nav.xhtml").async("string"), /Sommaire/);
+  const translatedOpf = await output.file("OEBPS/content.opf").async("string");
+  assert.match(translatedOpf, /<dc:title>Titre du livre<\\/dc:title>/);
+  assert.match(translatedOpf, /<dc:creator>Author Name<\\/dc:creator>/);
+  assert.match(translatedOpf, /<dc:language>en<\\/dc:language>/);
+  assert.match(translatedOpf, /2026-12-11T00:00:00Z/);
 });
 
 test("archive translation rejects incomplete provider output without changing the original", async () => {
