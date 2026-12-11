@@ -35,7 +35,7 @@ test("flags text that cannot fit instead of enlarging or moving the source box",
   );
   const block = result.pages[0].blocks[0];
   assert.equal(block.status, "needs-review");
-  assert.equal(block.reason, "unbreakable-word-overflows-source-box");
+  assert.equal(block.reason, "translated-text-overflows-source-box");
   assert.equal(block.x, 0.1);
   assert.equal(block.width, 0.08);
   assert.equal(result.summary.readyForPdfWriter, false);
