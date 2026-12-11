@@ -296,8 +296,8 @@ export default function HomePage() {
     const restoreBook = async (book: StoredBook): Promise<BookData> => {
       const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
       if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
-      // PDF binaries live in the dedicated IndexedDB file store, not in book metadata.
-      const fileBlob = book.fileFormat === "pdf" ? await getStoredBookFile(book.id) : undefined;
+      // Original binaries live in the dedicated IndexedDB file store, not in book metadata.
+      const fileBlob = book.fileFormat && book.fileFormat !== "txt" ? await getStoredBookFile(book.id) : undefined;
       return { ...book, fileBlob, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
     };
 
