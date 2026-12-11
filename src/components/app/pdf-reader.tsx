@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ScanText, Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildOcrPageLayout, extractNativePdfPageLayout, flattenTesseractWords } from "@/lib/translation/pdf-layout.mjs";
+import { analyzePdfTextBackground } from "@/lib/translation/pdf-background-safety.mjs";
 
 interface PdfReaderProps {
   file: Blob;
@@ -15,8 +16,8 @@ interface PdfReaderProps {
   onBack: () => void;
   initialOcrText?: string;
   onOcrText?: (text: string) => void;
-  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }>;
-  onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }>) => void;
+  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>;
+  onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>) => void;
 }
 
 interface PdfPage {
@@ -284,7 +285,33 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
         const preferOcr = ocrLayout.blocks.length > 0 && (nativeText.length < 40 || ocrText.length > nativeText.length * 1.25);
         const chosenLayout = preferOcr ? ocrLayout : nativeLayout;
         const text = preferOcr ? ocrText : nativeText;
-        if (chosenLayout.blocks.length) pageLayouts.push(chosenLayout);
+        if (chosenLayout.blocks.length) {
+          let backgroundAssessments: ReturnType<typeof analyzePdfTextBackground>;
+          try {
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+            backgroundAssessments = analyzePdfTextBackground(
+              { width: canvas.width, height: canvas.height, data: pixels.data },
+              chosenLayout.blocks,
+            );
+          } catch {
+            backgroundAssessments = chosenLayout.blocks.map((block) => ({
+              id: block.id,
+              status: "manual-review" as const,
+              reason: "background-pixel-analysis-unavailable",
+            }));
+          }
+          const assessmentById = new Map(backgroundAssessments.map((assessment) => [assessment.id, assessment]));
+          pageLayouts.push({
+            ...chosenLayout,
+            blocks: chosenLayout.blocks.map((block) => ({
+              ...block,
+              background: assessmentById.get(block.id) ?? {
+                status: "manual-review",
+                reason: "background-assessment-missing",
+              },
+            })),
+          });
+        }
         if (text) pageTexts.push(`[Страница ${pageNumber}]\n${text}`);
         canvas.width = 0;
         canvas.height = 0;
