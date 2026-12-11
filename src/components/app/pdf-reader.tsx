@@ -16,7 +16,7 @@ interface PdfReaderProps {
   onBack: () => void;
   initialOcrText?: string;
   onOcrText?: (text: string) => void;
-  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>;
+  initialOcrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>;
   onOcrLayout?: (pages: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number }; }> }>) => void;
 }
 
@@ -391,7 +391,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
               </div>
             </div>
             {ocrBusy && <div className="h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-violet-300 transition-all" style={{ width: `${ocrProgress}%` }} /></div>}
-            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты распознанных строк: {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} блоков на {ocrLayout.length} страницах. Это основа для последующего размещения перевода на исходных страницах.</p>}
+            {ocrLayout.length > 0 && <p className="text-[10px] text-white/45">Сохранены координаты {ocrLayout.reduce((total, page) => total + page.blocks.length, 0)} текстовых блоков на {ocrLayout.length} страницах. Фон: {ocrLayout.reduce((total, page) => total + page.blocks.filter((block) => block.background?.status === "candidate-review-required").length, 0)} предварительных кандидатов; {ocrLayout.reduce((total, page) => total + page.blocks.filter((block) => block.background?.status !== "candidate-review-required").length, 0)} требуют ручной проверки. Ни один блок не разрешено автоматически закрашивать.</p>}
             {ocrVisible && ocrText && <textarea readOnly value={ocrText} aria-label="Распознанный текст PDF" className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs leading-relaxed text-white/90" />}
             <p className="text-[10px] text-white/45">Распознавание выполняется в браузере. Для загрузки OCR-модуля и языковых данных требуется интернет; сам PDF не отправляется на сервер распознавания.</p>
           </div>
