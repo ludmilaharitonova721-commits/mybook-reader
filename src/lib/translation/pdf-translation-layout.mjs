@@ -1,6 +1,6 @@
 const MIN_FONT_SCALE = 0.68;
 const DEFAULT_FONT_SCALE = 1;
-const DEFAULT_LINE_HEIGHT = 1.18;
+const DEFAULT_LINE_HEIGHT = 1.05;
 
 function estimateGlyphWidth(character) {
   if (/\s/.test(character)) return 0.28;
@@ -69,9 +69,6 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
     }
     const plannedBlocks = page.blocks.map((block) => {
       const translatedText = translatedById[block.id];
-      const baseFontSize = Number.isFinite(block.fontSize) && block.fontSize > 0
-        ? block.fontSize
-        : Math.max(1, block.height * page.height * 0.82);
       const geometryValid = [block.x, block.y, block.width, block.height].every(Number.isFinite) &&
         block.x >= 0 && block.y >= 0 && block.width > 0 && block.height > 0 &&
         block.x + block.width <= 1.001 && block.y + block.height <= 1.001;
@@ -83,6 +80,10 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
       }
       const boxWidth = block.width * page.width;
       const boxHeight = block.height * page.height;
+      const measuredSourceFontSize = Number.isFinite(block.fontSize) && block.fontSize > 0
+        ? block.fontSize
+        : Math.max(1, boxHeight * 0.82);
+      const baseFontSize = Math.min(measuredSourceFontSize, boxHeight / lineHeightRatio);
       let selected = null;
       for (let scale = DEFAULT_FONT_SCALE; scale >= minFontScale - 0.0001; scale -= 0.04) {
         const fontSize = baseFontSize * Math.max(minFontScale, scale);
