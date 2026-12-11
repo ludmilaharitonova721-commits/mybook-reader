@@ -33,6 +33,7 @@ interface BookData {
   content?: string;
   ocrText?: string;
   ocrLayout?: StoredBook["ocrLayout"];
+  ocrLanguage?: string;
   docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: EpubChapter[];
@@ -370,6 +371,7 @@ export default function HomePage() {
       content: book.content,
       ocrText: book.ocrText,
       ocrLayout: book.ocrLayout,
+      ocrLanguage: book.ocrLanguage,
       docxBlocks: book.docxBlocks,
       totalPages: book.totalPages,
       chapters: book.chapters,
@@ -790,6 +792,15 @@ export default function HomePage() {
             author={currentBook.author}
             initialOcrText={currentBook.ocrText}
             initialOcrLayout={currentBook.ocrLayout}
+            initialOcrLanguage={currentBook.ocrLanguage}
+            onOcrCheckpoint={(text, layout, language) => {
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id
+                ? { ...book, ocrText: text, ocrLayout: layout, ocrLanguage: language }
+                : book));
+              setCurrentBook((previous) => previous
+                ? { ...previous, ocrText: text, ocrLayout: layout, ocrLanguage: language }
+                : previous);
+            }}
             onOcrLayout={(layout) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrLayout: layout } : previous);
