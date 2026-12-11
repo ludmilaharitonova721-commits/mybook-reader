@@ -64,3 +64,13 @@ test("rejects malformed page geometry", () => {
     /геометрией/,
   );
 });
+
+test("wraps unspaced CJK translations by character instead of treating the sentence as one word", () => {
+  const result = planPdfTranslationLayout(
+    [page([{ id: "cjk", text: "短文", x: 0.1, y: 0.1, width: 0.06, height: 0.12, fontSize: 12 }])],
+    { cjk: "这是一个没有空格的长句子" },
+  );
+  const block = result.pages[0].blocks[0];
+  assert.ok(block.lines.length > 1);
+  assert.equal(block.status, "fit");
+});
