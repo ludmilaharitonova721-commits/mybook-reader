@@ -22,7 +22,9 @@ test("translates PDF text in stable order and returns page-positioned fit result
   assert.deepEqual(result.translatedBlocks.map((block) => block.text), ["Привет", "Мир"]);
   assert.equal(result.sourceBlockCount, 2);
   assert.equal(result.translationComplete, true);
-  assert.equal(result.canExportWithoutReview, true);
+  assert.equal(result.layoutApprovedForWriter, true);
+  assert.equal(result.exportAvailable, false);
+  assert.equal(result.canExportWithoutReview, false);
   assert.equal(result.pages[0].blocks[0].x, 0.1);
 });
 
