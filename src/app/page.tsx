@@ -296,8 +296,8 @@ export default function HomePage() {
     const restoreBook = async (book: StoredBook): Promise<BookData> => {
       const coverUrl = book.coverBlob ? URL.createObjectURL(book.coverBlob) : book.coverUrl;
       if (book.coverBlob && coverUrl) createdObjectUrls.push(coverUrl);
-      // Original binaries live in the dedicated IndexedDB file store, not in book metadata.
-      const fileBlob = book.fileFormat && book.fileFormat !== "txt" ? await getStoredBookFile(book.id) : undefined;
+      // PDF binaries are loaded for the reader; other source files are loaded lazily when needed.
+      const fileBlob = book.fileFormat === "pdf" ? await getStoredBookFile(book.id) : undefined;
       return { ...book, fileBlob, currentPage: book.currentPage, dateAdded: new Date(book.dateAdded), coverUrl };
     };
 
@@ -559,11 +559,23 @@ export default function HomePage() {
       setStorageMessage(error instanceof Error ? error.message : "Не удалось скачать файл книги.");
     }
   };
-  const handleBookTranslate = (selected: { id: string }) => {
+  const handleBookTranslate = async (selected: { id: string }) => {
     const book = books.find((item) => item.id === selected.id);
     if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub" && book.fileFormat !== "xlsx" && book.fileFormat !== "fb2" && book.fileFormat !== "rtf")) return;
-    setTranslationBook(book);
     setTranslationError("");
+    let sourceFile = book.fileBlob;
+    try {
+      sourceFile ??= await getStoredBookFile(book.id);
+    } catch (error) {
+      setTranslationError(error instanceof Error ? error.message : "Не удалось открыть исходный файл книги.");
+      return;
+    }
+    if (!sourceFile) {
+      setTranslationError("Исходный файл книги не найден в локальном хранилище. Оригинал не изменён.");
+      return;
+    }
+    const readyBook = { ...book, fileBlob: sourceFile };
+    setTranslationBook(readyBook);
     setTranslationProgress({ done: 0, total: 0 });
     void getLibreTranslateLanguages().then((languages) => {
       const available = languages.filter((item) => item && typeof item.code === "string" && typeof item.name === "string" && Array.isArray(item.targets));
