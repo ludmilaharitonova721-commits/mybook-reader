@@ -9,7 +9,7 @@ import {
 } from "./stored-book-adapter.mjs";
 
 /**
- * Translates a saved DOCX/EPUB/XLSX and stores the result as a new library entry.
+ * Translates a saved DOCX/EPUB/XLSX/FB2/RTF and stores the result as a new library entry.
  * The source book ID and original file are never overwritten.
  */
 export async function translateAndSaveStoredBook(
