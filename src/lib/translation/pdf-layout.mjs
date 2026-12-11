@@ -28,7 +28,7 @@ export function flattenTesseractWords(data) {
         ...word,
         block_num: word.block_num ?? 1,
         par_num: word.par_num ?? 1,
-        line_num: word.line_num ?? index + 1,
+        line_num: word.line_num ?? Math.round(((Number(word.bbox?.y0) || 0) + (Number(word.bbox?.y1) || 0)) / (2 * Math.max(4, ((Number(word.bbox?.y1) || 0) - (Number(word.bbox?.y0) || 0)) * 0.7))),
         word_num: word.word_num ?? index + 1,
       });
     });
@@ -137,7 +137,10 @@ export async function extractNativePdfPageLayout(page, pageNumber) {
   });
   const lines = [];
   for (const item of items) {
-    let line = lines.find((candidate) => Math.abs(candidate.baseline - item.baseline) <= Math.max(1.5, Math.min(candidate.fontSize, item.fontSize) * 0.35));
+    let line = lines.find((candidate) =>
+      Math.abs(candidate.baseline - item.baseline) <= Math.max(1.5, Math.min(candidate.fontSize, item.fontSize) * 0.35) &&
+      item.x0 - candidate.x1 <= Math.max(2, Math.min(candidate.fontSize, item.fontSize) * 2.5),
+    );
     if (!line) {
       line = { items: [], baseline: item.baseline, fontSize: item.fontSize, x0: item.x0, x1: item.x1, y0: item.y0, y1: item.y1 };
       lines.push(line);
