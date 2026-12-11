@@ -793,13 +793,17 @@ export default function HomePage() {
             initialOcrText={currentBook.ocrText}
             initialOcrLayout={currentBook.ocrLayout}
             initialOcrLanguage={currentBook.ocrLanguage}
-            onOcrCheckpoint={(text, layout, language) => {
+            onOcrCheckpoint={async (text, layout, language) => {
+              const checkpointBook = { ...currentBook, ocrText: text, ocrLayout: layout, ocrLanguage: language };
+              await saveStoredBooks([{
+                ...checkpointBook,
+                coverUrl: checkpointBook.coverUrl?.startsWith("blob:") ? undefined : checkpointBook.coverUrl,
+                dateAdded: checkpointBook.dateAdded.toISOString(),
+              }]);
               setBooks((previous) => previous.map((book) => book.id === currentBook.id
-                ? { ...book, ocrText: text, ocrLayout: layout, ocrLanguage: language }
+                ? checkpointBook
                 : book));
-              setCurrentBook((previous) => previous
-                ? { ...previous, ocrText: text, ocrLayout: layout, ocrLanguage: language }
-                : previous);
+              setCurrentBook((previous) => previous ? checkpointBook : previous);
             }}
             onOcrLayout={(layout) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
