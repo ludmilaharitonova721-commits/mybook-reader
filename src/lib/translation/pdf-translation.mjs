@@ -40,6 +40,9 @@ export async function translatePdfPageLayouts(pages, translateBatch, options = {
     translatedBlocks: translated,
     sourceBlockCount: blocks.length,
     translationComplete: translated.length === blocks.length,
-    canExportWithoutReview: layout.summary.readyForPdfWriter,
+    // A layout passing review is not an export: no PDF serializer exists yet.
+    layoutApprovedForWriter: layout.summary.readyForPdfWriter,
+    exportAvailable: false,
+    canExportWithoutReview: false,
   };
 }
