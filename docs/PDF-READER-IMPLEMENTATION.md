@@ -17,13 +17,7 @@
 
 ## Что пока не реализовано
 
-- OCR сканированных страниц.
-- Поиск и выделение текста поверх canvas.
 - Миниатюры страниц и панель закладок/оглавления PDF.
-- OCR сканированных страниц.
-- Поиск и выделение текста поверх canvas.
-- Миниатюры страниц и панель закладок/оглавления PDF.
-- Автоматическое повышение лимита выше 50 МБ.
 - Автоматическое повышение лимита выше 50 МБ.
 - Полная проверка на реальных PDF-файлах разных производителей и на Android-устройствах.
 
@@ -63,8 +57,13 @@ OCR и потоковую обработку следует внедрять о�
 - Added an OCR layout normalizer for Tesseract word boxes. Words are grouped by block/paragraph/line, sorted in reading order, and stored as normalized top-left coordinates with confidence scores.
 - The PDF reader now runs OCR page by page and compares recognized text with any native text layer. It keeps the better page-level extraction and stores both recognized text and structured line geometry in the local book metadata.
 - OCR remains browser-side. The PDF itself is not uploaded to an OCR provider; Tesseract.js and the selected language data are fetched on demand from the configured public CDN. The reader offers language choices including Russian/English, Kazakh, Ukrainian, German, French, Spanish, Portuguese, Turkish, Arabic, Hindi, Kyrgyz and Chinese.
-- Added unit tests for OCR grouping, coordinate normalization, native PDF.js layout extraction, and a minimal real PDF.js document fixture.
+- Added unit tests for OCR grouping, coordinate normalization, native PDF.js layout extraction, a minimal real PDF.js document fixture, rotated pages and multi-column text.
+- Added a positioned-text translation step that sends extracted page blocks through the existing translation pipeline while preserving block IDs and order.
+- Added a conservative layout planner that estimates translated text fit within the original boxes, may reduce font size within a configured floor, and flags overflow, missing translations and overlapping source boxes for review.
+- The planner does not enlarge boxes or paint over content. It is a quality gate for a future writer, not a PDF serializer.
 
 ## Important translation status
 
-This is the extraction/layout stage only. It does **not yet export a translated PDF**. A safe writer must preserve embedded fonts, vector artwork, images, page boxes, rotations, annotations and reading order; scanned pages additionally need background-aware text removal and re-typesetting. Until those operations are implemented and validated on real documents, the source PDF remains untouched and the OCR coordinates are only saved as preparation data.
+This is still the extraction and translation-layout preparation stage. It does **not yet export a translated PDF**. Translated text can now be associated with its original page coordinates and assessed for fit, but no text is erased or painted over. A safe writer must preserve embedded fonts, vector artwork, images, page boxes, rotations, annotations and reading order; scanned pages additionally need background-aware text removal and re-typesetting. Until those operations are implemented and validated on real documents, the source PDF remains untouched.
+
+The application deliberately disables the ordinary archive-translation action for PDF files so users cannot mistake an unchanged PDF or a text extraction for a translated PDF. The PDF translation planner is currently an internal, tested building block and is not exposed as a finished export feature.
