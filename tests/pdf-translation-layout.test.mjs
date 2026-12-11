@@ -6,7 +6,7 @@ const page = (blocks) => ({ pageNumber: 1, width: 600, height: 800, source: "tex
 
 test("keeps short translated text inside the original page box", () => {
   const result = planPdfTranslationLayout(
-    [page([{ id: "a", text: "Hello", x: 0.1, y: 0.1, width: 0.3, height: 0.03, fontSize: 12 }])],
+    [page([{ id: "a", text: "Hello", x: 0.1, y: 0.1, width: 0.3, height: 0.03, fontSize: 12, background: { status: "approved", reason: "human-approved" } }])],
     { a: "Привет" },
   );
   assert.equal(result.summary.fitCount, 1);
