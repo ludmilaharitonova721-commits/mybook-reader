@@ -124,18 +124,31 @@ export async function extractNativePdfPageLayout(page, pageNumber) {
   ).map((item) => {
     const fontSize = Math.max(1, Math.hypot(item.transform[2], item.transform[3]) || item.height || 10);
     const height = Math.max(1, Number(item.height) || fontSize);
-    const baseline = item.transform[5];
+    const origin = typeof viewport.convertToViewportPoint === "function"
+      ? viewport.convertToViewportPoint(item.transform[4], item.transform[5])
+      : [item.transform[4], viewport.height - item.transform[5]];
+    const right = typeof viewport.convertToViewportPoint === "function"
+      ? viewport.convertToViewportPoint(item.transform[4] + item.width, item.transform[5])
+      : [item.transform[4] + item.width, viewport.height - item.transform[5]];
+    const top = typeof viewport.convertToViewportPoint === "function"
+      ? viewport.convertToViewportPoint(item.transform[4], item.transform[5] + height)
+      : [item.transform[4], viewport.height - item.transform[5] - height];
+    const bottom = typeof viewport.convertToViewportPoint === "function"
+      ? viewport.convertToViewportPoint(item.transform[4] + item.width, item.transform[5] + height)
+      : [item.transform[4] + item.width, viewport.height - item.transform[5] - height];
+    const xs = [origin[0], right[0], top[0], bottom[0]];
+    const ys = [origin[1], right[1], top[1], bottom[1]];
     return {
       text: item.str,
-      x0: item.transform[4],
-      x1: item.transform[4] + item.width,
-      baseline,
-      y0: clamp(viewport.height - baseline - height, 0, viewport.height),
-      y1: clamp(viewport.height - baseline, 0, viewport.height),
+      x0: clamp(Math.min(...xs), 0, viewport.width),
+      x1: clamp(Math.max(...xs), 0, viewport.width),
+      baseline: origin[1],
+      y0: clamp(Math.min(...ys), 0, viewport.height),
+      y1: clamp(Math.max(...ys), 0, viewport.height),
       fontSize,
     };
   });
-  items.sort((a, b) => b.baseline - a.baseline || a.x0 - b.x0);
+  items.sort((a, b) => a.baseline - b.baseline || a.x0 - b.x0);
   const lines = [];
   for (const item of items) {
     let line = lines.find((candidate) =>
