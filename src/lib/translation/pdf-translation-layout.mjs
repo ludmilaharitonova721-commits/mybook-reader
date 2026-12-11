@@ -138,6 +138,7 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
         fontScale: selected.fontScale,
         lineHeight: selected.fontSize * lineHeightRatio,
         requiredHeight: selected.requiredHeight,
+        background: block.background,
         status: fitsWidth && fitsHeight ? "fit" : "needs-review",
         reason: !fitsWidth ? "unbreakable-word-overflows-source-box" : !fitsHeight ? "translated-text-overflows-source-box" : undefined,
       };
@@ -161,6 +162,9 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
   const fitCount = allStatuses.filter((status) => status === "fit").length;
   const reviewCount = allStatuses.filter((status) => status === "needs-review").length;
   const missingCount = allStatuses.filter((status) => status === "missing").length;
+  const allPlannedBlocks = plannedPages.flatMap((page) => page.blocks);
+  const backgroundApprovedCount = allPlannedBlocks.filter((block) => block.background?.status === "approved").length;
+  const backgroundReviewCount = allPlannedBlocks.length - backgroundApprovedCount;
   return {
     pages: plannedPages,
     summary: {
@@ -168,10 +172,13 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
       fitCount,
       reviewCount,
       missingCount,
-      readyForPdfWriter: allStatuses.length > 0 && reviewCount === 0 && missingCount === 0,
+      backgroundApprovedCount,
+      backgroundReviewCount,
+      readyForPdfWriter: allStatuses.length > 0 && reviewCount === 0 && missingCount === 0 && backgroundReviewCount === 0,
     },
     limitations: [
       "План компоновки не удаляет исходный текст и не изменяет PDF.",
+      "Фон каждого блока требует отдельного визуального подтверждения; автоматическая оценка не разрешает стирать исходный текст.",
       "Не выполняется восстановление фона сканированных страниц.",
       "Для экспорта требуется отдельный проверенный PDF writer с встраиванием шрифтов и сохранением ресурсов.",
     ],
