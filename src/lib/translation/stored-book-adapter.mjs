@@ -1,4 +1,4 @@
-import { translateDocxArchive, translateEpubArchive, translateXlsxArchive } from "./archive-translator.mjs";
+import { translateDocxArchive, translateEpubArchive, translateXlsxArchive, translateFb2Document, translateRtfDocument } from "./archive-translator.mjs";
 import { translateDocumentBlocks } from "./pipeline.mjs";
 import { createLibreTranslateBatch, assertLibreTranslateLanguagePair } from "./libretranslate-provider.mjs";
 
@@ -6,6 +6,8 @@ const MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   epub: "application/epub+zip",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  fb2: "application/x-fictionbook+xml",
+  rtf: "application/rtf",
 };
 
 function createId() {
@@ -44,8 +46,12 @@ export async function translateStoredBookArchive(book, originalBlob, targetLangu
     translated = await translateEpubArchive(originalBlob, translateWithPipeline, options);
   } else if (book.fileFormat === "xlsx") {
     translated = await translateXlsxArchive(originalBlob, translateWithPipeline, options);
+  } else if (book.fileFormat === "fb2") {
+    translated = await translateFb2Document(originalBlob, translateWithPipeline, options);
+  } else if (book.fileFormat === "rtf") {
+    translated = await translateRtfDocument(originalBlob, translateWithPipeline, options);
   } else {
-    throw new Error("Архивный перевод пока поддерживает DOCX, EPUB и XLSX. Исходный файл не изменён.");
+    throw new Error("Архивный перевод пока поддерживает DOCX, EPUB, XLSX, FB2 и RTF. Исходный файл не изменён.");
   }
 
   const nextBlob = new Blob([translated.bytes], { type: MIME[book.fileFormat] });
