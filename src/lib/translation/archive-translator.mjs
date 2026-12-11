@@ -182,7 +182,7 @@ const FB2_SKIP_TAGS = new Set([
 ]);
 
 async function rewriteFb2Markup(markup, translate, signal) {
-  const tokenPattern = /<!--[\s\S]*?-->|<\\?[^?]*\\?>|<!\\[CDATA\\[[\s\S]*?\\]\\]>|<[^>]+>|[^<]+/g;
+  const tokenPattern = /<!--[\s\S]*?-->|<\?[^?]*\?>|<!\[CDATA\[[\s\S]*?\]\]>|<[^>]+>|[^<]+/g;
   const blockTags = new Set(["p", "title", "subtitle", "empty-line", "text-author", "annotation", "epigraph", "cite", "poem", "stanza", "v", "section", "table", "tr", "td", "th"]);
   const tokens = [...markup.matchAll(tokenPattern)];
   const stack = [];
@@ -192,12 +192,12 @@ async function rewriteFb2Markup(markup, translate, signal) {
     const value = token[0];
     if (value.startsWith("<!--") || value.startsWith("<?") || value.startsWith("<![CDATA[")) continue;
     if (value.startsWith("</")) {
-      const name = value.match(/^<\/\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      const name = value.match(/^<\/\s*([\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
       if (name) { const index = stack.map((item) => item.name).lastIndexOf(name); if (index >= 0) stack.splice(index); }
       continue;
     }
     if (value.startsWith("<")) {
-      const name = value.match(/^<\s*([\\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
+      const name = value.match(/^<\s*([\w:.-]+)/)?.[1]?.split(":").pop()?.toLowerCase();
       if (name && !/\/>$/.test(value)) stack.push({ name, id: elementId++ });
       continue;
     }
@@ -273,8 +273,8 @@ function extractRtfSpans(input) {
         if (!current().skip) push(index, end, String.fromCharCode(control.num < 0 ? control.num + 65536 : control.num));
         index = end; continue;
       }
-      if (["\\\\", "{", "}"].includes(control.word)) { if (!current().skip) push(index, control.next, control.word); index = control.next; continue; }
-      if (control.word === "~") { if (!current().skip) push(index, control.next, "\\u00a0"); index = control.next; continue; }
+      if (["\\", "{", "}"].includes(control.word)) { if (!current().skip) push(index, control.next, control.word); index = control.next; continue; }
+      if (control.word === "~") { if (!current().skip) push(index, control.next, "\u00a0"); index = control.next; continue; }
       flush();
       if (control.word === "ansicpg" && control.num) current().cp = control.num === 65001 ? "utf-8" : "windows-" + control.num;
       if (control.word === "uc" && control.num !== null) current().uc = control.num;
@@ -292,9 +292,9 @@ function encodeRtfText(value) {
     const code = char.codePointAt(0) ?? 0;
     if (char === "\\") output += "\\\\";
     else if (char === "{") output += "\\{";
-    else if (char === "}") output += "\\};
-    else if (char === "\\n") output += "\\line ";
-    else if (char === "\\t") output += "\\tab ";
+    else if (char === "}") output += "\\}";
+    else if (char === "\n") output += "\\line ";
+    else if (char === "\t") output += "\\tab ";
     else if (code >= 32 && code < 127) output += char;
     else output += "\\u" + (code > 32767 ? code - 65536 : code) + "?";
   }
