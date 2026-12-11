@@ -44,7 +44,7 @@ function isInsideTag(source, offset, tagName) {
 }
 
 function findTextRuns(paragraph, tagName, excludedTags = []) {
-  const expression = new RegExp(`<${tagName}\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/${tagName}\\\\s*>`, "gi");
+  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/${tagName}\\s*>`, "gi");
   return [...paragraph.matchAll(expression)].map((match) => ({
     full: match[0],
     open: match[1] ?? "",
@@ -270,10 +270,10 @@ export async function translateXlsxArchive(input, translate, options = {}) {
     let pattern = null;
     let tag = "t";
     let excluded = ["rPh"];
-    if (name === "xl/sharedStrings.xml") pattern = /<si\\b[^>]*>[\\s\\S]*?<\\/si\\s*>/gi;
-    else if (/^xl\\/worksheets\\/sheet\\d+\\.xml$/i.test(name)) pattern = /<is\\b[^>]*>[\\s\\S]*?<\\/is\\s*>/gi;
-    else if (/^xl\\/comments\\d*\\.xml$/i.test(name)) pattern = /<text\\b[^>]*>[\\s\\S]*?<\\/text\\s*>/gi;
-    else if (/^xl\\/(drawings|charts)\\/.+\\.xml$/i.test(name)) {
+    if (name === "xl/sharedStrings.xml") pattern = /<si\b[^>]*>[\s\S]*?<\/si\s*>/gi;
+    else if (/^xl\/worksheets\/sheet\d+\.xml$/i.test(name)) pattern = /<is\b[^>]*>[\s\S]*?<\/is\s*>/gi;
+    else if (/^xl\/comments\d*\.xml$/i.test(name)) pattern = /<text\b[^>]*>[\s\S]*?<\/text\s*>/gi;
+    else if (/^xl\/(drawings|charts)\/.+\.xml$/i.test(name)) {
       pattern = DRAWING_PARAGRAPH;
       tag = "a:t";
       excluded = [];
