@@ -104,6 +104,8 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
           requiredHeight: lines.length * baseFontSize * minFontScale * lineHeightRatio,
         };
       }
+      const fitsWidth = selected.lines.every((line) => measure(line, selected.fontSize) <= boxWidth);
+      const fitsHeight = selected.requiredHeight <= boxHeight;
       return {
         id: block.id,
         pageNumber: page.pageNumber,
@@ -118,10 +120,8 @@ export function planPdfTranslationLayout(pages, translatedById, options = {}) {
         fontScale: selected.fontScale,
         lineHeight: selected.fontSize * lineHeightRatio,
         requiredHeight: selected.requiredHeight,
-        status: selected.requiredHeight <= boxHeight && selected.lines.every((line) => measure(line, selected.fontSize) <= boxWidth)
-          ? "fit"
-          : "needs-review",
-        reason: selected.requiredHeight <= boxHeight ? undefined : "translated-text-overflows-source-box",
+        status: fitsWidth && fitsHeight ? "fit" : "needs-review",
+        reason: !fitsWidth ? "unbreakable-word-overflows-source-box" : !fitsHeight ? "translated-text-overflows-source-box" : undefined,
       };
     });
 
