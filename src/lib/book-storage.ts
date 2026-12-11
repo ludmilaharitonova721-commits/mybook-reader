@@ -11,7 +11,7 @@ export interface StoredBook {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx" | "fb2" | "rtf";
   dateAdded: string;
   content?: string;
   ocrText?: string;
