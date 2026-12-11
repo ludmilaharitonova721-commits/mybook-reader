@@ -109,7 +109,7 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate) {
   const edits = [];
   slots.forEach((slot, index) => {
     const full = align(slot.joined, outputs[index]);
-    const parts = distributeRuns(slot.runs.map((run) => run.text), full);
+    const parts = distributeRuns(slot.activeRuns.map((run) => run.text), full);
     let runIndex = 0;
     let rewritten = slot.match[0].replace(
       new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
