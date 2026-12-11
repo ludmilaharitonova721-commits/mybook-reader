@@ -1,4 +1,42 @@
 /**
+ * Tesseract.js v6 exposes hierarchy under blocks/paragraphs/lines/words.
+ * Some builds additionally expose a flat words array. Normalize both shapes.
+ */
+export function flattenTesseractWords(data) {
+  if (!data || typeof data !== "object") return [];
+  const output = [];
+  if (Array.isArray(data.blocks)) {
+    data.blocks.forEach((block, blockIndex) => {
+      (block.paragraphs ?? []).forEach((paragraph, paragraphIndex) => {
+        (paragraph.lines ?? []).forEach((line, lineIndex) => {
+          (line.words ?? []).forEach((word, wordIndex) => {
+            output.push({
+              ...word,
+              block_num: blockIndex + 1,
+              par_num: paragraphIndex + 1,
+              line_num: lineIndex + 1,
+              word_num: wordIndex + 1,
+            });
+          });
+        });
+      });
+    });
+  }
+  if (Array.isArray(data.words)) {
+    data.words.forEach((word, index) => {
+      output.push({
+        ...word,
+        block_num: word.block_num ?? 1,
+        par_num: word.par_num ?? 1,
+        line_num: word.line_num ?? index + 1,
+        word_num: word.word_num ?? index + 1,
+      });
+    });
+  }
+  return output;
+}
+
+/**
  * Normalizes OCR word boxes into stable, page-relative text lines.
  * Coordinates use a top-left origin and values from 0 to 1 so they can be
  * mapped back to the original PDF page regardless of render scale.
