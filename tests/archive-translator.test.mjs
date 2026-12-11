@@ -383,7 +383,7 @@ test("RTF translation keeps formatting controls, metadata groups and original by
   assert.match(output, /\\f0 Bonjour /);
   assert.ok(output.includes("\\b monde}"));
   assert.match(output, /\\info\\{\\title Original title/);
-  assert.match(output, /\\*\\generator Test/);
+  assert.ok(output.includes("\\*\\generator Test"));
   assert.match(output, /\\rtf1\\ansi/);
 });
 
