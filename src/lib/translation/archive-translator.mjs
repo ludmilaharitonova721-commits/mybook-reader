@@ -39,13 +39,19 @@ function align(source, translated) {
   return `${lead}${translated.trim()}${trail}`;
 }
 
-function findTextRuns(paragraph, tagName) {
-  const expression = new RegExp(`<${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/${tagName}\\s*>`, "gi");
+function isInsideTag(source, offset, tagName) {
+  return source.lastIndexOf(`<${tagName}`, offset) > source.lastIndexOf(`</${tagName}`, offset);
+}
+
+function findTextRuns(paragraph, tagName, excludedTags = []) {
+  const expression = new RegExp(`<${tagName}\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/${tagName}\\\\s*>`, "gi");
   return [...paragraph.matchAll(expression)].map((match) => ({
     full: match[0],
     open: match[1] ?? "",
     raw: match[2] ?? "",
     close: `</${tagName}>`,
+    start: match.index ?? 0,
+    excluded: excludedTags.some((tag) => isInsideTag(paragraph, match.index ?? 0, tag)),
     text: decodeXml(match[2] ?? ""),
   }));
 }
@@ -70,11 +76,11 @@ async function translateArray(items, translate, signal) {
   return result;
 }
 
-async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, signal) {
+async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, signal, excludedTags = []) {
   const paragraphs = [...xml.matchAll(paragraphRegex)];
   const slots = paragraphs.map((match) => {
-    const runs = findTextRuns(match[0], textTag);
-    const activeRuns = runs.filter((run) => hasLetters(run.text));
+    const runs = findTextRuns(match[0], textTag, excludedTags);
+    const activeRuns = runs.filter((run) => !run.excluded && hasLetters(run.text));
     return { match, runs, activeRuns, joined: runs.map((run) => run.text).join("") };
   }).filter((slot) => slot.activeRuns.length && hasLetters(slot.joined));
   if (!slots.length) return { xml, translated: 0 };
@@ -87,9 +93,9 @@ async function rewriteParagraphXml(xml, paragraphRegex, textTag, translate, sign
     // Keep each translated value in its original text node/run.
     const rewritten = slot.match[0].replace(
       new RegExp(`<${textTag}\\b([^>]*)>([\\s\\S]*?)<\\/${textTag}\\s*>`, "gi"),
-      (whole, attributes, inner) => {
+      (whole, attributes, inner, offset) => {
         const decoded = decodeXml(inner);
-        if (!hasLetters(decoded)) return whole;
+        if (!hasLetters(decoded) || excludedTags.some((tag) => isInsideTag(slot.match[0], offset, tag))) return whole;
         const next = align(decoded, outputs[outputIndex++] ?? "");
         const preserve = next !== next.trim() && !attributes.includes("xml:space")
           ? ` ${attributes} xml:space="preserve"`
@@ -234,6 +240,60 @@ export async function translateDocxArchive(input, translate, options = {}) {
   await verifyArchiveRoundTrip(output, names.slice().sort());
   throwIfAborted(signal);
   return { bytes: output, filename: translatedFilename(input?.name ?? "book.docx"), translatedBlocks: translated };
+}
+
+/**
+ * Translates visible XLSX text in-place inside the original ZIP package.
+ * Shared strings, inline strings, comments and drawing/chart labels are
+ * updated; formulas, numeric values, styles, relationships and media are untouched.
+ */
+export async function translateXlsxArchive(input, translate, options = {}) {
+  const signal = options.signal;
+  throwIfAborted(signal);
+  const bytes = await toBytes(input);
+  if (bytes.byteLength < 22 || bytes.byteLength > MAX_SOURCE_BYTES) {
+    throw new Error("XLSX должен быть не пустым и не превышать 20 МБ.");
+  }
+  const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
+  if (zip.file("EncryptionInfo") || zip.file("EncryptedPackage")) {
+    throw new Error("XLSX защищён паролем. Снимите защиту и повторите попытку.");
+  }
+  if (!zip.file("xl/workbook.xml") || !zip.file("xl/_rels/workbook.xml.rels")) {
+    throw new Error("В XLSX не найдена структура книги Excel.");
+  }
+  await checkExpandedSize(zip);
+  const names = Object.keys(zip.files);
+  let translated = 0;
+  for (const name of names) {
+    const entry = zip.file(name);
+    if (!entry || entry.dir || !name.toLowerCase().endsWith(".xml")) continue;
+    let pattern = null;
+    let tag = "t";
+    let excluded = ["rPh"];
+    if (name === "xl/sharedStrings.xml") pattern = /<si\\b[^>]*>[\\s\\S]*?<\\/si\\s*>/gi;
+    else if (/^xl\\/worksheets\\/sheet\\d+\\.xml$/i.test(name)) pattern = /<is\\b[^>]*>[\\s\\S]*?<\\/is\\s*>/gi;
+    else if (/^xl\\/comments\\d*\\.xml$/i.test(name)) pattern = /<text\\b[^>]*>[\\s\\S]*?<\\/text\\s*>/gi;
+    else if (/^xl\\/(drawings|charts)\\/.+\\.xml$/i.test(name)) {
+      pattern = DRAWING_PARAGRAPH;
+      tag = "a:t";
+      excluded = [];
+    }
+    if (!pattern) continue;
+    const source = await entry.async("string");
+    const result = await rewriteParagraphXml(source, pattern, tag, translate, signal, excluded);
+    if (result.xml !== source) zip.file(name, result.xml);
+    translated += result.translated;
+  }
+  if (!translated) throw new Error("В XLSX не найден текст для перевода.");
+  throwIfAborted(signal);
+  const output = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  await verifyArchiveRoundTrip(output, names.slice().sort());
+  throwIfAborted(signal);
+  return {
+    bytes: output,
+    filename: translatedFilename(input?.name ?? "workbook.xlsx"),
+    translatedBlocks: translated,
+  };
 }
 
 /**
