@@ -192,7 +192,6 @@ async function rewriteEpubMarkup(markup, translate, signal) {
   );
   const edits = [];
   activeGroups.forEach((group, groupIndex) => {
-    const active = group.nodes.filter((node) => hasLetters(node.text));
     const segments = [];
     let pendingWhitespace = "";
     for (const node of group.nodes) {
