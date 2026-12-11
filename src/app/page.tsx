@@ -28,7 +28,7 @@ interface BookData {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx" | "fb2" | "rtf";
   dateAdded: Date;
   content?: string;
   ocrText?: string;
@@ -561,7 +561,7 @@ export default function HomePage() {
   };
   const handleBookTranslate = (selected: { id: string }) => {
     const book = books.find((item) => item.id === selected.id);
-    if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub" && book.fileFormat !== "xlsx")) return;
+    if (!book || (book.fileFormat !== "docx" && book.fileFormat !== "epub" && book.fileFormat !== "xlsx" && book.fileFormat !== "fb2" && book.fileFormat !== "rtf")) return;
     setTranslationBook(book);
     setTranslationError("");
     setTranslationProgress({ done: 0, total: 0 });
