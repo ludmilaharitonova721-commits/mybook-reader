@@ -1,7 +1,9 @@
 const ALLOWED_ORIGINS = new Set([
   "https://ludmilaharitonova721-commits.github.io",
   "https://mybook-universe-preview.onrender.com",
+  "https://mybook-universe-release-preview-v2.onrender.com",
 ]);
+const PREVIEW_ORIGINS = new Set(["https://mybook-universe-release-preview-v2.onrender.com"]);
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -226,6 +228,13 @@ export default {
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
+    // The public Render preview may read production public data and use the
+    // translation proxy, but must never create accounts or mutate live content.
+    if (PREVIEW_ORIGINS.has(origin) &&
+        request.method !== "GET" &&
+        !(request.method === "POST" && path === "/api/translation/translate")) {
+      return json({ error: "PREVIEW_READ_ONLY" }, 403, cors);
+    }
     let diagnosticStage = "request";
 
     try {
