@@ -28,10 +28,12 @@ function splitLossless(text, budget) {
     }
     let cut = -1;
     const window = remaining.slice(0, budget + 1);
-    for (const separator of ["\\n\\n", "\\n", ". ", "! ", "? ", "; ", ", ", " "]) {
+    // Prefer paragraph/line boundaries before sentence and word boundaries.
+    // These are actual newline characters, not the two-character sequence \\n.
+    for (const separator of ["\n\n", "\n", ". ", "! ", "? ", "; ", ", ", " "]) {
       const candidate = window.lastIndexOf(separator);
       if (candidate > Math.floor(budget * 0.45)) {
-        cut = Math.max(cut, candidate + separator.length);
+        cut = candidate + separator.length;
         break;
       }
     }
