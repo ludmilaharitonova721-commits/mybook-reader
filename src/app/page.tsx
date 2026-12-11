@@ -567,10 +567,12 @@ export default function HomePage() {
     try {
       sourceFile ??= await getStoredBookFile(book.id);
     } catch (error) {
+      setTranslationBook(book);
       setTranslationError(error instanceof Error ? error.message : "Не удалось открыть исходный файл книги.");
       return;
     }
     if (!sourceFile) {
+      setTranslationBook(book);
       setTranslationError("Исходный файл книги не найден в локальном хранилище. Оригинал не изменён.");
       return;
     }
@@ -1069,7 +1071,7 @@ export default function HomePage() {
             {translationError && <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{translationError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" disabled={translationBusy} onClick={() => setTranslationBook(null)} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground disabled:opacity-50">Отмена</button>
-              <button type="button" disabled={translationBusy || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              <button type="button" disabled={translationBusy || !translationBook.fileBlob || !translationTarget || (translationLanguages.length > 0 && !translationLanguages.some((item) => item.code === translationTarget))} onClick={() => void handleTranslationConfirm()} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                 {translationBusy ? "Переводим…" : "Перевести"}
               </button>
             </div>
