@@ -787,6 +787,11 @@ export default function HomePage() {
             title={currentBook.title}
             author={currentBook.author}
             initialOcrText={currentBook.ocrText}
+            initialOcrLayout={currentBook.ocrLayout}
+            onOcrLayout={(layout) => {
+              setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
+              setCurrentBook((previous) => previous ? { ...previous, ocrLayout: layout } : previous);
+            }}
             onOcrText={(text) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrText: text } : book));
               setCurrentBook((previous) => previous ? { ...previous, ocrText: text } : previous);
