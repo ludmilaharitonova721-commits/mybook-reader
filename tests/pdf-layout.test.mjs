@@ -45,3 +45,42 @@ test("native PDF text items retain positioned lines and deterministic reading or
 test("OCR layout rejects invalid page dimensions", () => {
   assert.throws(() => buildOcrPageLayout([], { pageNumber: 1, width: 0, height: 100 }), /размеры/i);
 });
+
+function makeMinimalPdf() {
+  const stream = "BT /F1 12 Tf 20 260 Td (Hello world) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(body));
+    body += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(body);
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return new Uint8Array(Buffer.from(body, "binary"));
+}
+
+test("native PDF extraction works against a real PDF.js document", async () => {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loadingTask = pdfjs.getDocument({ data: makeMinimalPdf(), disableFontFace: true, useSystemFonts: true });
+  const document = await loadingTask.promise;
+  try {
+    assert.equal(document.numPages, 1);
+    const page = await document.getPage(1);
+    const layout = await extractNativePdfPageLayout(page, 1);
+    assert.equal(layout.blocks.length, 1);
+    assert.match(layout.blocks[0].text, /Hello world/);
+    assert.ok(layout.blocks[0].x > 0 && layout.blocks[0].x < 0.2);
+    assert.ok(layout.blocks[0].y > 0 && layout.blocks[0].y < 0.2);
+  } finally {
+    await document.destroy();
+  }
+});
