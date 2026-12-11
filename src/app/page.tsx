@@ -803,7 +803,7 @@ export default function HomePage() {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id
                 ? checkpointBook
                 : book));
-              setCurrentBook((previous) => previous ? checkpointBook : previous);
+              setCurrentBook((previous) => previous?.id === checkpointBook.id ? checkpointBook : previous);
             }}
             onOcrLayout={(layout) => {
               setBooks((previous) => previous.map((book) => book.id === currentBook.id ? { ...book, ocrLayout: layout } : book));
