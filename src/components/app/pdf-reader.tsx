@@ -127,7 +127,7 @@ export default function PdfReader({ file, title, author, currentPage, onPageChan
   const ocrCancelledRef = useRef(false);
   const ocrWorkerRef = useRef<TesseractWorker | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
-  const [ocrLanguage, setOcrLanguage] = useState("rus+eng");
+  const [ocrLanguage, setOcrLanguage] = useState(initialOcrLanguage ?? "rus+eng");
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrStatus, setOcrStatus] = useState("");
   const [ocrText, setOcrText] = useState(initialOcrText);
