@@ -67,7 +67,9 @@ test("DOCX translation keeps the original package, styles, images, tables and he
 
   const translatedDocument = await output.file("word/document.xml").async("string");
   const translatedHeader = await output.file("word/header1.xml").async("string");
-  assert.equal(textRuns(translatedDocument, "w:t").slice(0, 2).join(""), "Bonjour tout le monde");
+  assert.deepEqual(textRuns(translatedDocument, "w:t").slice(0, 2), ["Bonjour ", "tout le monde"]);
+  assert.match(translatedDocument, /<w:r><w:rPr><w:b\/><\/w:rPr><w:t[^>]*>Bonjour <\/w:t><\/w:r>/);
+  assert.match(translatedDocument, /<w:r><w:rPr><w:i\/><\/w:rPr><w:t[^>]*>tout le monde<\/w:t><\/w:r>/);
   assert.equal(textRuns(translatedDocument, "w:t")[2], "Cellule");
   assert.equal(textRuns(translatedHeader, "w:t").join(""), "Entête");
   assert.match(translatedDocument, /<w:b\/>/);
@@ -119,6 +121,7 @@ test("EPUB translation keeps package resources and places stored mimetype first"
   const translatedChapter = await output.file("OEBPS/chapter.xhtml").async("string");
   assert.match(translatedChapter, /<title>Titre du livre<\/title>/);
   assert.match(translatedChapter, /<p>Hello <em>world!<\/em><\/p>/);
+  assert.match(translatedChapter, /Hello <em>world!<\/em>/);
   assert.match(translatedChapter, /<code>const value = 1;<\/code>/);
   assert.match(translatedChapter, /\.chapter \{ color: red; \}/);
   assert.equal(await output.file("OEBPS/styles/book.css").async("string"), css);
