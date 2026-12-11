@@ -11,10 +11,11 @@ export interface StoredBook {
   coverUrl?: string;
   coverBlob?: Blob;
   fileBlob?: Blob;
-  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx" | "fb2" | "rtf";
+  fileFormat?: "txt" | "epub" | "pdf" | "fb2" | "rtf" | "docx" | "xlsx";
   dateAdded: string;
   content?: string;
   ocrText?: string;
+  ocrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text" }> }>;
   docxBlocks?: DocxBlock[];
   totalPages?: number;
   chapters?: Array<{ title: string; content: string }>;
