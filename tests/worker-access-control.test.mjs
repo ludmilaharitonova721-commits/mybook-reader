@@ -288,14 +288,16 @@ test("public Render previews may read public data and use only the translation p
 });
 
 
+
+
 test("creator work creation never references an update-only existing row", () => {
   const start = worker.indexOf('if (request.method === "POST" && path === "/api/author/works")');
   const end = worker.indexOf('if (request.method === "GET" && path === "/api/admin/creator-works")', start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const createRoute = worker.slice(start, end);
-  assert.doesNotMatch(createRoute, /existing\\./);
-  assert.match(createRoute, /validateCreatorObject\\(fileBucket, objectKey, identity.id\\)/);
+  assert.doesNotMatch(createRoute, /existing\./);
+  assert.match(createRoute, /validateCreatorObject\(fileBucket, objectKey, identity.id\)/);
 });
 
 test("creator media delivery fetches the R2 object before using its metadata", () => {
@@ -304,9 +306,9 @@ test("creator media delivery fetches the R2 object before using its metadata", (
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const mediaRoute = worker.slice(start, end);
-  assert.match(mediaRoute, /const object = await bucket\\.get\\(key\\)/);
-  assert.match(mediaRoute, /const total = Number\\(object\\.size \\|\\| 0\\)/);
-  assert.doesNotMatch(mediaRoute, /object\\?\\.size/);
+  assert.match(mediaRoute, /const object = await bucket\.get\(key\)/);
+  assert.match(mediaRoute, /const total = Number\(object\.size \|\| 0\)/);
+  assert.doesNotMatch(mediaRoute, /object\?\.size/);
 });
 
 test("creator API returns a clear not-ready response before its migration is applied", () => {
