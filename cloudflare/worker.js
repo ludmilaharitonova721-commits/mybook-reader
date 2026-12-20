@@ -3,10 +3,12 @@ const ALLOWED_ORIGINS = new Set([
   "https://lina1209.github.io",
   "https://mybook-universe-preview.onrender.com",
   "https://mybook-universe-release-preview-v2.onrender.com",
+  "https://mybook-universe-studio-preview.onrender.com",
 ]);
 const PREVIEW_ORIGINS = new Set([
   "https://mybook-universe-preview.onrender.com",
   "https://mybook-universe-release-preview-v2.onrender.com",
+  "https://mybook-universe-studio-preview.onrender.com",
 ]);
 const MAX_BODY = 900_000;
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
