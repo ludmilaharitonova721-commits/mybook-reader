@@ -15,6 +15,7 @@ export interface StoredBook {
   dateAdded: string;
   content?: string;
   ocrText?: string;
+  ocrLanguage?: string;
   ocrLayout?: Array<{ pageNumber: number; width: number; height: number; source: "ocr" | "text"; blocks: Array<{ id: string; pageNumber: number; text: string; x: number; y: number; width: number; height: number; confidence?: number | null; fontSize?: number; source: "ocr" | "text"; background?: { status: "candidate-review-required" | "manual-review" | "approved"; reason: string; color?: number[]; deviation?: number; luminance?: number; textCoverage?: number; sampleCount?: number } }> }>;
   docxBlocks?: DocxBlock[];
   totalPages?: number;
