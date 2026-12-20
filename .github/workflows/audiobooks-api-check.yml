@@ -28,14 +28,45 @@ jobs:
           node-version: 20
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare/worker.js
-      - name: Validate D1 migration SQL
+      - name: Validate the complete fresh D1 migration chain
         run: |
           python - <<'PY'
           import sqlite3
           from pathlib import Path
+
+          migrations = [
+              "0000_create_publications_base.sql",
+              "0001_publications_api.sql",
+              "0002_audiobooks.sql",
+              "0003_shared_library.sql",
+              "0004_creator_portal.sql",
+              "0005_reader_accounts.sql",
+              "0006_translation_rate_limits.sql",
+          ]
           db = sqlite3.connect(":memory:")
-          db.executescript(Path("cloudflare/migrations/0002_audiobooks.sql").read_text())
-          db.executescript(Path("cloudflare/migrations/0003_shared_library.sql").read_text())
-          db.executescript(Path("cloudflare/migrations/0004_creator_portal.sql").read_text())
-          print("Audiobook, shared library, and creator portal migration SQL is valid.")
+          db.execute("PRAGMA foreign_keys = ON")
+          for migration in migrations:
+              path = Path("cloudflare/migrations") / migration
+              if not path.is_file():
+                  raise SystemExit(f"Missing migration: {path}")
+              db.executescript(path.read_text(encoding="utf-8"))
+              print(f"OK {migration}")
+
+          expected = {
+              "publications", "auth_attempts", "audiobooks", "audiobook_chapters",
+              "library_books", "library_book_ratings", "author_profiles",
+              "creator_submissions", "creator_submission_attempts", "users",
+              "user_roles", "user_sessions", "email_verification_tokens",
+              "password_reset_tokens", "author_accounts", "reader_favorites",
+              "reading_progress", "account_rate_limits", "translation_rate_limits",
+          }
+          actual = {
+              row[0] for row in db.execute(
+                  "SELECT name FROM sqlite_master WHERE type='table'"
+              )
+          }
+          missing = sorted(expected - actual)
+          if missing:
+              raise SystemExit("Missing expected tables: " + ", ".join(missing))
+          print(f"Validated {len(migrations)} migrations and {len(expected)} expected tables.")
           PY
