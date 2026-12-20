@@ -315,3 +315,20 @@ test("creator API returns a clear not-ready response before its migration is app
   assert.match(worker, /CREATOR_SYSTEM_NOT_READY/);
   assert.match(worker, /creator_works','creator_work_comments/);
 });
+
+
+test("owner moderation may retain an author's already-uploaded media", () => {
+  const start = worker.indexOf('if (creatorWorkMatch && (request.method === "PATCH" || request.method === "DELETE"))');
+  const end = worker.indexOf("const creatorCommentsMatch", start);
+  const patchRoute = worker.slice(start, end);
+  assert.match(patchRoute, /identity\.role === "owner" && objectKey === existing\.object_key/);
+  assert.match(patchRoute, /identity\.role === "owner" && coverKey === existing\.cover_key/);
+});
+
+test("admin account management checks the reader account schema before querying it", () => {
+  const start = worker.indexOf('if (path === "/api/admin/users" || path === "/api/admin/author-accounts")');
+  const end = worker.indexOf("if (", start + 10);
+  const guard = worker.slice(start, end);
+  assert.match(guard, /readerAccountTablesReady\(env\.DB\)/);
+  assert.match(guard, /ACCOUNT_SYSTEM_NOT_READY/);
+});
