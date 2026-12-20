@@ -262,6 +262,7 @@ test("all public Render previews are read-only against production data", async (
   const previewOrigins = [
     "https://mybook-universe-preview.onrender.com",
     "https://mybook-universe-release-preview-v2.onrender.com",
+    "https://mybook-universe-studio-preview.onrender.com",
   ];
 
   for (const origin of previewOrigins) {
