@@ -332,3 +332,22 @@ test("admin account management checks the reader account schema before querying 
   assert.match(guard, /readerAccountTablesReady\(env\.DB\)/);
   assert.match(guard, /ACCOUNT_SYSTEM_NOT_READY/);
 });
+
+
+test("MyBook Universe GitHub Pages origin is enabled for account and creator API calls", async () => {
+  const origin = "https://lina1209.github.io";
+  const response = await workerHandler.fetch(new Request("https://api.example.com/health", {
+    method: "GET",
+    headers: { Origin: origin },
+  }), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), origin);
+});
+
+test("registration verification callback is restricted to an allowed account page", () => {
+  const register = routeBlock('if (request.method === "POST" && path === "/api/auth/register")');
+  assert.match(worker, /"https:\/\/lina1209\.github\.io"/);
+  assert.match(register, /ALLOWED_ORIGINS\.has\(parsedReturn\.origin\)/);
+  assert.match(register, /parsedReturn\.pathname\.endsWith\("\/account\/"\)/);
+  assert.match(register, /sendVerificationEmail\(env, email, displayName, token, returnUrl\)/);
+});
