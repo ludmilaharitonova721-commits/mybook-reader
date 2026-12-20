@@ -28,6 +28,14 @@ jobs:
           node-version: 20
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare/worker.js
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run regression tests
+        run: npm test
+      - name: Run ESLint
+        run: npm run lint
+      - name: Build application
+        run: npm run build
       - name: Validate the complete fresh D1 migration chain
         run: |
           python - <<'PY'
