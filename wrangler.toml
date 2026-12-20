@@ -15,3 +15,6 @@ bucket_name = "my-book-reader-audio"
 [[r2_buckets]]
 binding = "LIBRARY_BUCKET"
 bucket_name = "my-book-reader-library"
+
+[vars]
+APP_BASE_URL = "https://ludmilaharitonova721-commits.github.io/mybook-reader"
