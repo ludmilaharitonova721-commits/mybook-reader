@@ -1,0 +1,85 @@
+name: Deploy isolated MyBook Universe preview Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mybook-universe-preview-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/creator-api-integrated-audit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Configure Wrangler for preview resources only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_D1_DATABASE_ID: ${{ secrets.PREVIEW_D1_DATABASE_ID }}
+          PREVIEW_APP_BASE_URL: ${{ secrets.PREVIEW_APP_BASE_URL }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$PREVIEW_D1_DATABASE_ID"
+          test -n "$PREVIEW_APP_BASE_URL"
+          case "$PREVIEW_APP_BASE_URL" in
+            https://mybook-universe-preview.onrender.com|https://mybook-universe-release-preview-v2.onrender.com|https://mybook-universe-studio-preview.onrender.com) ;;
+            *) echo "PREVIEW_APP_BASE_URL must be one of the allow-listed Render preview origins"; exit 1 ;;
+          esac
+          cp wrangler.preview.toml.example wrangler.preview.toml
+          sed -i "s/REPLACE_WITH_PREVIEW_D1_DATABASE_ID/$PREVIEW_D1_DATABASE_ID/" wrangler.preview.toml
+          sed -i "s|REPLACE_WITH_PREVIEW_APP_BASE_URL|$PREVIEW_APP_BASE_URL|" wrangler.preview.toml
+          grep -q "$PREVIEW_D1_DATABASE_ID" wrangler.preview.toml
+          ! grep -q "REPLACE_WITH_PREVIEW" wrangler.preview.toml
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Ensure isolated preview R2 buckets exist
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for bucket in my-book-reader-audio-preview my-book-reader-library-preview; do
+            if ! wrangler r2 bucket list | grep -Fq "$bucket"; then
+              wrangler r2 bucket create "$bucket"
+            fi
+          done
+      - name: Apply preview D1 migrations only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 migrations apply my-book-reader-preview --remote --config wrangler.preview.toml
+      - name: Configure preview-only Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_ADMIN_EMAIL: ${{ secrets.PREVIEW_ADMIN_EMAIL }}
+          PREVIEW_ADMIN_PASSWORD: ${{ secrets.PREVIEW_ADMIN_PASSWORD }}
+          PREVIEW_SESSION_SECRET: ${{ secrets.PREVIEW_SESSION_SECRET }}
+          PREVIEW_RESEND_API_KEY: ${{ secrets.PREVIEW_RESEND_API_KEY }}
+          PREVIEW_MAIL_FROM: ${{ secrets.PREVIEW_MAIL_FROM }}
+        run: |
+          test -n "$PREVIEW_ADMIN_EMAIL"
+          test -n "$PREVIEW_ADMIN_PASSWORD"
+          test -n "$PREVIEW_SESSION_SECRET"
+          test -n "$PREVIEW_RESEND_API_KEY"
+          test -n "$PREVIEW_MAIL_FROM"
+          printf '%s' "$PREVIEW_ADMIN_EMAIL" | wrangler secret put ADMIN_EMAIL --config wrangler.preview.toml
+          printf '%s' "$PREVIEW_ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD --config wrangler.preview.toml
+          printf '%s' "$PREVIEW_SESSION_SECRET" | wrangler secret put SESSION_SECRET --config wrangler.preview.toml
+          printf '%s' "$PREVIEW_RESEND_API_KEY" | wrangler secret put RESEND_API_KEY --config wrangler.preview.toml
+          printf '%s' "$PREVIEW_MAIL_FROM" | wrangler secret put MAIL_FROM --config wrangler.preview.toml
+      - name: Deploy isolated preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --config wrangler.preview.toml

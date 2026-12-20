@@ -262,6 +262,7 @@ test("all public Render previews are read-only against production data", async (
   const previewOrigins = [
     "https://mybook-universe-preview.onrender.com",
     "https://mybook-universe-release-preview-v2.onrender.com",
+    "https://mybook-universe-studio-preview.onrender.com",
   ];
 
   for (const origin of previewOrigins) {
@@ -285,4 +286,86 @@ test("public Render previews may read public data and use only the translation p
 
   assert.equal(readResponse.status, 200);
   assert.equal(readResponse.headers.get("access-control-allow-origin"), origin);
+});
+
+
+
+
+test("creator work creation never references an update-only existing row", () => {
+  const start = worker.indexOf('if (request.method === "POST" && path === "/api/author/works")');
+  const end = worker.indexOf('if (request.method === "GET" && path === "/api/admin/creator-works")', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const createRoute = worker.slice(start, end);
+  assert.doesNotMatch(createRoute, /existing\./);
+  assert.match(createRoute, /validateCreatorObject\(fileBucket, objectKey, identity.id\)/);
+});
+
+test("creator media delivery fetches the R2 object before using its metadata", () => {
+  const start = worker.indexOf("const creatorMediaMatch =");
+  const end = worker.indexOf('return json({ error: "NOT_FOUND" }, 404, cors);', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const mediaRoute = worker.slice(start, end);
+  assert.match(mediaRoute, /const object = await bucket\.get\(key\)/);
+  assert.match(mediaRoute, /const total = Number\(object\.size \|\| 0\)/);
+  assert.doesNotMatch(mediaRoute, /object\?\.size/);
+});
+
+test("creator API returns a clear not-ready response before its migration is applied", () => {
+  assert.match(worker, /CREATOR_SYSTEM_NOT_READY/);
+  assert.match(worker, /creator_works','creator_work_comments/);
+});
+
+
+test("owner moderation may retain an author's already-uploaded media", () => {
+  const start = worker.indexOf('if (creatorWorkMatch && (request.method === "PATCH" || request.method === "DELETE"))');
+  const end = worker.indexOf("const creatorCommentsMatch", start);
+  const patchRoute = worker.slice(start, end);
+  assert.match(patchRoute, /identity\.role === "owner" && objectKey === existing\.object_key/);
+  assert.match(patchRoute, /identity\.role === "owner" && coverKey === existing\.cover_key/);
+});
+
+test("admin account management checks the reader account schema before querying it", () => {
+  const start = worker.indexOf('if (path === "/api/admin/users" || path === "/api/admin/author-accounts")');
+  const end = worker.indexOf("const creatorTables", start);
+  const guard = worker.slice(start, end);
+  assert.match(guard, /readerAccountTablesReady\(env\.DB\)/);
+  assert.match(guard, /ACCOUNT_SYSTEM_NOT_READY/);
+});
+
+
+test("MyBook Universe GitHub Pages origin is enabled for account and creator API calls", async () => {
+  const origin = "https://lina1209.github.io";
+  const response = await workerHandler.fetch(new Request("https://api.example.com/health", {
+    method: "GET",
+    headers: { Origin: origin },
+  }), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), origin);
+});
+
+test("registration verification callback is restricted to allowed account and studio verification routes", () => {
+  const register = routeBlock('if (request.method === "POST" && path === "/api/auth/register")');
+  assert.match(worker, /"https:\/\/lina1209\.github\.io"/);
+  assert.match(register, /ALLOWED_ORIGINS\.has\(parsedReturn\.origin\)/);
+  assert.match(register, /parsedReturn\.pathname\.endsWith\("\/account\/"\)/);
+  assert.match(register, /parsedReturn\.pathname\.endsWith\("\/studio\/verify\/"\)/);
+  assert.match(register, /sendVerificationEmail\(env, email, displayName, token, returnUrl\)/);
+});
+
+test("manual preview deployment is isolated from production Worker, D1 and R2", async () => {
+  const previewConfig = await readFile(new URL("../wrangler.preview.toml.example", import.meta.url), "utf8");
+  const previewWorkflow = await readFile(new URL("../.github/workflows/deploy-mybook-universe-preview.yml", import.meta.url), "utf8");
+  assert.match(previewConfig, /name = "my-book-reader-api-preview"/);
+  assert.match(previewConfig, /database_name = "my-book-reader-preview"/);
+  assert.match(previewConfig, /my-book-reader-audio-preview/);
+  assert.match(previewConfig, /my-book-reader-library-preview/);
+  assert.match(previewWorkflow, /workflow_dispatch:/);
+  assert.match(previewWorkflow, /wrangler\.preview\.toml/);
+  assert.match(previewWorkflow, /PREVIEW_D1_DATABASE_ID/);
+  assert.match(previewWorkflow, /PREVIEW_RESEND_API_KEY/);
+  assert.match(previewWorkflow, /PREVIEW_SESSION_SECRET/);
+  assert.doesNotMatch(previewWorkflow, /wrangler\.toml(?!\.example)/);
+  assert.doesNotMatch(previewWorkflow, /branches:\s*\[main\]/);
 });
