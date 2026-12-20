@@ -1,5 +1,6 @@
 const ALLOWED_ORIGINS = new Set([
   "https://ludmilaharitonova721-commits.github.io",
+  "https://lina1209.github.io",
   "https://mybook-universe-preview.onrender.com",
   "https://mybook-universe-release-preview-v2.onrender.com",
 ]);
@@ -147,10 +148,11 @@ async function readerAccountTablesReady(db) {
   ).first();
   return Number(row?.total || 0) === 9;
 }
-async function sendVerificationEmail(env, email, displayName, token) {
+async function sendVerificationEmail(env, email, displayName, token, returnUrl = "") {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
   const baseUrl = String(env.APP_BASE_URL || "https://ludmilaharitonova721-commits.github.io/mybook-reader").replace(/\/$/, "");
-  const link = baseUrl + "/account/?verify=" + encodeURIComponent(token);
+  const target = returnUrl || (baseUrl + "/account/");
+  const link = target + (target.includes("?") ? "&" : "?") + "verify=" + encodeURIComponent(token);
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -359,6 +361,18 @@ export default {
         const email = cleanString(body?.email, 254).toLowerCase();
         const displayName = cleanString(body?.displayName, 100);
         const password = typeof body?.password === "string" ? body.password : "";
+        let returnUrl = cleanString(body?.returnUrl, 500);
+        if (returnUrl) {
+          try {
+            const parsedReturn = new URL(returnUrl);
+            if (!ALLOWED_ORIGINS.has(parsedReturn.origin) || !parsedReturn.pathname.endsWith("/account/") || parsedReturn.username || parsedReturn.password) {
+              return json({ error: "INVALID_RETURN_URL" }, 400, cors);
+            }
+            returnUrl = parsedReturn.origin + parsedReturn.pathname;
+          } catch {
+            return json({ error: "INVALID_RETURN_URL" }, 400, cors);
+          }
+        }
         const emailParts = email.split("@");
         const emailDomain = emailParts[1] || "";
         if (emailParts.length !== 2 || !emailParts[0] || !emailDomain.includes(".") || emailDomain.startsWith(".") || emailDomain.endsWith(".") || !displayName || password.length < 12 || password.length > 128) {
@@ -383,7 +397,7 @@ export default {
             .bind(crypto.randomUUID(), id, tokenHash, now, new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()),
         ]);
         diagnosticStage = "registration_send_verification_email";
-        const delivered = await sendVerificationEmail(env, email, displayName, token);
+        const delivered = await sendVerificationEmail(env, email, displayName, token, returnUrl);
         if (!delivered) {
           diagnosticStage = "registration_rollback_after_email_failure";
           await env.DB.batch([
