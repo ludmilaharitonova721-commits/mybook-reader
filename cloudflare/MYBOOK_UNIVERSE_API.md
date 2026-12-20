@@ -10,10 +10,10 @@ The root wrangler.toml points at the existing production D1 database and product
 2. Create separate R2 buckets named my-book-reader-audio-preview and my-book-reader-library-preview.
 3. Copy wrangler.preview.toml.example to wrangler.preview.toml and replace the placeholder with the preview D1 database ID. Keep the preview resource names unchanged.
 4. Apply migrations 0000 through 0007 to the empty preview D1 database in numeric order. Migration 0000 creates the base publications/auth-attempts tables; 0001 adds the later editorial columns; 0002–0005 add audio, shared library, creator portal, and reader accounts; 0006 adds translation rate limits; 0007 adds author-owned creator works and comments.
-5. Add preview-only Worker secrets for the owner login, session signing, and email verification. Do not copy production secrets into an untrusted environment.
-6. Deploy only with: npx wrangler deploy --config wrangler.preview.toml
-7. Set the MyBook Universe Pages build variable NEXT_PUBLIC_CREATOR_API_URL to the preview Worker URL.
-8. Verify the MyBook Universe site origin is allowed by Worker CORS, then test with test accounts and test files only.
+5. In the backend repository, create a GitHub Actions environment named `preview` and add these environment secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PREVIEW_D1_DATABASE_ID`, `PREVIEW_APP_BASE_URL`, `PREVIEW_ADMIN_EMAIL`, `PREVIEW_ADMIN_PASSWORD`, `PREVIEW_SESSION_SECRET`, `PREVIEW_RESEND_API_KEY`, and `PREVIEW_MAIL_FROM`. The Cloudflare token needs Workers Scripts Edit, D1 Edit, R2 Edit and account read permissions. Use a dedicated test owner account, a strong unique session secret, and a Resend sender/domain authorized for testing. Never copy production passwords or secrets.
+6. Run the manual GitHub Actions workflow `Deploy isolated MyBook Universe preview Worker`. It creates the preview R2 buckets if missing, applies migrations to the preview D1 database, installs preview-only secrets, and deploys only with `wrangler.preview.toml`.
+7. Set the frontend preview build variable `NEXT_PUBLIC_CREATOR_API_URL` to the exact preview Worker URL. Do not set it on the production site. The studio registration email returns to `/studio/verify/`; the Worker validates this callback against the allow-listed origin.
+8. Verify the preview site origin is allowed by Worker CORS, then test with test accounts and test files only.
 
 The Worker currently allows the origins https://ludmilaharitonova721-commits.github.io and https://lina1209.github.io. No production migration or deployment is part of this PR.
 
