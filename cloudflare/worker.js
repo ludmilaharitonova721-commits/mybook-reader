@@ -278,6 +278,12 @@ export default {
 
       // Translation proxy keeps browser clients independent of upstream CORS
       // and never exposes provider credentials or document contents in logs.
+      if (path === "/api/admin/users" || path === "/api/admin/author-accounts") {
+        if (!(await readerAccountTablesReady(env.DB))) {
+          return json({ error: "ACCOUNT_SYSTEM_NOT_READY" }, 503, cors);
+        }
+      }
+
       if (
         path.startsWith("/api/creator/") ||
         path.startsWith("/api/author/") ||
@@ -1074,8 +1080,8 @@ export default {
         const objectKey = body?.objectKey === undefined ? existing.object_key : cleanString(body.objectKey,500);
         const coverKey = body?.coverKey === undefined ? existing.cover_key : cleanString(body.coverKey,500);
         const fileBucket = kind === "audio" ? env.AUDIO_BUCKET : env.LIBRARY_BUCKET;
-        if (objectKey && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
-        if (coverKey && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (objectKey && !(identity.role === "owner" && objectKey === existing.object_key) && !(await validateCreatorObject(fileBucket, objectKey, identity.id))) return json({ error: "FILE_NOT_OWNED_BY_AUTHOR" }, 403, cors);
+        if (coverKey && !(identity.role === "owner" && coverKey === existing.cover_key) && !(await validateCreatorObject(env.LIBRARY_BUCKET, coverKey, identity.id))) return json({ error: "COVER_NOT_OWNED_BY_AUTHOR" }, 403, cors);
         const rightsConfirmed = body?.rightsConfirmed === undefined ? Number(existing.rights_confirmed) === 1 : body.rightsConfirmed === true;
         const requestedStatus = ["draft","pending","published"].includes(body?.status) ? body.status : existing.status;
         if (requestedStatus !== "draft" && !rightsConfirmed) return json({ error: "RIGHTS_CONFIRMATION_REQUIRED_BEFORE_SUBMISSION" }, 403, cors);
