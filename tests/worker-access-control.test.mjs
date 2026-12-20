@@ -352,3 +352,19 @@ test("registration verification callback is restricted to allowed account and st
   assert.match(register, /parsedReturn\.pathname\.endsWith\("\/studio\/verify\/"\)/);
   assert.match(register, /sendVerificationEmail\(env, email, displayName, token, returnUrl\)/);
 });
+
+test("manual preview deployment is isolated from production Worker, D1 and R2", async () => {
+  const previewConfig = await readFile(new URL("../wrangler.preview.toml.example", import.meta.url), "utf8");
+  const previewWorkflow = await readFile(new URL("../.github/workflows/deploy-mybook-universe-preview.yml", import.meta.url), "utf8");
+  assert.match(previewConfig, /name = "my-book-reader-api-preview"/);
+  assert.match(previewConfig, /database_name = "my-book-reader-preview"/);
+  assert.match(previewConfig, /my-book-reader-audio-preview/);
+  assert.match(previewConfig, /my-book-reader-library-preview/);
+  assert.match(previewWorkflow, /workflow_dispatch:/);
+  assert.match(previewWorkflow, /wrangler\.preview\.toml/);
+  assert.match(previewWorkflow, /PREVIEW_D1_DATABASE_ID/);
+  assert.match(previewWorkflow, /PREVIEW_RESEND_API_KEY/);
+  assert.match(previewWorkflow, /PREVIEW_SESSION_SECRET/);
+  assert.doesNotMatch(previewWorkflow, /wrangler\.toml(?!\.example)/);
+  assert.doesNotMatch(previewWorkflow, /branches:\s*\[main\]/);
+});
