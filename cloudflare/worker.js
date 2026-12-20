@@ -365,7 +365,7 @@ export default {
         if (returnUrl) {
           try {
             const parsedReturn = new URL(returnUrl);
-            if (!ALLOWED_ORIGINS.has(parsedReturn.origin) || !parsedReturn.pathname.endsWith("/account/") || parsedReturn.username || parsedReturn.password) {
+            if (!ALLOWED_ORIGINS.has(parsedReturn.origin) || !(parsedReturn.pathname.endsWith("/account/") || parsedReturn.pathname.endsWith("/studio/verify/")) || parsedReturn.username || parsedReturn.password) {
               return json({ error: "INVALID_RETURN_URL" }, 400, cors);
             }
             returnUrl = parsedReturn.origin + parsedReturn.pathname;
