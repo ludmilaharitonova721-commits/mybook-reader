@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Settings2, Type, X, List, Search, StickyNote, Menu, Library, Headphones, Newspaper, NotebookPen, PenSquare, BookOpen } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Minus, Plus, Type, X, List, Search, Menu, Library, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextToSpeechControls } from "@/components/app/text-to-speech-controls";
@@ -150,30 +150,50 @@ export default function ReadingInterface({
       transition={{ duration: 0.3, ease: "easeOut" }}
       className={`fixed inset-0 z-50 flex flex-col ${themeClasses[settings.theme] ?? themeClasses.night}`}
     >
-      {/* Шапка читалки (минималистичная) */}
-      <header className="relative z-20 flex h-16 items-center justify-between px-4 sm:px-6 border-b border-current/10 backdrop-blur-md bg-inherit/80">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full hover:bg-current/10" aria-label="Назад">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="hidden sm:block">
-            <p className="text-sm font-semibold truncate max-w-[200px]">{bookTitle}</p>
-            <p className="text-xs opacity-60 truncate max-w-[200px]">{bookAuthor}</p>
-          </div>
+      {/* Шапка отдельного пространства чтения */}
+      <header className="relative z-40 flex h-16 shrink-0 items-center gap-2 border-b border-current/10 bg-inherit/90 px-3 backdrop-blur-md sm:px-6">
+        <Button variant="ghost" size="icon" onClick={() => setSiteMenuOpen((open) => !open)} className="shrink-0 rounded-full hover:bg-current/10" aria-label="Открыть меню читалки" aria-expanded={siteMenuOpen}>
+          <Menu className="h-5 w-5" />
+        </Button>
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <p className="truncate text-sm font-semibold">{bookTitle}</p>
+          <p className="truncate text-xs opacity-60">{bookAuthor}</p>
         </div>
-        
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={toggleBookmark} className="rounded-full hover:bg-current/10" title="Закладка">
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button variant="ghost" size="icon" onClick={toggleBookmark} className="rounded-full hover:bg-current/10" title="Закладка" aria-label="Добавить закладку">
             <Bookmark className={`h-5 w-5 ${bookmarks.includes(currentPage) ? "fill-amber-400 text-amber-400" : ""}`} />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} className="rounded-full hover:bg-current/10" title="Поиск">
+          <Button variant="ghost" size="icon" onClick={() => setPanel("search")} className="rounded-full hover:bg-current/10" title="Поиск по книге" aria-label="Поиск по книге">
             <Search className="h-5 w-5" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="rounded-full hover:bg-current/10" title="Настройки">
-            <Settings2 className="h-5 w-5" />
+          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} className="rounded-full hover:bg-current/10" title="Настройки чтения" aria-label="Настройки чтения">
+            <MoreHorizontal className="h-5 w-5" />
           </Button>
         </div>
       </header>
+
+      <AnimatePresence>
+        {siteMenuOpen && (
+          <>
+            <motion.button aria-label="Закрыть меню читалки" className="fixed inset-0 z-40 bg-black/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSiteMenuOpen(false)} />
+            <motion.nav className="fixed left-3 top-[4.5rem] z-50 w-[min(19rem,calc(100vw-1.5rem))] rounded-2xl border border-current/10 bg-inherit p-2 shadow-2xl" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} aria-label="Навигация читалки">
+              <div className="border-b border-current/10 px-3 py-3">
+                <p className="text-sm font-semibold">MYBOOK UNIVERSE</p>
+                <p className="mt-0.5 truncate text-xs opacity-60">{bookTitle}</p>
+              </div>
+              <button type="button" onClick={() => { setSiteMenuOpen(false); onBack?.(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-current/10">
+                <Library className="h-4 w-4" /> Моя библиотека
+              </button>
+              <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("toc"); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-current/10">
+                <List className="h-4 w-4" /> Оглавление книги
+              </button>
+              <button type="button" onClick={() => { setSiteMenuOpen(false); setPanel("bookmarks"); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition hover:bg-current/10">
+                <Bookmark className="h-4 w-4" /> Мои закладки
+              </button>
+            </motion.nav>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Основной текст */}
       <main
