@@ -1134,7 +1134,7 @@ export default {
         const rangeHeader = request.headers.get("Range") || "";
         let responseObject = object, status = 200, start = 0, end = Math.max(0, total - 1);
         if (!isCover && rangeHeader) {
-          const match = rangeHeader.match(/^bytes=(\\d+)-(\\d*)$/);
+          const match = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
           if (!match || !total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
           start = Number(match[1]); end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
           if (start > end || start >= total) return new Response(null, { status: 416, headers: { ...cors, "Content-Range": "bytes */" + total } });
