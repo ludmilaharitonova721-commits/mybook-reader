@@ -344,10 +344,11 @@ test("MyBook Universe GitHub Pages origin is enabled for account and creator API
   assert.equal(response.headers.get("access-control-allow-origin"), origin);
 });
 
-test("registration verification callback is restricted to an allowed account page", () => {
+test("registration verification callback is restricted to allowed account and studio verification routes", () => {
   const register = routeBlock('if (request.method === "POST" && path === "/api/auth/register")');
   assert.match(worker, /"https:\/\/lina1209\.github\.io"/);
   assert.match(register, /ALLOWED_ORIGINS\.has\(parsedReturn\.origin\)/);
   assert.match(register, /parsedReturn\.pathname\.endsWith\("\/account\/"\)/);
+  assert.match(register, /parsedReturn\.pathname\.endsWith\("\/studio\/verify\/"\)/);
   assert.match(register, /sendVerificationEmail\(env, email, displayName, token, returnUrl\)/);
 });
