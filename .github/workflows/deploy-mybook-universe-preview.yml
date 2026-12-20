@@ -32,6 +32,10 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$PREVIEW_D1_DATABASE_ID"
           test -n "$PREVIEW_APP_BASE_URL"
+          case "$PREVIEW_APP_BASE_URL" in
+            https://mybook-universe-preview.onrender.com|https://mybook-universe-release-preview-v2.onrender.com) ;;
+            *) echo "PREVIEW_APP_BASE_URL must be one of the allow-listed Render preview origins"; exit 1 ;;
+          esac
           cp wrangler.preview.toml.example wrangler.preview.toml
           sed -i "s/REPLACE_WITH_PREVIEW_D1_DATABASE_ID/$PREVIEW_D1_DATABASE_ID/" wrangler.preview.toml
           sed -i "s|REPLACE_WITH_PREVIEW_APP_BASE_URL|$PREVIEW_APP_BASE_URL|" wrangler.preview.toml
