@@ -50,6 +50,7 @@ jobs:
               "0004_creator_portal.sql",
               "0005_reader_accounts.sql",
               "0006_translation_rate_limits.sql",
+              "0007_mybook_universe_creator_works.sql",
           ]
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys = ON")
@@ -67,6 +68,7 @@ jobs:
               "user_roles", "user_sessions", "email_verification_tokens",
               "password_reset_tokens", "author_accounts", "reader_favorites",
               "reading_progress", "account_rate_limits", "translation_rate_limits",
+              "creator_works", "creator_work_comments",
           }
           actual = {
               row[0] for row in db.execute(
