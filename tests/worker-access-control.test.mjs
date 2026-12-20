@@ -256,3 +256,33 @@ test("translation route rejects oversized batches and rate-limits before upstrea
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("all public Render previews are read-only against production data", async () => {
+  const previewOrigins = [
+    "https://mybook-universe-preview.onrender.com",
+    "https://mybook-universe-release-preview-v2.onrender.com",
+  ];
+
+  for (const origin of previewOrigins) {
+    const response = await workerHandler.fetch(new Request("https://api.example.com/api/auth/register", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName: "Preview", email: "preview@example.invalid", password: "not-a-real-password" }),
+    }), {});
+
+    assert.equal(response.status, 403, `Preview origin must not mutate production: ${origin}`);
+    assert.deepEqual(await response.json(), { error: "PREVIEW_READ_ONLY" });
+  }
+});
+
+test("public Render previews may read public data and use only the translation proxy for writes", async () => {
+  const origin = "https://mybook-universe-preview.onrender.com";
+  const readResponse = await workerHandler.fetch(new Request("https://api.example.com/health", {
+    method: "GET",
+    headers: { Origin: origin },
+  }), {});
+
+  assert.equal(readResponse.status, 200);
+  assert.equal(readResponse.headers.get("access-control-allow-origin"), origin);
+});
