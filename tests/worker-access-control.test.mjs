@@ -286,3 +286,30 @@ test("public Render previews may read public data and use only the translation p
   assert.equal(readResponse.status, 200);
   assert.equal(readResponse.headers.get("access-control-allow-origin"), origin);
 });
+
+
+test("creator work creation never references an update-only existing row", () => {
+  const start = worker.indexOf('if (request.method === "POST" && path === "/api/author/works")');
+  const end = worker.indexOf('if (request.method === "GET" && path === "/api/admin/creator-works")', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const createRoute = worker.slice(start, end);
+  assert.doesNotMatch(createRoute, /existing\\./);
+  assert.match(createRoute, /validateCreatorObject\\(fileBucket, objectKey, identity.id\\)/);
+});
+
+test("creator media delivery fetches the R2 object before using its metadata", () => {
+  const start = worker.indexOf("const creatorMediaMatch =");
+  const end = worker.indexOf('return json({ error: "NOT_FOUND" }, 404, cors);', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const mediaRoute = worker.slice(start, end);
+  assert.match(mediaRoute, /const object = await bucket\\.get\\(key\\)/);
+  assert.match(mediaRoute, /const total = Number\\(object\\.size \\|\\| 0\\)/);
+  assert.doesNotMatch(mediaRoute, /object\\?\\.size/);
+});
+
+test("creator API returns a clear not-ready response before its migration is applied", () => {
+  assert.match(worker, /CREATOR_SYSTEM_NOT_READY/);
+  assert.match(worker, /creator_works','creator_work_comments/);
+});
