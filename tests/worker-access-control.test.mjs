@@ -327,7 +327,7 @@ test("owner moderation may retain an author's already-uploaded media", () => {
 
 test("admin account management checks the reader account schema before querying it", () => {
   const start = worker.indexOf('if (path === "/api/admin/users" || path === "/api/admin/author-accounts")');
-  const end = worker.indexOf("if (", start + 10);
+  const end = worker.indexOf("const creatorTables", start);
   const guard = worker.slice(start, end);
   assert.match(guard, /readerAccountTablesReady\(env\.DB\)/);
   assert.match(guard, /ACCOUNT_SYSTEM_NOT_READY/);
